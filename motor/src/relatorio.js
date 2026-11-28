@@ -119,6 +119,9 @@ function secaoDeEcossistemas(e) {
     L.push(`- ${r.nome}, pelo arquivo \`${r.marcador}\`: reconhecido pelo nome, sem adaptador especializado: só execução genérica (código de saída).`);
   }
   if (e.reconhecidosPeloNome.length > 0) L.push('');
+  if (e.genericoUsado && e.reconhecidosPeloNome.length > 0) {
+    L.push('O comando de teste foi executado pelo adaptador genérico: só o código de saída foi usado, sem inventário de testes e sem prova de eficácia.', '');
+  }
   const m = e.monorepo;
   if (m.marcadoresNaRaiz.length > 0 || m.unidades.length > 0) {
     L.push('### Unidades de monorepo', '');

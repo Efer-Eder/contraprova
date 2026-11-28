@@ -388,7 +388,7 @@ async function rodar(comando, v, dir, saida, d, io) {
     if (base) ctx.comparacao = d.compararComBase(dir, base);
     const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
     if (testesRodaram && !provaDesligada && comProva.length === 0) {
-      ctx.prova = { executada: false, desligada: false, motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, execucao) };
+      ctx.prova = { executada: false, desligada: false, mutantes: [], motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, execucao) };
     } else if (testesRodaram && !provaDesligada) {
       ctx.prova = await d.provar(dir, {
         adaptadores: comProva,
@@ -424,7 +424,7 @@ async function rodar(comando, v, dir, saida, d, io) {
       ctx.comandoUsado = ajuste.comando;
       if (ajuste.nota) ctx.origemDoComando = `${ctx.origemDoComando}; executado com ${ajuste.nota}`;
       const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
-      ctx.prova = comProva.length === 0 ? { executada: false, desligada: false, motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, null) } : await d.provar(dir, {
+      ctx.prova = comProva.length === 0 ? { executada: false, desligada: false, mutantes: [], motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, null) } : await d.provar(dir, {
         adaptadores: comProva,
         comando: ctx.comandoUsado,
         limite,
@@ -457,7 +457,7 @@ function linhasDeResumo(json, saida) {
   const inv = json.investigacao;
   if (inv) {
     L.push(
-      `Projeto: ecossistema ${inv.ecossistemas.join(', ') || 'não reconhecido'}; ` +
+      `Projeto: ecossistema ${inv.ecossistemas.join(', ') || (inv.reconhecidosPeloNome?.length ? `${inv.reconhecidosPeloNome.map((r) => r.nome).join(', ')} (reconhecido só pelo nome, sem adaptador especializado)` : 'não reconhecido')}; ` +
         `comando de teste: ${json.comandoDeTeste ? json.comandoDeTeste.comando : 'nenhum detectado'}.`,
     );
     L.push(

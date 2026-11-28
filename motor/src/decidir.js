@@ -150,6 +150,13 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
   }
 
   naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
+  if (ecossistemas?.genericoUsado) {
+    escopo = { tipo: 'codigo-de-saida', descricao: 'só o código de saída do comando de teste, executado pelo adaptador genérico (sem adaptador especializado: sem inventário de testes e sem prova de eficácia)' };
+  }
+  const semExecucao = ecossistemas?.reconhecidos.filter((r) => !r.testesExecutados) ?? [];
+  if (semExecucao.length > 0 && comandoUsado) {
+    escopo = { ...escopo, descricao: `${escopo.descricao}. Não cobre o código de ${semExecucao.map((r) => r.nome).join(', ')}: os testes desse(s) ecossistema(s) não foram executados` };
+  }
 
   let decisao;
   if (falhou) {
