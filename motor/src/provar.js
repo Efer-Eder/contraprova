@@ -209,13 +209,14 @@ function copiarProjeto(origem, destino) {
   return omitidos.sort();
 }
 
-function removerPasta(dir) {
-  try {
-    const nm = path.join(dir, 'projeto', 'node_modules');
-    // Remove a ligação antes: nunca apagar recursivamente por cima do node_modules do projeto original.
-    if (fs.lstatSync(nm, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(nm);
-  } catch {
-    // segue para a remoção da pasta temporária
+function removerPasta(dir, ligacoes = []) {
+  for (const ligacao of ligacoes) {
+    try {
+      // Remove a ligação antes: nunca apagar recursivamente por cima das dependências do projeto original.
+      if (fs.lstatSync(ligacao, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(ligacao);
+    } catch {
+      // segue para a remoção da pasta temporária
+    }
   }
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
@@ -312,21 +313,16 @@ export async function provar(
 
   instalarGanchos();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contraprova-'));
-  const limpar = () => removerPasta(tmp);
+  const ligacoes = [];
+  const limpar = () => removerPasta(tmp, ligacoes);
   limpezas.add(limpar);
   resultado.diretorioTemporario = path.basename(tmp);
   try {
     const copia = path.join(tmp, 'projeto');
     const omitidos = copiarProjeto(dir, copia);
     resultado.arquivosDeAmbienteOmitidos = { total: omitidos.length, nomes: omitidos };
-    const nmOriginal = path.join(dir, 'node_modules');
-    if (fs.existsSync(nmOriginal)) {
-      fs.symlinkSync(
-        fs.realpathSync(nmOriginal),
-        path.join(copia, 'node_modules'),
-        process.platform === 'win32' ? 'junction' : 'dir',
-      );
-    }
+    // Cada adaptador pode ligar à cópia o que ela precisa do projeto original (por exemplo, as dependências).
+    for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(dir, copia) ?? []));
 
     const base = await exec(copia, tempoLimiteMs);
     resultado.baseline = registrar('prova-base', base);

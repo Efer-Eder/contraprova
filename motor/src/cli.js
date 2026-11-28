@@ -238,7 +238,6 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComan
   const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs, ambiente: ctx.ambiente });
   const registro = ctx.registrador.registrar('testes', r);
   const ferramentaAusente = ADAPTADORES.map((a) => a.ferramentaAusente?.(r.saida, comando) ?? null).find(Boolean) ?? null;
-  const pytestAusente = ferramentaAusente === 'pytest';
   return {
     id: registro.id,
     comando,
@@ -248,7 +247,6 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComan
     naoExecutavel: r.naoExecutavel,
     erroDeExecucao: r.erroDeExecucao,
     testesExecutados: contarTestes(adaptadoresDoComando, r.saida),
-    pytestAusente,
     ferramentaAusente,
     falhaDeAmbiente:
       r.codigo !== 0 && !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao && !ferramentaAusente

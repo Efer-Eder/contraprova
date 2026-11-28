@@ -74,9 +74,10 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
       inconclusivos.push('O comando de teste não pôde ser executado (comando inexistente ou erro ao iniciar).');
       naoVerificado.push('Resultado dos testes: o comando não executou.');
     } else if (execucao.codigo !== 0) {
-      if (execucao.pytestAusente) {
-        inconclusivos.push('O pytest não está instalado neste ambiente: os testes não puderam ser executados.');
-        naoVerificado.push('Resultado dos testes: pytest ausente.');
+      if (execucao.ferramentaAusente) {
+        const ferramenta = execucao.ferramentaAusente;
+        inconclusivos.push(`O ${ferramenta} não está instalado neste ambiente: os testes não puderam ser executados.`);
+        naoVerificado.push(`Resultado dos testes: ${ferramenta} ausente.`);
       } else if (execucao.falhaDeAmbiente) {
         inconclusivos.push(
           `Os testes não chegaram a rodar por uma falha de ambiente, não de comportamento. Trecho da saída: "${execucao.falhaDeAmbiente}". ` +

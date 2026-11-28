@@ -56,6 +56,7 @@ export { generico as GENERICO, reconhecerPeloNome, mascarar };
  * @property {(comando: string, dir: string) => {comando: string, origem?: string}} [ajustarComando] Ajuste na hora de executar (por exemplo, escolher o executável certo).
  * @property {(arquivoRel: string) => boolean} [excluirDaMutacao] Arquivos do ecossistema que não recebem defeitos (configuração, declarações, gerados).
  * @property {(arquivoRel: string) => boolean} [excluirDosSinais] Arquivos do ecossistema que a busca de sinais ignora.
+ * @property {(origem: string, copia: string) => string[]} [prepararCopia] Liga à cópia da prova o que ela precisa do projeto original; devolve as ligações criadas (links), que são removidas antes de apagar a cópia.
  * @property {string[]} [limitesDosSinais] Limites da busca de sinais neste ecossistema, para o relatório.
  * @property {(saida: string, comando: string) => string|null} [ferramentaAusente] Nome da ferramenta de teste ausente, se a saída mostra isso.
  * @property {{permitidas: string[], definidas: Object<string,string>, removidas: string[]}} [ambiente] Variáveis de ambiente que o ecossistema pede para repassar, fixar ou remover.
@@ -86,6 +87,7 @@ const CAMPOS_OPCIONAIS = {
   validarSintaxe: 'function',
   sinais: 'function',
   ajustarComando: 'function',
+  prepararCopia: 'function',
   excluirDaMutacao: 'function',
   excluirDosSinais: 'function',
   ferramentaAusente: 'function',

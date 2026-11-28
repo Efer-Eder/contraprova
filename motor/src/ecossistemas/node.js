@@ -187,6 +187,15 @@ const node = {
 
   limitesDosSinais: ['Funções JavaScript vazias só contam quando exportadas.'],
 
+  /** Liga o node_modules do projeto original à cópia da prova (a cópia não o leva). Devolve as ligações criadas, para remover antes de apagar a cópia. */
+  prepararCopia(origem, copia) {
+    const original = path.join(origem, 'node_modules');
+    if (!fs.existsSync(original)) return [];
+    const alvo = path.join(copia, 'node_modules');
+    fs.symlinkSync(fs.realpathSync(original), alvo, process.platform === 'win32' ? 'junction' : 'dir');
+    return [alvo];
+  },
+
   ambiente: { permitidas: [], definidas: { NPM_CONFIG_UPDATE_NOTIFIER: 'false' }, removidas: ['NODE_TEST_CONTEXT'] },
 };
 
