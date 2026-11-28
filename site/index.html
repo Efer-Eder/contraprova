@@ -6,14 +6,14 @@
     <title>Contraprova · efer.online</title>
     <meta
       name="description"
-      content="Proposta open source de uma camada independente de verificação para software feito com IA. Desenvolva com IA. Valide com evidências. Em fase de especificação, com um protótipo experimental do motor que já roda. Não é produto pronto nem proteção."
+      content="CLI open source que verifica software feito com IA com evidências: executa os testes de verdade e confere se eles pegam defeitos injetados. Desenvolva com IA. Valide com evidências. Alpha, experimental e consultiva. Não é garantia de ausência de bugs nem proteção."
     />
     <meta name="color-scheme" content="dark" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Contraprova" />
     <meta
       property="og:description"
-      content="Desenvolva com IA. Valide com evidências. Projeto open source em fase de especificação, com um protótipo experimental e consultivo do motor. Não é produto pronto."
+      content="Desenvolva com IA. Valide com evidências. CLI open source em alpha, experimental e consultiva: recomenda, não impede. Sem pacote no npm ainda."
     />
     <meta property="og:url" content="https://efer.online/projeto/contraprova/" />
     <meta property="og:locale" content="pt_BR" />
@@ -1146,7 +1146,7 @@
         <nav class="nav-links" aria-label="Seções">
           <a class="anchor" href="#ideia">A ideia</a>
           <a class="anchor" href="#principios">Princípios</a>
-          <a class="anchor" href="#prototipo">Protótipo</a>
+          <a class="anchor" href="#prototipo">Experimente</a>
           <a class="anchor" href="#agentes">Agentes</a>
           <a class="anchor" href="#participar">Participar</a>
           <a class="anchor" href="#github">GitHub</a>
@@ -1165,25 +1165,24 @@
         <div class="hero">
           <div class="eyebrow">
             <span class="badge">open source · MIT</span>
-            <span class="badge warn"><span class="dot"></span>fase de especificação</span>
-            <span class="badge">protótipo experimental · consultivo</span>
+            <span class="badge warn"><span class="dot"></span>alpha · experimental</span>
+            <span class="badge">CLI · consultivo local</span>
           </div>
           <h1>Contraprova</h1>
           <p class="motto">Desenvolva com IA. Valide com evidências.</p>
           <p class="lead">
-            Uma proposta de <strong>camada independente de verificação</strong> para software feito
-            com ajuda de IA. A ideia central: nunca confiar em uma IA só porque ela afirma que o
-            código funciona. Exigir prova.
+            Uma <strong>CLI open source</strong> que funciona como camada independente de
+            verificação para software feito com ajuda de IA. A ideia central: nunca confiar em uma
+            IA só porque ela afirma que o código funciona. Exigir prova.
           </p>
           <div class="status" role="note">
             <svg class="i"><use href="#i-alert" /></svg>
             <div>
-              <b>Estado atual: fase de especificação, com um protótipo experimental do motor que já roda.</b>
-              O protótipo é um programa de linha de comando em Node.js, de nível consultivo: ele
-              recomenda, não impede nada. Não é produto pronto nem proteção, e não há pacote
-              publicado. O formato do produto (skill, agente, programa, integração, serviço ou uma
-              combinação) segue em aberto e será decidido por RFC. Nada aqui é prazo ou promessa de
-              entrega.
+              <b>Estado atual: alpha, experimental, de nível consultivo local.</b>
+              A CLI é o produto principal e já roda: ela recomenda, não impede nada. Não é
+              proteção, não garante ausência de bugs e ainda não há pacote no npm. Skills e
+              integrações com agentes complementam a CLI, não a substituem. Nada aqui é prazo ou
+              promessa de entrega.
             </div>
           </div>
           <div class="ctas">
@@ -1191,7 +1190,7 @@
               ><svg class="i"><use href="#i-book" /></svg>Ler o manifesto</a
             >
             <a class="btn secondary" href="#prototipo"
-              ><svg class="i"><use href="#i-terminal" /></svg>Experimente o protótipo</a
+              ><svg class="i"><use href="#i-terminal" /></svg>Experimente a CLI</a
             >
             <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova"
               ><svg class="i"><use href="#i-github" /></svg>Repositório no GitHub</a
@@ -1284,7 +1283,7 @@
           </div>
           <div class="note">
             <b>Sobre a ilustração acima:</b> são exemplos inventados para explicar o conceito. O
-            que aparece ali não é saída do protótipo.
+            que aparece ali não é saída da CLI.
           </div>
         </section>
 
@@ -1299,7 +1298,7 @@
           </div>
           <div class="grid2">
             <div class="card">
-              <h3>Pretende</h3>
+              <h3>Pretende (parte já existe, parte não)</h3>
               <ul class="list ok">
                 <li>
                   <svg class="i"><use href="#i-check" /></svg
@@ -1382,7 +1381,8 @@
             <h2 id="t-est">Os 4 estados de decisão</h2>
             <p>
               A decisão de qualidade vem de políticas explícitas e evidências, não de uma nota
-              subjetiva de IA. Estes são os estados mínimos propostos.
+              subjetiva de IA. A CLI emite aprovado, bloqueado e inconclusivo. A exceção
+              autorizada ainda não está implementada.
             </p>
           </div>
           <div class="grid4">
@@ -1416,7 +1416,8 @@
               <div class="tile-icon"><svg class="i"><use href="#i-eye" /></svg></div>
               <h3>Consultivo</h3>
               <p>
-                Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada.
+                Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada. É o
+                único modo que a CLI tem hoje.
               </p>
             </div>
             <div class="card">
@@ -1424,7 +1425,7 @@
               <h3>Protegido</h3>
               <p>
                 Tem integração e autoridade para impedir a publicação. Nesse modo, os estados
-                bloqueado e inconclusivo impedem a publicação.
+                bloqueado e inconclusivo impedem a publicação. Ainda não existe.
               </p>
             </div>
           </div>
@@ -1438,23 +1439,26 @@
 
         <section id="prototipo" aria-labelledby="t-proto">
           <div class="sec-head">
-            <div class="eyebrow-mono">motor/README.md · docs/adr/0009</div>
-            <h2 id="t-proto">Experimente o protótipo</h2>
+            <div class="eyebrow-mono">motor/README.md</div>
+            <h2 id="t-proto">Experimente a CLI</h2>
             <p>
-              Existe um protótipo experimental do motor, em Node.js, que já roda. Ele é consultivo:
-              recomenda, não impede nada. Não é produto pronto nem proteção, e não há pacote
-              publicado.
+              A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada.
+              Não é proteção, e não há pacote no npm ainda.
             </p>
           </div>
           <div class="grid2">
             <div class="card">
               <div class="tile-icon"><svg class="i"><use href="#i-terminal" /></svg></div>
               <h3>Como rodar</h3>
-              <p>Requisito: Node.js 22 ou mais novo. O protótipo não tem dependências. Na pasta do projeto que você quer verificar:</p>
-              <pre class="code" tabindex="0" aria-label="Comando para rodar o protótipo">npx --yes github:Efer-Eder/contraprova verificar .</pre>
+              <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <span class="mono">init</span>, que lê o projeto sem executar nada dele e grava o <span class="mono">contraprova.json</span>, e depois o <span class="mono">check</span>:</p>
+              <pre class="code" tabindex="0" aria-label="Comandos para rodar a CLI">npx --yes github:Efer-Eder/contraprova init
+npx --yes github:Efer-Eder/contraprova check</pre>
+              <p>Para instalar a skill para o agente do projeto, acrescente <span class="mono">--com-skill</span> (pasta <span class="mono">.agents/skills/</span>) ou <span class="mono">--skill-claude</span> (pasta do Claude Code) ao <span class="mono">init</span>.</p>
               <div class="note warn">
-                <b>Atenção:</b> não há pacote no npm. Esse comando baixa o código do repositório e o
-                executa na máquina de quem roda.
+                <b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do
+                repositório. O código do projeto verificado também roda na sua máquina, com as suas
+                permissões. O ambiente é filtrado e os arquivos <span class="mono">.env</span> ficam
+                fora da cópia de prova, o que reduz o risco, mas não isola.
               </div>
             </div>
             <div class="card">
@@ -1467,26 +1471,42 @@
                 </li>
                 <li>
                   <svg class="i"><use href="#i-check" /></svg
-                  ><span>Introduz defeitos simples numa cópia temporária para ver se os testes percebem. O projeto original não é alterado.</span>
+                  ><span>Injeta defeitos simples numa cópia temporária e só aprova se os testes pegarem todos os defeitos válidos. Defeito que nem compila é inválido e não conta. O projeto original não é alterado.</span>
                 </li>
                 <li>
                   <svg class="i"><use href="#i-check" /></svg
-                  ><span>Audita workflows do GitHub Actions por heurística.</span>
+                  ><span>Sobrevivente, tempo esgotado, critério reduzido, <span class="mono">--sem-prova</span> ou falha de ambiente nunca aprovam: dão inconclusivo. Um defeito sentinela e a reexecução da base protegem a prova.</span>
                 </li>
                 <li>
                   <svg class="i"><use href="#i-check" /></svg
-                  ><span>Gera um relatório de evidências com a decisão: aprovado, bloqueado ou inconclusivo.</span>
+                  ><span>Com <span class="mono">--base</span>, aponta enfraquecimento de testes e do <span class="mono">contraprova.json</span>.</span>
+                </li>
+                <li>
+                  <svg class="i"><use href="#i-check" /></svg
+                  ><span>Audita workflows do GitHub Actions por heurística e lista sinais de implementação incompleta, como hipótese a investigar.</span>
+                </li>
+                <li>
+                  <svg class="i"><use href="#i-check" /></svg
+                  ><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs".</span>
                 </li>
               </ul>
             </div>
           </div>
           <div class="card" style="margin-top: 12px">
             <div class="tile-icon"><svg class="i"><use href="#i-alert" /></svg></div>
-            <h3>Limites</h3>
+            <h3>Ecossistemas e limites</h3>
             <ul class="list no">
               <li>
                 <svg class="i"><use href="#i-x" /></svg
-                ><span>Só reconhece Node.js e Python. A análise de testes e da esteira é heurística e pode errar para os dois lados.</span>
+                ><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <span class="mono">--comando</span>: nunca aprovam, por falta de medição. Unidades de monorepo são listadas, mas ainda não executadas separadamente.</span>
+              </li>
+              <li>
+                <svg class="i"><use href="#i-x" /></svg
+                ><span>Ainda não gera testes independentes, não detecta alucinação (imports e APIs inexistentes), não confere documentação contra código e não audita mocks.</span>
+              </li>
+              <li>
+                <svg class="i"><use href="#i-x" /></svg
+                ><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span>
               </li>
               <li>
                 <svg class="i"><use href="#i-x" /></svg
@@ -1494,7 +1514,7 @@
               </li>
               <li>
                 <svg class="i"><use href="#i-x" /></svg
-                ><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado.</span>
+                ><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado. O isolamento de verdade também ainda não existe.</span>
               </li>
               <li>
                 <svg class="i"><use href="#i-x" /></svg
@@ -1503,11 +1523,9 @@
             </ul>
           </div>
           <div class="note">
-            <b>Contexto:</b> a decisão de prototipar em paralelo com a especificação está no
-            <a href="https://github.com/Efer-Eder/contraprova/blob/main/docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md">ADR 0009</a>.
-            A RFC 0001, sobre o formato do produto, está em
-            <a href="https://github.com/Efer-Eder/contraprova/pull/6">discussão</a>, e o protótipo
-            não a antecipa.
+            <b>O que foi verificado:</b> o motor tem 202 testes próprios, e a CI roda em Ubuntu e
+            Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela
+            ache todos os problemas de um projeto.
           </div>
           <div class="links">
             <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/tree/main/motor"
@@ -1522,8 +1540,8 @@
             <h2 id="t-evo">Evolução proposta, em 4 etapas</h2>
             <p>
               As etapas descrevem capacidades, não tecnologias nem prazos. Nenhuma está
-              pronta como produto: o protótipo experimental toca em itens de várias etapas sem concluir
-              nenhuma, e a ordem pode mudar conforme as RFCs.
+              pronta: a CLI alpha já cobre parte da etapa 1 e toca em itens de outras, sem concluir
+              nenhuma, e a ordem pode mudar.
             </p>
           </div>
           <div class="stages">
@@ -1549,9 +1567,10 @@
             </div>
           </div>
           <div class="note">
-            <b>Hoje estamos na etapa 0:</b> especificação, com um protótipo experimental em
-            paralelo (<a href="https://github.com/Efer-Eder/contraprova/blob/main/docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md">ADR 0009</a>).
-            O formato definitivo só é decidido por uma RFC aceita.
+            <b>Hoje:</b> a CLI alpha entrega parte da etapa 1 (investigação, execução real,
+            relatório de evidências) e uma parte da etapa 2 (eficácia dos testes por defeitos
+            injetados). O restante segue só especificado. O projeto tem mantenedor único e decide
+            sem burocracia, registrando as decisões relevantes em ADRs.
           </div>
         </section>
 
@@ -1633,7 +1652,7 @@
             <div class="eyebrow-mono">CONTRIBUTING.md · AI_POLICY.md</div>
             <h2 id="t-part">Como participar agora</h2>
             <p>
-              O formato do produto ainda não foi decidido, então a contribuição mais útil neste momento é intelectual. Testar o protótipo e relatar o que ele errou também ajuda.
+              Rodar a CLI em projetos reais e relatar o que ela acertou e errou é a contribuição mais útil agora. Discutir a especificação e as perguntas em aberto também ajuda.
             </p>
           </div>
           <div class="grid2">
@@ -1652,7 +1671,7 @@
                   <span><b>Corrija, traduza ou melhore a documentação.</b> Erro e link quebrado entram por PR direto.</span>
                 </li>
                 <li>
-                  <span><b>Rode o protótipo</b> em projetos seus e relate o que ele acertou e errou.</span>
+                  <span><b>Rode a CLI</b> em projetos seus e relate o que ela acertou e errou.</span>
                 </li>
               </ol>
             </div>
@@ -1770,7 +1789,7 @@
           id="faq"
           aria-labelledby="t-faq"
           data-ponto-title="Perguntas"
-          data-ponto="Tem uma pergunta que não está aqui? O repositório tem Discussions, e o manifesto responde a maioria. A resposta mais honesta sobre o Contraprova hoje é: especificação, com um protótipo experimental."
+          data-ponto="Tem uma pergunta que não está aqui? O repositório tem Discussions, e o manifesto responde a maioria. A resposta mais honesta sobre o Contraprova hoje é: uma CLI alpha, experimental e consultiva."
           data-ponto-mood="feliz"
           data-ponto-hint="tirar uma dúvida"
         >
@@ -1781,11 +1800,11 @@
           <div class="faq">
             <details class="faq-i" data-ponto-faq>
               <summary>Já posso instalar ou usar o Contraprova?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Em parte. Existe um protótipo experimental do motor, de linha de comando, que roda com Node.js 22 ou mais novo (veja a seção "Experimente o protótipo"). Ele é consultivo: recomenda, não impede nada, e não é produto pronto nem proteção. Não há pacote publicado nem serviço. Também dá para ler o manifesto, discutir as perguntas em aberto e propor RFCs.</p>
+              <p>Sim, como alpha. A CLI roda com Node.js 22 ou mais novo, via <span class="mono">npx</span> direto do GitHub (veja a seção "Experimente a CLI"). Ela é experimental e consultiva: recomenda, não impede nada, e não é proteção. Não há pacote no npm nem serviço. Como o comando executa código do repositório e do projeto verificado, rode só em projetos em que você confia.</p>
             </details>
             <details class="faq-i" data-ponto-faq>
               <summary>Quando vai ficar pronto?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Não há prazo. O formato definitivo só é decidido por uma RFC aceita, e o roadmap descreve capacidades, não datas.</p>
+              <p>Não há prazo. A CLI já roda em versão alpha, mas várias capacidades do roadmap ainda não existem, e o roadmap descreve capacidades, não datas.</p>
             </details>
             <details class="faq-i" data-ponto-faq>
               <summary>Ele vai garantir que meu software não tem bugs?<span class="faq-ic" aria-hidden="true"></span></summary>
@@ -1801,7 +1820,7 @@
             </details>
             <details class="faq-i" data-ponto-faq>
               <summary>Qual é a licença?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>MIT, de forma provisória: ela será revisada antes da primeira versão que contenha código. O protótipo ainda não foi publicado como versão.</p>
+              <p>MIT, definitiva. A CLI ainda não foi publicada como pacote no npm.</p>
             </details>
           </div>
         </section>
@@ -1812,7 +1831,7 @@
       <div class="wrap">
         <a class="brand" href="/"><span class="mark" aria-hidden="true">e</span>efer.online</a>
         <span class="sp"></span>
-        <span class="mono">Contraprova · MIT (provisória)</span>
+        <span class="mono">Contraprova · MIT</span>
         <a href="https://github.com/Efer-Eder/contraprova">GitHub</a>
       </div>
     </footer>
