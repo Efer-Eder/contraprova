@@ -14,7 +14,7 @@ export const POLITICA_PADRAO = {
     'bloqueado: os testes executaram e falharam por comportamento (asserção ou erro do código).',
     'inconclusivo: não há testes detectados; o comando de teste não pôde ser executado; o tempo limite estourou; ' +
       'os testes não chegaram a rodar por falha de ambiente (dependência ou módulo ausente); ' +
-      'o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia foi desligada com --sem-prova (verificação parcial); ' +
+      'um ecossistema reconhecido tem código-fonte e seus testes não foram executados (não há evidência sobre ele); o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia foi desligada com --sem-prova (verificação parcial); ' +
       'a prova não pôde rodar, ou foi invalidada (a suíte reage ao ambiente da prova, ou a execução base mudou de resultado no fim); ' +
       'nenhum defeito introduzido foi válido (não foi possível medir a eficácia); ' +
       'algum defeito válido não foi detectado (sobreviveu, ou terminou por tempo esgotado, que não é detecção comprovada); ' +
@@ -155,6 +155,14 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
     escopo = { tipo: 'codigo-de-saida', descricao: 'só o código de saída do comando de teste, executado pelo adaptador genérico (sem adaptador especializado: sem inventário de testes e sem prova de eficácia)' };
   }
   const semExecucao = ecossistemas?.reconhecidos.filter((r) => !r.testesExecutados) ?? [];
+  // Ecossistema reconhecido, com código-fonte, cujos testes não rodaram: não há evidência sobre ele, então não se aprova.
+  for (const r of semExecucao.filter((x) => (x.arquivosDeCodigo ?? 0) > 0)) {
+    if (!comandoUsado) break;
+    inconclusivos.push(
+      `o código de ${r.nome} não teve testes executados nesta verificação; não há evidência sobre ele. ` +
+        `Para cobrir: informe o comando de teste desse ecossistema (--comando ou "comandoDeTeste" no contraprova.json) ou rode o motor na pasta dele.`,
+    );
+  }
   if (semExecucao.length > 0 && comandoUsado) {
     escopo = { ...escopo, descricao: `${escopo.descricao}. Não cobre o código de ${semExecucao.map((r) => r.nome).join(', ')}: os testes desse(s) ecossistema(s) não foram executados` };
   }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DIRS_FORA_DO_INVENTARIO, lerTexto, listarArquivos } from './util.js';
+import { DIRS_FORA_DO_INVENTARIO, ehArquivoGerado, lerTexto, listarArquivos } from './util.js';
 import { infoGit } from './git.js';
 import { procurarSinais } from './sinais.js';
 import {
@@ -63,6 +63,8 @@ export function investigar(dir) {
       marcadores: deteccao.marcadores,
       comandoDeTeste: c.comando === null ? null : { comando: c.comando, origem: c.origem },
       capacidades: adaptador.capacidades,
+      // Arquivos de código-fonte (não de teste, não gerados) do ecossistema: sem eles, não há o que afirmar sobre ele.
+      arquivosDeCodigo: arquivos.filter((a) => adaptadorDoArquivo(a) === adaptador && !adaptador.ehArquivoDeTeste(a) && !adaptador.excluirDaMutacao?.(a) && !ehArquivoGerado(a)).length,
     };
   });
 

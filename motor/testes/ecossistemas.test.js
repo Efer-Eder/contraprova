@@ -346,8 +346,13 @@ test('monorepo: o relatório JSON e o Markdown listam as unidades como não exec
 
 test('Node.js e Python na mesma raiz: os dois reconhecidos, um comando executado, o outro dito como não executado', () => {
   const r = cliJson(['verificar', ex('multi-node-python')]);
-  assert.equal(r.codigo, 0, r.stdout + r.stderr);
-  assert.equal(r.json.decisao, 'aprovado');
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.equal(r.json.decisao, 'inconclusivo');
+  assert.ok(
+    r.json.motivos.some((m) => /o código de Python não teve testes executados nesta verificação; não há evidência sobre ele.*--comando.*contraprova\.json.*pasta dele/.test(m)),
+    r.json.motivos.join(' | '),
+  );
+  assert.equal(r.json.ecossistemas.reconhecidos.find((x) => x.id === 'python').arquivosDeCodigo, 1);
   assert.deepEqual(r.json.investigacao.ecossistemas, ['node', 'python']);
   assert.equal(r.json.comandoDeTeste.comando, 'npm test');
   const e = r.json.ecossistemas;
@@ -362,6 +367,20 @@ test('Node.js e Python na mesma raiz: os dois reconhecidos, um comando executado
   assert.match(md, /## Ecossistemas/);
   assert.match(md, /Os testes de Python NÃO foram executados/);
   assert.ok(r.json.investigacao.inventario.some((a) => a.arquivo === 'test_util.py'), 'o inventário vê os testes Python');
+});
+
+test('Node.js com só um arquivo de teste Python solto (sem código Python): aprovado, porque não há código Python sem evidência', () => {
+  const dir = criarProjeto({
+    'package.json': PACKAGE_JSON_TESTE,
+    'src/soma.js': 'export function soma(a, b) {\n  return a + b;\n}\n',
+    'test/soma.test.js':
+      "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { soma } from '../src/soma.js';\n\ntest('soma', () => {\n  assert.equal(soma(2, 3), 5);\n});\n",
+    'test_solto.py': 'def test_a():\n    assert 1 == 1\n',
+  });
+  const r = cliJson(['verificar', dir]);
+  assert.equal(r.codigo, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.json.ecossistemas.naoExecutados, ['python']);
+  assert.equal(r.json.ecossistemas.reconhecidos.find((x) => x.id === 'python').arquivosDeCodigo, 0);
 });
 
 test('Node.js e Python: com --comando, o primeiro ecossistema reconhecido é o que fica como executado', () => {
