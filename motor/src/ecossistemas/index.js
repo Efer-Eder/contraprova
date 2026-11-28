@@ -5,6 +5,7 @@
 // uma direção só.
 import node from './node.js';
 import python from './python.js';
+import go from './go.js';
 import generico, { reconhecerPeloNome } from './generico.js';
 import { mascarar } from './lexico.js';
 
@@ -61,7 +62,7 @@ export { generico as GENERICO, reconhecerPeloNome, mascarar };
  */
 
 /** Ordem fixa e documentada: é a ordem de preferência do comando de teste quando vários adaptadores reconhecem a raiz. */
-export const ADAPTADORES = [node, python];
+export const ADAPTADORES = [node, python, go];
 
 const CAMPOS_OBRIGATORIOS = {
   id: 'string',
