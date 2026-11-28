@@ -16,6 +16,16 @@ function capturar() {
 
 const correto = path.join(EXEMPLOS, 'correto');
 
+// Uma prova que rodou direito: sentinela e base final passaram, critério padrão, escopo do projeto inteiro.
+const provaBoa = (mutantes) => ({
+  executada: true,
+  mutantes,
+  sentinela: { passou: true },
+  baseFinal: { passou: true },
+  orcamento: { reduzido: false, utilizados: mutantes.length, candidatos: mutantes.length, padrao: 10 },
+  escopo: { regra: 'projeto-inteiro' },
+});
+
 test('erro interno na investigação vira inconclusivo (código 2), nunca aprovado', async () => {
   const { saida, io } = capturar();
   const codigo = await main(['verificar', correto, '--saida', pastaTemporaria()], io, {
@@ -75,8 +85,28 @@ test('decidir: entradas incompletas ou estranhas nunca resultam em aprovado', ()
   assert.equal(decidir({ ...base, prova: { executada: true, mutantes: [] } }).decisao, 'inconclusivo');
   // só erros de mutante
   assert.equal(decidir({ ...base, prova: { executada: true, mutantes: [{ resultado: 'erro' }] } }).decisao, 'inconclusivo');
-  // o caso bom, para garantir que a função consegue aprovar
-  assert.equal(decidir({ ...base, prova: { executada: true, mutantes: [{ resultado: 'detectado' }] } }).decisao, 'aprovado');
+  // o caso bom, para garantir que a função consegue aprovar (agora também com sentinela e base final aprovadas)
+  assert.equal(decidir({ ...base, prova: provaBoa([{ resultado: 'detectado' }]) }).decisao, 'aprovado');
+  // sem sentinela aprovada ou sem a base final, nunca aprova
+  assert.equal(decidir({ ...base, prova: { executada: true, mutantes: [{ resultado: 'detectado' }] } }).decisao, 'inconclusivo');
+  assert.equal(decidir({ ...base, prova: { ...provaBoa([{ resultado: 'detectado' }]), sentinela: { passou: false } } }).decisao, 'inconclusivo');
+  assert.equal(decidir({ ...base, prova: { ...provaBoa([{ resultado: 'detectado' }]), baseFinal: { passou: false }, invalidaPor: 'x' } }).decisao, 'inconclusivo');
+  // só defeitos inválidos: não há o que medir
+  assert.equal(decidir({ ...base, prova: provaBoa([{ resultado: 'inválido' }, { resultado: 'inválido' }]) }).decisao, 'inconclusivo');
+  // um sobrevivente ou um tempo esgotado impede a aprovação, mesmo com defeitos detectados
+  assert.equal(decidir({ ...base, prova: provaBoa([{ resultado: 'detectado' }, { resultado: 'não detectado' }]) }).decisao, 'inconclusivo');
+  assert.equal(decidir({ ...base, prova: provaBoa([{ resultado: 'detectado' }, { resultado: 'tempo esgotado' }]) }).decisao, 'inconclusivo');
+  // defeitos inválidos ao lado de defeitos detectados não atrapalham
+  assert.equal(decidir({ ...base, prova: provaBoa([{ resultado: 'detectado' }, { resultado: 'inválido' }]) }).decisao, 'aprovado');
+  // orçamento reduzido nunca aprova
+  assert.equal(
+    decidir({ ...base, prova: { ...provaBoa([{ resultado: 'detectado' }]), orcamento: { reduzido: true, utilizados: 2, candidatos: 6, padrao: 10 } } }).decisao,
+    'inconclusivo',
+  );
+  // falha de ambiente na execução principal é inconclusivo, não bloqueado
+  assert.equal(decidir({ ...base, execucao: { ...ok, codigo: 1, falhaDeAmbiente: 'Cannot find package x' } }).decisao, 'inconclusivo');
+  // a decisão aprovada traz a frase de que aprovado não é garantia
+  assert.ok(decidir({ ...base, prova: provaBoa([{ resultado: 'detectado' }]) }).motivos.some((m) => /Não é garantia de ausência de bugs/.test(m)));
   // zero testes executados
   assert.equal(
     decidir({ ...base, execucao: { ...ok, testesExecutados: 0 }, provaDesligada: true }).decisao,
@@ -90,13 +120,14 @@ test('decidir: entradas incompletas ou estranhas nunca resultam em aprovado', ()
   assert.equal(decidir({ ...base, execucao: { ...ok, codigo: 1 } }).decisao, 'bloqueado');
   // suspeita na comparação
   const comparacao = { ok: true, suspeitas: [{ tipo: 'x' }] };
-  const prova = { executada: true, mutantes: [{ resultado: 'detectado' }] };
+  const prova = provaBoa([{ resultado: 'detectado' }]);
+  assert.equal(decidir({ ...base, prova, comparacao: { ok: true, suspeitas: [] }, base: 'main' }).decisao, 'aprovado');
   assert.equal(decidir({ ...base, prova, comparacao, base: 'main' }).decisao, 'inconclusivo');
   // comparação pedida e que falhou
   assert.equal(decidir({ ...base, prova, comparacao: { ok: false, erro: 'x' }, base: 'main' }).decisao, 'inconclusivo');
 });
 
-test('tempo esgotado em mutante conta como detectado, registrado à parte', () => {
+test('tempo esgotado em mutante NÃO conta como detectado: é registrado à parte e impede a aprovação', () => {
   const investigacao = { ecossistemas: ['node'], totais: { arquivosDeTeste: 1, testesIgnorados: 0 } };
   const ok = { codigo: 0, tempoEsgotado: false, naoExecutavel: false, erroDeExecucao: null, testesExecutados: 3 };
   const r = decidir({
@@ -104,9 +135,9 @@ test('tempo esgotado em mutante conta como detectado, registrado à parte', () =
     execucao: ok,
     comandoUsado: 'npm test',
     provaDesligada: false,
-    prova: { executada: true, mutantes: [{ resultado: 'tempo esgotado' }, { resultado: 'não detectado' }] },
+    prova: provaBoa([{ resultado: 'tempo esgotado' }, { resultado: 'não detectado' }]),
   });
-  assert.equal(r.decisao, 'aprovado');
-  assert.ok(r.motivos.some((m) => /1 por tempo esgotado/.test(m)));
-  assert.ok(r.motivos.some((m) => /NÃO foram detectados/.test(m)));
+  assert.equal(r.decisao, 'inconclusivo');
+  assert.ok(r.motivos.some((m) => /terminaram por tempo esgotado: possível defeito detectado por travamento, não comprovado/.test(m)));
+  assert.ok(r.motivos.some((m) => /sobreviveram/.test(m)));
 });

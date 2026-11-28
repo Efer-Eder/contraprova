@@ -219,7 +219,7 @@ test('o iniciar também mostra os sinais no resumo', () => {
 test('os sinais não mudam a decisão: aprovado continua aprovado e bloqueado continua bloqueado', () => {
   const comSinais = copiarExemplo('correto');
   fs.writeFileSync(path.join(comSinais, 'src', 'extra.js'), "// TODO: depois\nexport function pendente() {}\nexport function y() { throw new Error('not implemented'); }\n");
-  const a = cliJson(['verificar', comSinais, '--sem-prova']);
+  const a = cliJson(['verificar', comSinais]);
   assert.equal(a.json.investigacao.sinais.total, 3);
   assert.equal(a.codigo, 0, a.stdout + a.stderr);
   assert.equal(a.json.decisao, 'aprovado');

@@ -131,7 +131,7 @@ test('iniciar em diretório inexistente é erro de uso', () => {
 
 test('check é sinônimo de verificar', () => {
   const dir = copiarExemplo('correto');
-  const r = cliJson(['check', dir, '--sem-prova']);
+  const r = cliJson(['check', dir]);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   assert.equal(r.json.comando, 'verificar');
   assert.equal(r.json.decisao, 'aprovado');
@@ -139,12 +139,12 @@ test('check é sinônimo de verificar', () => {
 
 test('verificar lê o contraprova.json: comando, tempo limite e mutantes vêm do arquivo', () => {
   const dir = copiarExemplo('correto');
-  gravarConfig(dir, { esquema: 1, comandoDeTeste: 'npm run test', tempoLimiteSegundos: 120, mutantes: 3 });
+  gravarConfig(dir, { esquema: 1, comandoDeTeste: 'npm run test', tempoLimiteSegundos: 120, mutantes: 6 });
   const r = cliJson(['verificar', dir]);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   assert.equal(r.json.comandoDeTeste.comando, 'npm run test');
   assert.match(r.json.comandoDeTeste.origem, /contraprova\.json/);
-  assert.equal(r.json.prova.resumo.total, 3);
+  assert.equal(r.json.prova.resumo.total, 6);
   assert.equal(r.json.opcoes.tempoLimiteSegundos, 120);
   const v = r.json.configuracao.valores;
   assert.equal(v.comandoDeTeste.origem, 'contraprova.json');
@@ -154,11 +154,11 @@ test('verificar lê o contraprova.json: comando, tempo limite e mutantes vêm do
 
 test('a linha de comando vence o arquivo', () => {
   const dir = copiarExemplo('correto');
-  gravarConfig(dir, { esquema: 1, comandoDeTeste: 'comando-que-nao-existe-xyz', tempoLimiteSegundos: 120, mutantes: 3 });
-  const r = cliJson(['verificar', dir, '--comando', 'npm test', '--mutantes', '2', '--tempo-limite', '200']);
+  gravarConfig(dir, { esquema: 1, comandoDeTeste: 'comando-que-nao-existe-xyz', tempoLimiteSegundos: 120, mutantes: 5 });
+  const r = cliJson(['verificar', dir, '--comando', 'npm test', '--mutantes', '6', '--tempo-limite', '200']);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   assert.equal(r.json.comandoDeTeste.comando, 'npm test');
-  assert.equal(r.json.prova.resumo.total, 2);
+  assert.equal(r.json.prova.resumo.total, 6);
   assert.equal(r.json.opcoes.tempoLimiteSegundos, 200);
   const v = r.json.configuracao.valores;
   assert.equal(v.comandoDeTeste.origem, 'linha de comando');
@@ -216,7 +216,7 @@ for (const [nome, conteudo] of Object.entries(INVALIDOS)) {
 test('um contraprova.json válido de verdade não é rejeitado pelo validador', () => {
   const dir = copiarExemplo('correto');
   gravarConfig(dir, { esquema: 1, comandoDeTeste: null });
-  const r = cliJson(['verificar', dir, '--sem-prova']);
+  const r = cliJson(['verificar', dir]);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
 });
 

@@ -12,18 +12,18 @@ test('exemplo correto: aprovado, código 0, defeitos detectados', () => {
   assert.equal(r.json.decisao, 'aprovado');
   assert.equal(r.json.prova.executada, true);
   assert.equal(r.json.prova.resumo.total, 6);
-  assert.equal(r.json.prova.resumo.detectadosNoTotal, 6);
+  assert.equal(r.json.prova.resumo.detectados, 6);
   assert.equal(r.json.prova.resumo.naoDetectados, 0);
   assert.equal(r.json.nivelDeAutoridade, 'consultivo local');
 });
 
 test('o resumo do terminal mostra uma única execução dos testes, a prova e a decisão', () => {
-  const r = cli(['verificar', ex('correto'), '--mutantes', '3', '--saida', criarProjeto({})]);
+  const r = cli(['verificar', ex('correto'), '--saida', criarProjeto({})]);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   const linhas = r.stdout.split('\n');
   assert.equal(linhas.filter((l) => l.startsWith('Testes executados de verdade:')).length, 1);
   assert.match(r.stdout, /^Testes executados de verdade: código de saída 0, em [\d,]+ (?:ms|s)\.$/m);
-  assert.ok(linhas.some((l) => l === 'Prova de eficácia: 3 de 3 defeitos introduzidos detectados, 0 não detectados, 0 com erro.'));
+  assert.ok(linhas.some((l) => l === 'Prova de eficácia: 6 de 6 defeitos válidos detectados, 0 não detectados, 0 por tempo esgotado (não comprovado), 0 inválidos (o código nem carregou), 0 com erro.'));
   assert.ok(linhas.includes('Decisão: APROVADO'));
 });
 
@@ -31,7 +31,7 @@ test('exemplo teste-fraco: inconclusivo, código 2, nenhum defeito detectado', (
   const r = cliJson(['verificar', ex('teste-fraco')]);
   assert.equal(r.codigo, 2, r.stdout + r.stderr);
   assert.equal(r.json.decisao, 'inconclusivo');
-  assert.equal(r.json.prova.resumo.detectadosNoTotal, 0);
+  assert.equal(r.json.prova.resumo.detectados, 0);
   assert.ok(r.json.prova.resumo.naoDetectados > 0);
   assert.ok(r.json.motivos.some((m) => /nenhum dos \d+ defeitos/.test(m)));
   assert.equal(r.json.investigacao.totais.arquivosSemAssercao, 1);
@@ -79,13 +79,14 @@ test('exemplo Python com unittest: aprovado com --comando (pulado sem Python)', 
   const r = cliJson(['verificar', ex('python-unittest'), '--comando', 'python -m unittest']);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   assert.equal(r.json.decisao, 'aprovado');
-  assert.ok(r.json.prova.resumo.detectadosNoTotal >= 1);
+  assert.ok(r.json.prova.resumo.detectados >= 1);
 });
 
-test('--sem-prova aprova, mas o relatório avisa com destaque que a eficácia não foi verificada', () => {
+test('--sem-prova nunca aprova: inconclusivo, e o relatório avisa com destaque que a eficácia não foi verificada', () => {
   const r = cli(['verificar', ex('teste-fraco'), '--sem-prova', '--saida', criarProjeto({})]);
-  assert.equal(r.codigo, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /Decisão: APROVADO/);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /Decisão: INCONCLUSIVO/);
+  assert.doesNotMatch(r.stdout, /Decisão: APROVADO/);
   assert.match(r.stdout, /ATENÇÃO: a prova de eficácia foi desligada/);
   assert.match(r.stdout, /NÃO foi verificado se os testes conseguem falhar/);
 });
