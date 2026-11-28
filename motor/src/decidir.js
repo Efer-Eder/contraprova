@@ -14,7 +14,7 @@ export const POLITICA_PADRAO = {
     'bloqueado: os testes executaram e falharam por comportamento (asserção ou erro do código).',
     'inconclusivo: não há testes detectados; o comando de teste não pôde ser executado; o tempo limite estourou; ' +
       'os testes não chegaram a rodar por falha de ambiente (dependência ou módulo ausente); ' +
-      'o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia foi desligada com --sem-prova (verificação parcial); ' +
+      'um ecossistema reconhecido tem código-fonte e seus testes não foram executados (não há evidência sobre ele); o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia foi desligada com --sem-prova (verificação parcial); ' +
       'a prova não pôde rodar, ou foi invalidada (a suíte reage ao ambiente da prova, ou a execução base mudou de resultado no fim); ' +
       'nenhum defeito introduzido foi válido (não foi possível medir a eficácia); ' +
       'algum defeito válido não foi detectado (sobreviveu, ou terminou por tempo esgotado, que não é detecção comprovada); ' +
@@ -46,16 +46,19 @@ const TEXTO_DA_ORIGEM = {
  * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
  * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
+export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
   let escopo = { tipo: 'projeto-inteiro-amostra', descricao: 'o projeto inteiro, por amostra (defeitos simples escolhidos por regra fixa, não todo o código)' };
 
   if (!comandoUsado) {
+    const peloNome = investigacao.reconhecidosPeloNome ?? [];
     inconclusivos.push(
       investigacao.ecossistemas.length === 0
-        ? 'Ecossistema não reconhecido e nenhum --comando foi informado: não há como executar testes.'
+        ? peloNome.length > 0
+          ? `Ecossistema reconhecido só pelo nome (${peloNome.map((r) => `${r.nome}, pelo arquivo ${r.marcador}`).join('; ')}), sem adaptador especializado, e nenhum --comando foi informado: não há como executar testes.`
+          : 'Ecossistema não reconhecido e nenhum --comando foi informado: não há como executar testes.'
         : 'Não foi detectado um comando de teste (sem testes, ou o script de teste é o padrão vazio do npm).',
     );
     naoVerificado.push('Execução dos testes: não aconteceu, porque não há comando de teste.');
@@ -71,9 +74,10 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
       inconclusivos.push('O comando de teste não pôde ser executado (comando inexistente ou erro ao iniciar).');
       naoVerificado.push('Resultado dos testes: o comando não executou.');
     } else if (execucao.codigo !== 0) {
-      if (execucao.pytestAusente) {
-        inconclusivos.push('O pytest não está instalado neste ambiente: os testes não puderam ser executados.');
-        naoVerificado.push('Resultado dos testes: pytest ausente.');
+      if (execucao.ferramentaAusente) {
+        const ferramenta = execucao.ferramentaAusente;
+        inconclusivos.push(`O ${ferramenta} não está instalado neste ambiente: os testes não puderam ser executados.`);
+        naoVerificado.push(`Resultado dos testes: ${ferramenta} ausente.`);
       } else if (execucao.falhaDeAmbiente) {
         inconclusivos.push(
           `Os testes não chegaram a rodar por uma falha de ambiente, não de comportamento. Trecho da saída: "${execucao.falhaDeAmbiente}". ` +
@@ -95,8 +99,13 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
       passou = false;
       inconclusivos.push('O comando terminou com sucesso, mas informou que executou zero testes.');
     } else if (!haTestes) {
-      passou = false;
-      inconclusivos.push('Nenhum arquivo de teste foi detectado: sucesso sem testes não prova nada.');
+      // Com o adaptador genérico não há inventário: o resultado segue para a avaliação da prova, que também explica o que falta.
+      if (!ecossistemas?.genericoUsado) passou = false;
+      inconclusivos.push(
+        ecossistemas?.genericoUsado
+          ? 'Nenhum arquivo de teste foi detectado (o adaptador genérico não faz inventário de testes, então isto não quer dizer que não existam): sucesso sem testes detectados não prova nada.'
+          : 'Nenhum arquivo de teste foi detectado: sucesso sem testes não prova nada.',
+      );
     }
   }
 
@@ -141,6 +150,23 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
     naoVerificado.push('Enfraquecimento de testes em relação a uma versão anterior: sem --base, a comparação não foi feita.');
   }
 
+  naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
+  if (ecossistemas?.genericoUsado) {
+    escopo = { tipo: 'codigo-de-saida', descricao: 'só o código de saída do comando de teste, executado pelo adaptador genérico (sem adaptador especializado: sem inventário de testes e sem prova de eficácia)' };
+  }
+  const semExecucao = ecossistemas?.reconhecidos.filter((r) => !r.testesExecutados) ?? [];
+  // Ecossistema reconhecido, com código-fonte, cujos testes não rodaram: não há evidência sobre ele, então não se aprova.
+  for (const r of semExecucao.filter((x) => (x.arquivosDeCodigo ?? 0) > 0)) {
+    if (!comandoUsado) break;
+    inconclusivos.push(
+      `o código de ${r.nome} não teve testes executados nesta verificação; não há evidência sobre ele. ` +
+        `Para cobrir: informe o comando de teste desse ecossistema (--comando ou "comandoDeTeste" no contraprova.json) ou rode o motor na pasta dele.`,
+    );
+  }
+  if (semExecucao.length > 0 && comandoUsado) {
+    escopo = { ...escopo, descricao: `${escopo.descricao}. Não cobre o código de ${semExecucao.map((r) => r.nome).join(', ')}: os testes desse(s) ecossistema(s) não foram executados` };
+  }
+
   let decisao;
   if (falhou) {
     decisao = 'bloqueado';
@@ -156,6 +182,39 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
     motivos.unshift('Estado não previsto: por falha segura, a decisão é inconclusivo.');
   }
   return { decisao, motivos, naoVerificado, escopo };
+}
+
+const ROTULO_DA_CAPACIDADE = {
+  inventario: 'inventário de testes',
+  execucao: 'execução dos testes',
+  prova: 'prova de eficácia por mutação',
+  validacaoDeSintaxe: 'validação de sintaxe dos defeitos introduzidos',
+  sinais: 'sinais de implementação incompleta',
+  comparacao: 'comparação de testes com a base',
+};
+
+/** O que não foi verificado por ecossistema: o que o adaptador não faz, o que não foi executado e o que só foi reconhecido pelo nome. */
+function naoVerificadoDosEcossistemas(e) {
+  if (!e) return [];
+  const itens = [];
+  for (const r of e.reconhecidos) {
+    if (!r.testesExecutados) {
+      itens.push(`Ecossistema ${r.nome} (reconhecido): os testes dele não foram executados, porque nesta versão um único comando de teste é executado. Nada é afirmado sobre o código ${r.nome}.`);
+    }
+    const faltam = Object.entries(r.capacidades).filter(([, ok]) => !ok).map(([c]) => ROTULO_DA_CAPACIDADE[c] ?? c);
+    if (faltam.length > 0) itens.push(`Ecossistema ${r.nome}: o adaptador não faz ${faltam.join(', ')}.`);
+  }
+  if (e.genericoUsado) {
+    itens.push(
+      'Ecossistema sem adaptador especializado: só o código de saída do comando foi usado. Inventário de testes, contagem de testes executados, prova de eficácia, sinais de implementação incompleta e comparação com a base não foram feitos.',
+    );
+  }
+  for (const r of e.reconhecidosPeloNome) {
+    itens.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido só pelo nome, sem adaptador especializado.`);
+  }
+  const n = e.monorepo.unidades.length;
+  if (n > 0) itens.push(`Unidades de monorepo encontradas (${n}): não executadas separadamente nesta versão.`);
+  return itens;
 }
 
 /** Avalia a prova que rodou. Acrescenta os motivos de inconclusivo e as observações; nunca aprova por conta própria. */

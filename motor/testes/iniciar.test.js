@@ -43,7 +43,7 @@ test('sem comando detectado grava null e avisa', () => {
   assert.equal(lerConfig(dir).comandoDeTeste, null);
   assert.match(r.stdout, /nenhum comando de teste foi detectado/);
   assert.match(r.stdout, /--comando/);
-  assert.match(r.stdout, /ecossistema \(só Node\.js e Python/);
+  assert.match(r.stdout, /ecossistema \(só Node\.js, Python e Go/);
 });
 
 test('iniciar não sobrescreve um contraprova.json existente sem --forcar', () => {

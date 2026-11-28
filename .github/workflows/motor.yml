@@ -29,6 +29,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+      # O Go entra para os testes do adaptador Go rodarem de verdade, em vez de serem pulados.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.23'
+          cache: false
       - name: Testes do motor
         run: npm test
       - name: Motor sobre o exemplo correto

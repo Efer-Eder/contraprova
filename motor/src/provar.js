@@ -4,53 +4,30 @@ import path from 'node:path';
 import {
   DIRS_FORA_DO_INVENTARIO,
   DIRS_IGNORADOS,
-  EXT_CODIGO,
-  ehArquivoDeTeste,
   ehArquivoDeAmbiente,
   ehArquivoGerado,
   lerTexto,
   listarArquivos,
-  mascararCodigo,
 } from './util.js';
-import { executar } from './executar.js';
+import { executar, montarAmbiente } from './executar.js';
 import { trechoDeDefeitoInvalido } from './classificar.js';
 import { PADROES } from './configuracao.js';
+import { ADAPTADORES, adaptadorDoArquivo, adaptadorPorId, mascarar } from './ecossistemas/index.js';
 
-const REGRAS_COMUNS = [
-  { re: /===/g, para: '!==' },
-  { re: /!==/g, para: '===' },
-  { re: /(?<![=!<>])==(?!=)/g, para: '!=' },
-  { re: /(?<![!=])!=(?!=)/g, para: '==' },
-  { re: / < /g, para: ' >= ' },
-  { re: / > /g, para: ' <= ' },
-  { re: / <= /g, para: ' > ' },
-  { re: / >= /g, para: ' < ' },
-  { re: / \+ /g, para: ' - ' },
-  { re: / - /g, para: ' + ' },
-];
-const REGRAS_JS = [
-  { re: /&&/g, para: '||' },
-  { re: /\|\|/g, para: '&&' },
-  { re: /\btrue\b/g, para: 'false' },
-  { re: /\bfalse\b/g, para: 'true' },
-];
-const REGRAS_PY = [
-  { re: /\band\b/g, para: 'or' },
-  { re: /\bor\b/g, para: 'and' },
-  { re: /\bTrue\b/g, para: 'False' },
-  { re: /\bFalse\b/g, para: 'True' },
-];
-
-/** Candidatos de mutação em um texto de código. Só olha código, nunca comentário ou texto entre aspas. */
-export function candidatosDoTexto(texto, python) {
-  const mascarado = mascararCodigo(texto, python);
+/**
+ * Candidatos de mutação em um texto de código, com as regras e o léxico do adaptador.
+ * Só olha código, nunca comentário ou texto entre aspas. Compatibilidade: o segundo argumento pode
+ * ser a bandeira "python" (true escolhe o adaptador do Python, false o do Node.js).
+ */
+export function candidatosDoTexto(texto, alvo) {
+  const adaptador = typeof alvo === 'object' && alvo !== null ? alvo : adaptadorPorId(alvo ? 'python' : 'node');
+  const mascarado = mascarar(texto, adaptador.lexico);
   const linhasOriginais = texto.split('\n');
   const linhasMascaradas = mascarado.split('\n');
-  const regras = [...REGRAS_COMUNS, ...(python ? REGRAS_PY : REGRAS_JS)];
   const achados = [];
   linhasMascaradas.forEach((linha, idx) => {
     if (linha.trim() === '' || /^\s*(?:import|from)\b/.test(linha)) return;
-    for (const regra of regras) {
+    for (const regra of adaptador.mutacoes) {
       for (const m of linha.matchAll(regra.re)) {
         achados.push({
           linha: idx + 1,
@@ -74,11 +51,10 @@ export function aplicarMutacao(texto, c) {
   return linhas.join('\n');
 }
 
-function ehCodigoMutavel(rel) {
-  if (!EXT_CODIGO.test(rel) || ehArquivoDeTeste(rel) || ehArquivoGerado(rel)) return false;
-  const base = path.posix.basename(rel);
-  if (/\.d\.ts$|\.min\.js$|\.bundle\.js$|\.config\.[cm]?[jt]s$|^conftest\.py$/.test(base)) return false;
-  return true;
+/** Arquivo de código-fonte de um adaptador que sabe mutar, que não é teste nem gerado nem de configuração. */
+function ehCodigoMutavel(rel, adaptador) {
+  if (!adaptador || adaptador.mutacoes.length === 0 || adaptador.ehArquivoDeTeste(rel) || ehArquivoGerado(rel)) return false;
+  return !adaptador.excluirDaMutacao?.(rel);
 }
 
 /**
@@ -108,8 +84,6 @@ export function selecionar(porArquivo, limite) {
 
 const NOTA_SEM_PONTOS = 'Os arquivos alterados em relação à base não têm pontos de mutação: a amostra vale para o projeto todo.';
 
-// Pastas de código-fonte reconhecidas na raiz do projeto.
-const PASTAS_DE_FONTE = ['src', 'lib', 'app'];
 // Pastas de utilitários: só recebem defeitos se faltar onde mais escolher.
 const PASTAS_DE_APOIO = new Set(['scripts', 'tools', 'bin']);
 
@@ -118,27 +92,22 @@ function pastaDeCima(rel) {
   return i === -1 ? '.' : rel.slice(0, i);
 }
 
-/** Pacote Python com o nome do projeto: pasta na raiz com esse nome (hífen vira sublinhado) e um __init__.py. */
-function pacotePython(dir) {
-  const nome = path.basename(path.resolve(dir)).toLowerCase().replace(/[-.\s]+/g, '_');
-  const alvo = fs.readdirSync(dir, { withFileTypes: true }).find((e) => e.isDirectory() && e.name.toLowerCase() === nome);
-  return alvo && fs.existsSync(path.join(dir, alvo.name, '__init__.py')) ? alvo.name : null;
-}
-
 /**
  * Regra de escopo, registrada no relatório:
- * - "pastas-de-codigo-fonte": existe src/, lib/, app/ ou o pacote Python com o nome do projeto
- *   e há pontos de mutação nelas; os defeitos só caem nessas pastas.
+ * - "pastas-de-codigo-fonte": o adaptador do arquivo reconhece pastas de código-fonte (por exemplo
+ *   src/, lib/, app/ ou o pacote Python com o nome do projeto) e há pontos de mutação nelas; os
+ *   defeitos só caem nessas pastas. O adaptador pode declarar "." (o projeto inteiro).
  * - "projeto-inteiro": caso contrário, vale o projeto todo, mas scripts/, tools/ e bin/ só
  *   entram se faltar onde mais escolher.
  */
-export function coletarCandidatos(dir, { arquivosAlterados = null } = {}) {
+export function coletarCandidatos(dir, { arquivosAlterados = null, adaptadores = ADAPTADORES } = {}) {
   const todos = new Map();
   for (const rel of listarArquivos(dir, DIRS_FORA_DO_INVENTARIO)) {
-    if (!ehCodigoMutavel(rel)) continue;
+    const adaptador = adaptadorDoArquivo(rel, adaptadores);
+    if (!ehCodigoMutavel(rel, adaptador)) continue;
     const texto = lerTexto(path.join(dir, rel));
     if (texto === null) continue;
-    const lista = candidatosDoTexto(texto, rel.endsWith('.py'));
+    const lista = candidatosDoTexto(texto, adaptador).map((c) => ({ ...c, ecossistema: adaptador.id }));
     if (lista.length > 0) todos.set(rel, lista);
   }
   let alteracaoSemPontos = false;
@@ -160,10 +129,14 @@ export function coletarCandidatos(dir, { arquivosAlterados = null } = {}) {
     }
     alteracaoSemPontos = true;
   }
-  const reconhecidas = [...PASTAS_DE_FONTE.filter((p) => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isDirectory())];
-  const pacote = pacotePython(dir);
-  if (pacote && !reconhecidas.includes(pacote)) reconhecidas.push(pacote);
-  const dentro = new Map([...todos].filter(([rel]) => reconhecidas.includes(pastaDeCima(rel))));
+  // Cada arquivo vale pelas pastas de código-fonte do adaptador dele; "." quer dizer o projeto inteiro.
+  const pastasPorAdaptador = new Map(adaptadores.map((a) => [a.id, a.pastasDeFonte(dir)]));
+  const reconhecidas = [...new Set([...pastasPorAdaptador.values()].flat())];
+  const estaDentro = (rel) => {
+    const pastas = pastasPorAdaptador.get(adaptadorDoArquivo(rel, adaptadores)?.id) ?? [];
+    return pastas.includes('.') || pastas.includes(pastaDeCima(rel));
+  };
+  const dentro = new Map([...todos].filter(([rel]) => estaDentro(rel)));
   if (dentro.size > 0) {
     const pastas = [...new Set([...dentro.keys()].map(pastaDeCima))].sort();
     return {
@@ -171,7 +144,7 @@ export function coletarCandidatos(dir, { arquivosAlterados = null } = {}) {
       prioritarios: dentro,
       escopo: {
         regra: 'pastas-de-codigo-fonte',
-        descricao: 'Defeitos só em pastas de código-fonte reconhecidas (src, lib, app ou o pacote Python com o nome do projeto).',
+        descricao: 'Defeitos só em pastas de código-fonte reconhecidas pelo adaptador de cada ecossistema (por exemplo src, lib, app ou o pacote Python com o nome do projeto).',
         pastas,
         reconhecidas: [...reconhecidas].sort(),
         ignoradas: [...new Set([...todos.keys()].filter((r) => !dentro.has(r)).map(pastaDeCima))].sort(),
@@ -189,7 +162,7 @@ export function coletarCandidatos(dir, { arquivosAlterados = null } = {}) {
       descricao:
         reconhecidas.length > 0
           ? 'As pastas de código-fonte reconhecidas não têm pontos de mutação; vale o projeto todo, com scripts, tools e bin despriorizados.'
-          : 'Não há pasta de código-fonte reconhecida (src, lib, app ou pacote Python com o nome do projeto); vale o projeto todo, com scripts, tools e bin despriorizados.',
+          : 'Não há pasta de código-fonte reconhecida pelos adaptadores (por exemplo src, lib, app ou pacote Python com o nome do projeto); vale o projeto todo, com scripts, tools e bin despriorizados.',
       pastas: [...new Set([...todos.keys()].map(pastaDeCima))].sort(),
       reconhecidas: [...reconhecidas].sort(),
       despriorizadas: [...new Set([...todos.keys()].filter(apoio).map(pastaDeCima))].sort(),
@@ -236,13 +209,14 @@ function copiarProjeto(origem, destino) {
   return omitidos.sort();
 }
 
-function removerPasta(dir) {
-  try {
-    const nm = path.join(dir, 'projeto', 'node_modules');
-    // Remove a ligação antes: nunca apagar recursivamente por cima do node_modules do projeto original.
-    if (fs.lstatSync(nm, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(nm);
-  } catch {
-    // segue para a remoção da pasta temporária
+function removerPasta(dir, ligacoes = []) {
+  for (const ligacao of ligacoes) {
+    try {
+      // Remove a ligação antes: nunca apagar recursivamente por cima das dependências do projeto original.
+      if (fs.lstatSync(ligacao, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(ligacao);
+    } catch {
+      // segue para a remoção da pasta temporária
+    }
   }
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
@@ -281,11 +255,11 @@ const passou = (r) => !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao 
  * Classifica a execução de um defeito introduzido. "detectado" só vale quando os testes falharam por
  * comportamento; falha por não conseguir carregar o código é "inválido" (veja classificar.js).
  */
-export function classificarExecucao(r, saidaDaBase, arquivo) {
+export function classificarExecucao(r, saidaDaBase, arquivo, adaptadores = ADAPTADORES) {
   if (r.tempoEsgotado) return { resultado: 'tempo esgotado' };
   if (r.naoExecutavel || r.erroDeExecucao) return { resultado: 'erro' };
   if (r.codigo === 0) return { resultado: 'não detectado' };
-  const trecho = trechoDeDefeitoInvalido(r.saida, saidaDaBase, arquivo);
+  const trecho = trechoDeDefeitoInvalido(r.saida, saidaDaBase, arquivo, adaptadores);
   if (trecho) return { resultado: 'inválido', motivoInvalido: trecho };
   return { resultado: 'detectado' };
 }
@@ -298,12 +272,13 @@ export function classificarExecucao(r, saidaDaBase, arquivo) {
  */
 export async function provar(
   dir,
-  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false },
+  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES },
 ) {
   const resultado = {
     executada: false,
     motivoInconclusivo: null,
     invalidaPor: null,
+    ecossistemas: adaptadores.map((a) => a.id),
     candidatosEncontrados: 0,
     limiteSolicitado: limite,
     orcamento: null,
@@ -318,7 +293,7 @@ export async function provar(
   };
   const exec = (cwd, tempo) => executar(comando, { cwd, tempoLimiteMs: tempo, ambiente });
 
-  const coleta = coletarCandidatos(dir, { arquivosAlterados });
+  const coleta = coletarCandidatos(dir, { arquivosAlterados, adaptadores });
   const porArquivo = coleta.porArquivo;
   resultado.escopo = coleta.escopo;
   resultado.candidatosEncontrados = [...porArquivo.values()].reduce((s, l) => s + l.length, 0);
@@ -338,21 +313,16 @@ export async function provar(
 
   instalarGanchos();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contraprova-'));
-  const limpar = () => removerPasta(tmp);
+  const ligacoes = [];
+  const limpar = () => removerPasta(tmp, ligacoes);
   limpezas.add(limpar);
   resultado.diretorioTemporario = path.basename(tmp);
   try {
     const copia = path.join(tmp, 'projeto');
     const omitidos = copiarProjeto(dir, copia);
     resultado.arquivosDeAmbienteOmitidos = { total: omitidos.length, nomes: omitidos };
-    const nmOriginal = path.join(dir, 'node_modules');
-    if (fs.existsSync(nmOriginal)) {
-      fs.symlinkSync(
-        fs.realpathSync(nmOriginal),
-        path.join(copia, 'node_modules'),
-        process.platform === 'win32' ? 'junction' : 'dir',
-      );
-    }
+    // Cada adaptador pode ligar à cópia o que ela precisa do projeto original (por exemplo, as dependências).
+    for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(dir, copia) ?? []));
 
     const base = await exec(copia, tempoLimiteMs);
     resultado.baseline = registrar('prova-base', base);
@@ -363,6 +333,8 @@ export async function provar(
 
     const tempoPorMutante = Math.min(tempoLimiteMs, base.duracaoMs * 3 + 10000);
     const textosOriginais = new Map();
+    const sintaxeConfiavel = new Map();
+    const ambienteDaValidacao = montarAmbiente(ambiente).env;
     const raizReal = fs.realpathSync(copia);
     const caminhoReal = (arquivo) => {
       const real = fs.realpathSync(path.join(copia, ...arquivo.split('/')));
@@ -404,6 +376,7 @@ export async function provar(
         linhaOriginal: c.original.trim(),
         linhaMutada: null,
         troca: `${c.de.trim()} -> ${c.para.trim()}`,
+        ecossistema: c.ecossistema,
         resultado: 'erro',
         execucao: null,
       };
@@ -411,11 +384,24 @@ export async function provar(
       if (mutado === null) continue;
       m.linhaMutada = mutado.split('\n')[c.linha - 1].replace(/\r$/, '').trim();
       try {
+        // Validação barata de sintaxe, quando o adaptador sabe fazer: um defeito que nem compila é
+        // inválido sem rodar a suíte. Só vale para arquivos que são válidos na versão original.
+        const adaptador = adaptadorDoArquivo(c.arquivo, adaptadores);
+        if (adaptador?.validarSintaxe && !sintaxeConfiavel.has(c.arquivo)) {
+          sintaxeConfiavel.set(c.arquivo, adaptador.validarSintaxe(real, { env: ambienteDaValidacao })?.valido === true);
+        }
         fs.writeFileSync(real, mutado, 'utf8');
+        const sintaxe = sintaxeConfiavel.get(c.arquivo) ? adaptador.validarSintaxe(real, { env: ambienteDaValidacao }) : null;
+        if (sintaxe && sintaxe.valido === false) {
+          m.resultado = 'inválido';
+          m.motivoInvalido = sintaxe.trecho;
+          m.validadoPorSintaxe = true;
+          continue;
+        }
         const r = await exec(copia, tempoPorMutante);
         const reg = registrar(`mutante-${String(n).padStart(2, '0')}`, r);
         m.execucao = reg.id;
-        const { resultado: veredito, motivoInvalido } = classificarExecucao(r, base.saida, c.arquivo);
+        const { resultado: veredito, motivoInvalido } = classificarExecucao(r, base.saida, c.arquivo, adaptadores);
         m.resultado = veredito;
         if (motivoInvalido) m.motivoInvalido = motivoInvalido;
       } finally {

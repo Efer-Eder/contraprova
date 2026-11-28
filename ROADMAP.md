@@ -45,10 +45,12 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver iso
 
 ### 3. Arquitetura de adaptadores por ecossistema (R1, R9, R15, R16)
 
-- [ ] Núcleo independente de linguagem. Cada adaptador declara: detecção, execução, leitura do resultado, padrões de teste, de asserção e de teste ignorado, operadores de mutação validados e checagem estática da toolchain.
-- [ ] Adaptador genérico que roda o comando informado e declara o que não consegue verificar, sem mutação em linguagem que não saiba validar.
-- [ ] Unidades de monorepo e projetos com várias linguagens.
-- [ ] Os primeiros adaptadores além de Node.js e Python serão definidos pelo uso real.
+- [x] Núcleo independente de linguagem. Cada adaptador declara: detecção, execução, leitura do resultado, padrões de teste, de asserção e de teste ignorado, operadores de mutação validados e checagem estática da sintaxe do defeito (`motor/src/ecossistemas/`). Node.js e Python migrados sem mudar o comportamento.
+- [x] Adaptador genérico que roda o comando informado e declara o que não consegue verificar, sem mutação em linguagem que não saiba validar. Ecossistemas sem adaptador (Rust, Java, .NET e outros) são só reconhecidos pelo nome do arquivo marcador.
+- [x] Descoberta de unidades de monorepo e vários ecossistemas na mesma raiz: o relatório lista as unidades e diz quais ecossistemas reconhecidos não tiveram os testes executados.
+- [ ] Execução separada por unidade de monorepo e por ecossistema (hoje um único comando de teste é executado).
+- [x] Primeiro adaptador além de Node.js e Python: Go.
+- [ ] Os próximos adaptadores serão definidos pelo uso real.
 
 ### 4. Foco na alteração (R11, R17, R20)
 
