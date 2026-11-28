@@ -21,7 +21,7 @@ Via `npx`, direto do GitHub (não existe pacote no npm):
 npx --yes github:Efer-Eder/contraprova verificar .
 ```
 
-Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principal e numa pasta fora do repositório: `npx --yes github:Efer-Eder/contraprova verificar . --mutantes 3` deu inconclusivo (saída 2) em `motor/exemplos/teste-fraco` e aprovado (saída 0) em `motor/exemplos/correto`. O comando baixa o código do repositório do projeto e o executa na sua máquina.
+Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principal (antes das regras de integridade da decisão descritas abaixo) e numa pasta fora do repositório: `npx --yes github:Efer-Eder/contraprova verificar . --mutantes 3` deu inconclusivo (saída 2) em `motor/exemplos/teste-fraco` e aprovado (saída 0) em `motor/exemplos/correto`. Hoje `--mutantes` abaixo do padrão nunca aprova (veja "Decisões e códigos de saída"), e essa verificação do `npx` não foi repetida depois da mudança. O comando baixa o código do repositório do projeto e o executa na sua máquina.
 
 ## Comandos
 
@@ -34,7 +34,7 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 | `esteira` | Lê `.github/workflows` como texto e aponta o que pode fazer falhas passarem. Não emite decisão. |
 | `comparar --base <ref>` | Procura enfraquecimento de testes com `git diff` entre `<ref>` e a árvore de trabalho. Não emite decisão. |
 
-Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill` e `--skill-claude`.
+Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill` e `--skill-claude`.
 
 Os nomes canônicos dos comandos são os em português. `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`, e o relatório sempre registra o nome canônico.
 
@@ -65,11 +65,13 @@ Esquema versão 1, gravado pelo `iniciar` e lido por `verificar` e `provar`:
 }
 ```
 
-- `comandoDeTeste`: texto, ou `null` para usar o detectado. `tempoLimiteSegundos`: número maior que zero. `mutantes`: inteiro maior que zero. `esquema` é obrigatório e precisa ser 1.
+O arquivo aceita ainda a chave opcional `"ambiente": ["NOME_DA_VARIAVEL"]`, uma lista só de nomes (nunca valores) de variáveis de ambiente que o motor deve repassar ao código do projeto, além da lista padrão (veja "Segurança e ambiente"). O `iniciar` não grava essa chave.
+
+- `comandoDeTeste`: texto, ou `null` para usar o detectado. `tempoLimiteSegundos`: número maior que zero. `mutantes`: inteiro maior que zero (abaixo de 10 o critério fica reduzido e a decisão nunca é aprovada). `ambiente`: lista de nomes de variáveis. `esquema` é obrigatório e precisa ser 1.
 - Prioridade: a linha de comando vence o arquivo, e o arquivo vence o padrão do motor.
 - Arquivo inválido (JSON quebrado, esquema desconhecido, valor fora do tipo, chave desconhecida) é erro de uso, com saída 3. O motor nunca ignora o arquivo em silêncio.
 - O relatório JSON (`configuracao`) e o Markdown registram, para cada valor, de onde ele veio, e o sha256 do arquivo.
-- O arquivo é editável por quem edita o projeto, inclusive o agente de IA. Ele **não é política protegida**: a política de decisão continua fixa no código e o arquivo só ajusta comando, tempo limite e quantidade de defeitos.
+- O arquivo é editável por quem edita o projeto, inclusive o agente de IA. Ele **não é política protegida**: a política de decisão continua fixa no código e o arquivo só ajusta comando, tempo limite, quantidade de defeitos e variáveis de ambiente repassadas.
 - Com `--base <ref>` (em `comparar` e em `verificar`), vira suspeita (`configuracao-enfraquecida`, com o diff) se o arquivo foi removido, se o comando de teste efetivo mudou, se `mutantes` diminuiu ou se o tempo limite caiu para menos da metade. Reforçar a configuração não gera suspeita. Se uma das versões não for um arquivo válido, vale a suspeita genérica de alteração de política. Suspeita leva a inconclusivo, como as demais.
 
 ## Decisões e códigos de saída
@@ -78,10 +80,27 @@ A política é fixa e está no código (`motor/src/decidir.js`). Não há nota n
 
 | Código | Decisão | Quando |
 |---|---|---|
-| 0 | aprovado | Os testes passaram e pelo menos um defeito introduzido foi detectado, ou a prova foi desligada com `--sem-prova` (o relatório destaca que a eficácia não foi verificada). |
-| 1 | bloqueado | Os testes executaram e falharam. |
-| 2 | inconclusivo | Não há testes detectados, o comando não executou, o tempo limite estourou, o ecossistema não foi reconhecido e não houve `--comando`, nenhum defeito introduzido foi detectado, a prova não pôde rodar, a comparação achou suspeita ou o motor teve um erro interno. |
+| 0 | aprovado | Todas as condições da lista "Aprovado exige", ao mesmo tempo. |
+| 1 | bloqueado | Os testes executaram e falharam por comportamento (asserção ou erro do código). |
+| 2 | inconclusivo | Falta evidência. Veja a lista "Inconclusivo quando". |
 | 3 | erro de uso | Comando ou opção inválida, ou `contraprova.json` inválido. |
+
+**Aprovado exige, no escopo avaliado, tudo isto junto:** os testes passaram; a prova de eficácia rodou com o critério padrão (10 defeitos, ou todos os pontos de mutação se o projeto tiver menos); a sentinela e a execução base final passaram; houve pelo menos um defeito válido; **todos** os defeitos válidos foram detectados; e a comparação com a base, se pedida, não achou suspeita. Toda decisão aprovada traz a frase: "Aprovado significa que, no que foi executado, nenhuma evidência contrária foi encontrada. Não é garantia de ausência de bugs."
+
+**Inconclusivo quando:**
+
+- não há testes detectados, o comando não executou, o tempo limite estourou, ou o ecossistema não foi reconhecido e não houve `--comando`;
+- os testes falharam por **falha de ambiente, não de comportamento**: dependência ou módulo ausente (`Cannot find module`, `Cannot find package`, `ERR_MODULE_NOT_FOUND`, `ModuleNotFoundError`, `No module named`, `ImportError while importing`, `ERROR collecting`). O relatório cita o trecho que justificou. Uma falha comum de asserção continua sendo bloqueado;
+- `--sem-prova`: os testes passaram, mas a eficácia não foi verificada (verificação parcial). Sem a prova a decisão nunca é aprovada;
+- algum defeito válido **sobreviveu** (os testes passaram com o código alterado). É evidência concreta de uma lacuna; pode ser um defeito equivalente ao código original, e só uma pessoa decide, por isso é inconclusivo e não bloqueado. Os sobreviventes são listados;
+- algum defeito terminou por **tempo esgotado**: é listado como "possível defeito detectado por travamento, não comprovado" e não conta como detectado;
+- não houve nenhum defeito válido (todos inválidos, ou nenhum ponto de mutação): "não foi possível medir a eficácia dos testes". Isso é falta de medição, não de qualidade;
+- o **critério foi reduzido**: `mutantes` abaixo do padrão, pelo `contraprova.json` ou pela linha de comando, usando menos defeitos do que o padrão usaria neste projeto. O motivo diz de onde veio a redução. Se o projeto tem menos pontos de mutação que o pedido, usar todos não é redução;
+- a prova foi invalidada: os testes passam no projeto original mas não na cópia intacta ("a suíte reage ao ambiente da prova, não ao código"), a sentinela falhou, ou a execução base não passou mais no fim;
+- com `--base`: um arquivo alterado que tem pontos de mutação ficou sem defeito válido, ou a comparação achou suspeita de enfraquecimento ou não pôde ser feita;
+- o motor teve um erro interno.
+
+**Escopo da decisão.** O relatório diz a que a decisão se refere: `escopo.tipo` é `alteracao` (com `--base`, os defeitos caem nos arquivos alterados em relação à base que têm pontos de mutação) ou `projeto-inteiro-amostra` (sem base: uma amostra de defeitos simples escolhidos por regra fixa, não o projeto inteiro). Se os arquivos alterados não têm pontos de mutação, vale a amostra do projeto e o relatório registra isso. Arquivos novos que o git ainda não rastreia não aparecem na comparação.
 
 A decisão "exceção autorizada" do manifesto NÃO está implementada. Um erro interno do motor resulta sempre em inconclusivo. `investigar` e `esteira` saem com 0 e não emitem decisão. "Aprovado" vale só para o que foi executado.
 
@@ -107,20 +126,46 @@ Limites, para evitar falso positivo e ruído:
 
 ## Como a prova de eficácia funciona
 
-O motor copia o projeto para uma pasta temporária (sem `.git`, `node_modules`, ambientes virtuais, `dist`, `build`, `coverage` e `.contraprova`, e sem links simbólicos) e liga o `node_modules` original à cópia. Roda os testes na cópia intacta: se não passarem lá, a prova é inconclusiva. Depois aplica trocas simples, uma por vez, em arquivos de código que não são de teste (`===` e `!==`, `<` e `>=`, `+` e `-`, `&&` e `||`, `true` e `false`, e `and`, `or`, `True`, `False` em Python) e roda os testes. O resultado de cada troca é "detectado", "não detectado", "tempo esgotado" (conta como detectado, registrado à parte) ou "erro". A pasta temporária é apagada ao final. O projeto original não é alterado.
+O motor copia o projeto para uma pasta temporária (sem `.git`, `node_modules`, ambientes virtuais, `dist`, `build`, `coverage`, `.contraprova`, os arquivos `.env` e `.env.*` e sem links simbólicos) e liga o `node_modules` original à cópia. A ordem das execuções é:
 
-**Escopo dos defeitos.** São saída de build e ficam de fora, na investigação, nos sinais e na escolha dos defeitos, as pastas `node_modules`, `.git`, `dist`, `build`, `coverage` e as que começam com `dist` ou `build` sem letra em seguida (`dist-server`, `build-tmp`; não `distribuicao`), além de arquivos `*.min.js`, `*.bundle.js` e `*.map`. A cópia temporária ainda traz as pastas `dist-server` e parecidas, para os testes que dependam delas, mas nenhum defeito cai nelas. Depois vale uma de duas regras, registrada no relatório (`prova.escopo` no JSON e a linha "Regra de escopo" no Markdown, com as pastas):
+1. **Base:** os testes na cópia intacta. Se não passarem lá, a prova é inconclusiva (se passaram no original, o motivo é "a suíte reage ao ambiente da prova, não ao código").
+2. **Sentinela:** um arquivo da cópia é regravado sem nenhuma mudança, pelo mesmo caminho dos defeitos, e os testes rodam. Têm que passar; se não, a prova é inválida. Custa uma execução a mais.
+3. **Defeitos:** trocas simples, uma por vez, em arquivos de código que não são de teste (`===` e `!==`, `<` e `>=`, `+` e `-`, `&&` e `||`, `true` e `false`, e `and`, `or`, `True`, `False` em Python), com os testes rodando a cada uma.
+4. **Base de novo:** os testes na cópia intacta outra vez. Se não passam mais (instabilidade ou efeito colateral dos testes), a prova é inválida. Custa mais uma execução.
+
+O resultado de cada troca é:
+
+- `detectado`: os testes falharam por asserção ou erro de comportamento. É a única categoria que conta como detecção;
+- `não detectado`: os testes passaram (o defeito sobreviveu);
+- `tempo esgotado`: a execução não terminou. Pode ser um laço infinito real, mas isso não está comprovado, então não conta como detectado;
+- `inválido`: o código alterado nem carregou, então o resultado não diz nada sobre os testes. Não conta a favor nem contra;
+- `erro`: o motor não conseguiu aplicar ou rodar a troca.
+
+**Regra do "inválido".** Uma execução que falha é classificada como inválida só quando a saída mostra um sinal claro de que o arquivo ou um módulo não carregou **e esse sinal não aparecia na execução base**. Node e TypeScript: `SyntaxError:`, `Cannot find module`, `Cannot find package`, `ERR_MODULE_NOT_FOUND`, `error TS<n>:`. Python: `SyntaxError:`, `IndentationError:`, `TabError:`, `ModuleNotFoundError`, `No module named`, `ImportError while importing`, `Failed to import test module`, `ERROR collecting`. Erros como `ReferenceError`, `TypeError` e `NameError` **não** entram de propósito: um defeito que faz o código chamar algo inexistente pode ser uma detecção legítima. Limites: é heurística de texto (um teste que imprime essas mensagens por conta própria na base é tratado como ruído); um defeito que muda um caminho de importação monta um módulo inexistente e conta como inválido, mesmo que um teste o pegasse; só há padrões para Node, TypeScript e Python.
+
+A pasta temporária é apagada ao final. O projeto original não é alterado.
+
+**Escopo dos defeitos.** São saída de build e ficam de fora, na investigação, nos sinais e na escolha dos defeitos, as pastas `node_modules`, `.git`, `dist`, `build`, `coverage` e as que começam com `dist` ou `build` sem letra em seguida (`dist-server`, `build-tmp`; não `distribuicao`), além de arquivos `*.min.js`, `*.bundle.js` e `*.map`. A cópia temporária ainda traz as pastas `dist-server` e parecidas, para os testes que dependam delas, mas nenhum defeito cai nelas. Com `--base` em `verificar`, os defeitos caem antes de tudo nos arquivos alterados em relação à base que têm pontos de mutação (regra `arquivos-alterados`), e cada um desses arquivos precisa de pelo menos um defeito válido, senão a decisão é inconclusiva. Sem base, ou se os arquivos alterados não têm pontos de mutação, vale uma de duas regras, registrada no relatório (`prova.escopo` no JSON e a linha "Regra de escopo" no Markdown, com as pastas):
 
 - `pastas-de-codigo-fonte`: se existir `src/`, `lib/`, `app/` ou o pacote Python com o nome do projeto (pasta na raiz, com `__init__.py`, nome igual ao da pasta do projeto, com hífen virando sublinhado) e houver pontos de mutação nelas, os defeitos caem só nelas.
 - `projeto-inteiro`: sem essas pastas, vale o projeto todo, mas `scripts/`, `tools/` e `bin/` (em qualquer nível) só recebem defeitos se faltar onde mais escolher. `exemplos/`, `examples/` e `fixtures/` já ficam de fora.
 
 A seleção é por regra fixa e espalhada entre arquivos, então é uma amostra, não uma medida do projeto. Um defeito que sobrevive pode ser uma lacuna real ou uma troca equivalente ao código original: só uma pessoa decide.
 
+## Segurança e ambiente
+
+O código do projeto continua rodando com as permissões do usuário, com acesso à rede, ao disco e a serviços. **Isto não é isolamento.** Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina.
+
+- **Ambiente filtrado por padrão.** O código recebe só uma lista permitida de variáveis, porque as ferramentas de teste não funcionam sem elas: `PATH`, `PATHEXT`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`, `SYSTEMDRIVE`, `OS` (achar programas e a pasta do sistema); `TEMP`, `TMP`, `TMPDIR`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `PROGRAMFILES` e variantes, `ALLUSERSPROFILE`, `PUBLIC` (pastas temporárias e do usuário, onde ficam os caches do npm, do Python e do git); `PROCESSOR_ARCHITECTURE`, `NUMBER_OF_PROCESSORS`; `LANG`, `LANGUAGE`, `LC_*`, `TZ`, `TERM`, `SHELL` (idioma, fuso, terminal); `VIRTUAL_ENV`, `CONDA_PREFIX` (ambiente do Python); `CI` (muda o comportamento de várias ferramentas e não é segredo). Ficam de fora de propósito: `NODE_OPTIONS` (pode injetar código com `--require`), `PYTHONPATH`, `NODE_PATH`, `npm_config_*` (pode guardar token de registro), proxies (podem ter usuário e senha) e qualquer chave, token ou senha do usuário.
+- **Repassar mais.** Declare só os nomes em `"ambiente"` no `contraprova.json`, ou use `--herdar-ambiente` para repassar tudo. Se o usuário declarar um nome, ele é repassado mesmo que pareça segredo; o relatório lista os nomes repassados fora da lista padrão (nunca os valores) e registra quando o ambiente foi herdado por inteiro.
+- **`.env` fora da cópia.** Arquivos `.env` e `.env.*` (menos `.env.example`, `.env.sample` e `.env.template`) não são copiados para a pasta temporária da prova. O relatório diz quantos foram omitidos e quais (só os nomes). A execução principal dos testes roda no projeto original e enxerga esses arquivos, como sempre.
+- O relatório (`seguranca` no JSON e a seção "Segurança desta execução" no Markdown) registra tudo isso e repete que não é isolamento.
+
 ## O que sai
 
 Em `<projeto>/.contraprova/` (ou em `--saida`):
 
-- `relatorio.json`: esquema versão 1, com a política aplicada, cada execução (comando, código de saída, duração, sha256 e caminho da saída completa), os defeitos introduzidos, os achados da esteira, as suspeitas, a decisão, os motivos e a lista `naoVerificado`.
+- `relatorio.json`: esquema versão 1, com a política aplicada, cada execução (comando, código de saída, duração, sha256 e caminho da saída completa; a prova registra `prova-base`, `sentinela`, um `mutante-NN` por defeito e `prova-base-final`), os defeitos introduzidos e o resultado de cada um, o escopo da decisão, a seção `seguranca`, os achados da esteira, as suspeitas, a decisão, os motivos e a lista `naoVerificado`.
 - `relatorio.md`: o mesmo resultado em linguagem simples.
 - `execucoes/`: a saída completa de cada execução. Ela contém o que os próprios testes imprimiram, inclusive segredos, se algum teste os imprimir. Fica só na sua máquina.
 
@@ -138,12 +183,15 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 
 - A análise de testes, asserções e esteira é heurística textual. Pode errar para os dois lados. Os workflows são lidos como texto, sem parser de YAML.
 - O escopo é por nome de pasta na raiz: um projeto com código de produto fora de `src`, `lib` e `app` (por exemplo `server/`) que também tenha uma `src/` só tem a `src/` mutada, e o relatório lista o que ficou fora do escopo. Não há como pedir outra pasta nesta versão.
-- As mutações são simples e textuais. O motor não entende literais de expressão regular e pode produzir trocas equivalentes ao código original ou que quebram a sintaxe (nesse caso o teste falha e o defeito conta como detectado).
+- As mutações são simples e textuais. O motor não entende literais de expressão regular e pode produzir trocas equivalentes ao código original ou que quebram a sintaxe (nesse caso, se a saída mostra sinal claro de que o código nem carregou, o defeito é "inválido" e não conta; sem sinal claro, conta como detectado).
 - Só reconhece Node.js (por `package.json`) e Python (por `pyproject.toml`, `setup.py`, `requirements.txt`, `pytest.ini` ou arquivos `test_*.py`). Outros ecossistemas só funcionam com `--comando`, e a investigação de testes é só para arquivos JavaScript, TypeScript e Python.
-- Sem isolamento: o código do projeto e os testes rodam na sua máquina, com as permissões de quem chamou o motor, com acesso à rede e aos seus arquivos. Não rode em projeto em que você não confia.
+- Sem isolamento: o código do projeto e os testes rodam na sua máquina, com as permissões de quem chamou o motor, com acesso à rede, ao disco e a serviços. O ambiente filtrado e a omissão de `.env` reduzem o risco, não o eliminam. Não rode em projeto em que você não confia.
+- As pastas `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.output`, `.parcel-cache`, `target` e `vendor` ficam fora do inventário, dos sinais, dos defeitos e da cópia, como `dist`. Um projeto cujos testes dependam de código dentro de `vendor/` ou `target/` não passa na cópia e a prova fica inconclusiva.
+- Falha de ambiente é reconhecida por padrões de texto da saída. Um módulo ausente por bug real do projeto (um arquivo esquecido no commit) também cai como falha de ambiente: o relatório cita o trecho para uma pessoa decidir.
+- Um comando de teste que termina com sucesso sem rodar teste algum não é detectado diretamente: quem o expõe é a prova de eficácia, porque nenhum defeito introduzido é detectado. Por isso `--sem-prova` nunca aprova.
 - Sem exceção autorizada e sem proteção de política: o `contraprova.json` não é política protegida, e quem escreve o código pode editar qualquer coisa que o motor lê, inclusive esse arquivo. A comparação com `--base` só vê isso se houver uma base confiável para comparar.
 - O motor não inspeciona as regras de proteção do repositório (branch protegida, checks obrigatórios, quem pode contornar).
 - A comparação com `--base` não vê arquivos novos ainda não rastreados pelo git, e uma mudança legítima pode gerar suspeita.
 - Pastas chamadas `exemplos`, `examples` e `fixtures` ficam fora do inventário e da prova.
-- Verificado só no Windows 11 com Node 24 (126 testes, 0 falhas, em 2026-11-28). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
+- Verificado só no Windows 11 com Node 24 (165 testes, 0 falhas, 0 pulados, em 2026-11-28, depois das regras de integridade da decisão; Python 3.12 com pytest estava instalado). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
 - O motor não envia nada pela rede.
