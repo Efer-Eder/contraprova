@@ -26,7 +26,7 @@ Na primeira vez num projeto, rode `iniciar` antes (veja abaixo). `init` e `check
 | Comando | O que faz |
 |---|---|
 | `iniciar` (`init`) | Investiga sem executar nada, resume o projeto e grava o `contraprova.json` com o comando de teste detectado. Não sobrescreve arquivo existente sem `--forcar`. |
-| `investigar` | Lê o projeto sem executar nada: ecossistema, comando de teste, testes ignorados, testes sem asserção, workflows. |
+| `investigar` | Lê o projeto sem executar nada: ecossistema, comando de teste, testes ignorados, testes sem asserção, workflows e sinais de implementação incompleta ou simulada (hipóteses a investigar: não mudam a decisão, mas leia cada um). |
 | `verificar` (`check`) | Investiga, executa os testes, prova que eles conseguem falhar, audita a esteira e emite a decisão. |
 | `provar` | Só a prova de eficácia, numa cópia temporária. Não emite decisão. |
 | `esteira` | Aponta nos workflows o que pode fazer falhas parecerem sucesso. |

@@ -8,6 +8,7 @@ import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir } from './decidir.js';
 import { criarRegistrador, executar as executarPadrao, pythonDisponivel, testesExecutados } from './executar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
+import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
 import { formatarDuracao, lerTexto } from './util.js';
 
@@ -26,7 +27,8 @@ Comandos:
   iniciar      (sinônimo: init) Investiga o projeto sem executar nada, mostra um resumo e grava
                o contraprova.json com o comando de teste detectado. Não sobrescreve sem --forcar.
   investigar   Lê o projeto sem executar nada dele: ecossistema, comando de teste,
-               inventário de testes, testes ignorados, testes sem asserção, workflows.
+               inventário de testes, testes ignorados, testes sem asserção, workflows e sinais de
+               implementação incompleta ou simulada (hipóteses, não mudam a decisão).
   verificar    (sinônimo: check) Investiga, executa os testes de verdade, prova que eles conseguem
                falhar, audita a esteira e (com --base) compara com uma versão anterior. Emite a decisão.
                Lê o contraprova.json, se existir; a linha de comando tem prioridade sobre o arquivo.
@@ -147,6 +149,14 @@ function iniciar(v, dir, d) {
   return { inv, comando, origem, config, skills, ignoraSaida };
 }
 
+function linhasDeSinais(sinais, limite = 10) {
+  if (!sinais) return [];
+  const L = [`Sinais de implementação incompleta ou simulada: ${sinais.total} (hipóteses a investigar, não verificadas; não mudam a decisão).`];
+  for (const s of sinais.itens.slice(0, limite)) L.push(`  - ${s.arquivo}:${s.linha} (${TIPOS_DE_SINAL[s.tipo]}): ${s.trecho}`);
+  if (sinais.total > limite) L.push(`  - ... e mais ${sinais.total - limite}; a lista completa (até ${sinais.itens.length}) está no relatório.`);
+  return L;
+}
+
 function linhasDeIniciar(r, dir) {
   const { inv } = r;
   const L = [];
@@ -158,6 +168,7 @@ function linhasDeIniciar(r, dir) {
   L.push(`Arquivos de teste sem asserção reconhecível: ${inv.totais.arquivosSemAssercao}.`);
   for (const a of inv.inventario.filter((x) => x.semAssercao)) L.push(`  - ${a.arquivo}`);
   L.push(`Workflows em .github/workflows: ${inv.workflows.length}.`);
+  L.push(...linhasDeSinais(inv.sinais));
   const naoReconhecido = [];
   if (inv.ecossistemas.length === 0) naoReconhecido.push('ecossistema (só Node.js e Python são reconhecidos; outros precisam de --comando)');
   naoReconhecido.push(...inv.observacoes);
@@ -350,6 +361,7 @@ function linhasDeResumo(json, saida) {
     );
     for (const a of inv.inventario.filter((x) => x.semAssercao)) L.push(`  - sem asserção reconhecível: ${a.arquivo}`);
     for (const o of inv.observacoes) L.push(`  - ${o}`);
+    L.push(...linhasDeSinais(inv.sinais));
   }
   if (json.configuracao?.arquivo) {
     const c = json.configuracao;

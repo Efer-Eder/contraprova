@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FRASE_DE_AUTORIDADE, NIVEL_DE_AUTORIDADE, POLITICA_PADRAO } from './decidir.js';
 import { resumirMutantes } from './provar.js';
+import { TIPOS_DE_SINAL } from './sinais.js';
 import { formatarDuracao } from './util.js';
 
 export const VERSAO_DO_ESQUEMA = 1;
@@ -123,6 +124,9 @@ export function montarMarkdown(r) {
   if (r.comparacao?.ok && r.comparacao.suspeitas.length > 0) {
     fazer.push('Revise cada suspeita de enfraquecimento de testes: algumas podem ser mudanças legítimas, e quem decide é uma pessoa.');
   }
+  if (inv?.sinais?.total > 0) {
+    fazer.push('Olhe os sinais de implementação incompleta ou simulada: funções vazias, "não implementado", marcadores e dados de mentira em código de produção podem ser trabalho que só parece pronto.');
+  }
   if (r.esteira?.achados?.length > 0) {
     fazer.push('Revise os avisos da esteira de publicação: eles podem estar fazendo falhas parecerem sucesso.');
   }
@@ -160,6 +164,19 @@ export function montarMarkdown(r) {
       }
       L.push('');
     }
+  }
+
+  if (inv?.sinais) {
+    const s = inv.sinais;
+    L.push('## Sinais a investigar (implementação incompleta ou simulada)', '');
+    L.push(`Natureza: ${s.natureza}. Estes sinais não bloqueiam nem aprovam nada: são pistas para uma pessoa (ou o agente) olhar.`, '');
+    if (s.total === 0) L.push('Nenhum sinal encontrado pelas regras desta versão. Isso não prova que não há implementação incompleta.', '');
+    else {
+      L.push(`Total: ${s.total}${s.omitidos > 0 ? ` (${s.omitidos} não listado(s) por causa do limite)` : ''}.`, '');
+      for (const i of s.itens) L.push(`- \`${i.arquivo}:${i.linha}\` (${TIPOS_DE_SINAL[i.tipo]}): \`${i.trecho}\``);
+      L.push('');
+    }
+    L.push(...s.limites.map((l) => `- Limite: ${l}`), '');
   }
 
   if (r.prova) {

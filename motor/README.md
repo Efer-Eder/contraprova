@@ -28,7 +28,7 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 | Comando | O que faz |
 |---|---|
 | `iniciar` (sinônimo `init`) | Faz a investigação estática, sem executar nada do projeto, mostra um resumo em linguagem simples e grava o `contraprova.json` na raiz. Veja a seção "Começando num projeto". |
-| `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível e os workflows. Tudo isso são observações estáticas, rotuladas como não executadas. |
+| `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível, os workflows e os sinais de implementação incompleta ou simulada. Tudo isso são observações estáticas, rotuladas como não executadas. |
 | `verificar` (sinônimo `check`) | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
 | `provar` | Só a prova de eficácia. Não emite decisão. |
 | `esteira` | Lê `.github/workflows` como texto e aponta o que pode fazer falhas passarem. Não emite decisão. |
@@ -85,6 +85,25 @@ A política é fixa e está no código (`motor/src/decidir.js`). Não há nota n
 
 A decisão "exceção autorizada" do manifesto NÃO está implementada. Um erro interno do motor resulta sempre em inconclusivo. `investigar` e `esteira` saem com 0 e não emitem decisão. "Aprovado" vale só para o que foi executado.
 
+## Sinais de implementação incompleta ou simulada
+
+A investigação estática (`iniciar`, `investigar` e `verificar`) também procura, em arquivos JavaScript, TypeScript e Python que não são de teste, sinais de que algo só parece pronto:
+
+- `throw` ou `raise` com texto como "not implemented", "não implementado" ou "a implementar", e `NotImplementedError`;
+- função JavaScript exportada com corpo vazio (declaração ou arrow, mesmo com só um comentário dentro) e função Python cujo corpo é só `pass` ou `...`;
+- marcadores `TODO`, `FIXME`, `XXX` e `HACK` em comentário, em maiúsculas;
+- as palavras `placeholder`, `mock`, `fake`, `dummy` e `stub` em código de produção.
+
+Cada achado vira um "sinal a investigar", com arquivo, linha e o trecho. É uma hipótese, não está verificado, e **não muda a decisão**: ele aparece no resumo, no relatório JSON (`investigacao.sinais`) e na seção "Sinais a investigar" do relatório Markdown. O exemplo `motor/exemplos/implementacao-incompleta` mostra os quatro tipos.
+
+Limites, para evitar falso positivo e ruído:
+
+- São listados no máximo 30 sinais, no máximo 5 de cada tipo por arquivo. Os totais contam todos, e o relatório diz quantos ficaram de fora.
+- Ficam de fora as pastas que o motor já ignora (`node_modules`, `.git`, `dist`, `build`, `coverage`, `exemplos`, `examples`, `fixtures` e outras), arquivos de teste, pastas `__mocks__`, `mocks`, `fakes` e `testing`, `conftest.py`, `.d.ts`, `.min.js` e arquivos com mais de 300 KB.
+- `placeholder=` e `placeholder:` (atributo de formulário) não contam. Em Python, `def` com assinatura em várias linhas não é analisado, métodos com `@abstractmethod` ou `@overload` não contam, e em arquivos que usam `Protocol` o corpo `...` não conta.
+- Funções JavaScript vazias só contam quando exportadas. O texto não é entendido: um texto que imita um comentário com TODO, ou uma palavra que começa com `stub` ou `fake` (como "stubborn"), gera falso positivo. Um stub bem escondido não gera sinal nenhum: ausência de sinal não prova implementação completa.
+- Não procura dados fixados artificialmente de forma geral, alucinações de API nem inconsistência entre documentação e código. Isso continua não existindo.
+
 ## Como a prova de eficácia funciona
 
 O motor copia o projeto para uma pasta temporária (sem `.git`, `node_modules`, ambientes virtuais, `dist`, `build`, `coverage` e `.contraprova`, e sem links simbólicos) e liga o `node_modules` original à cópia. Roda os testes na cópia intacta: se não passarem lá, a prova é inconclusiva. Depois aplica trocas simples, uma por vez, em arquivos de código que não são de teste (`===` e `!==`, `<` e `>=`, `+` e `-`, `&&` e `||`, `true` e `false`, e `and`, `or`, `True`, `False` em Python) e roda os testes. O resultado de cada troca é "detectado", "não detectado", "tempo esgotado" (conta como detectado, registrado à parte) ou "erro". A pasta temporária é apagada ao final. O projeto original não é alterado.
@@ -119,5 +138,5 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 - O motor não inspeciona as regras de proteção do repositório (branch protegida, checks obrigatórios, quem pode contornar).
 - A comparação com `--base` não vê arquivos novos ainda não rastreados pelo git, e uma mudança legítima pode gerar suspeita.
 - Pastas chamadas `exemplos`, `examples` e `fixtures` ficam fora do inventário e da prova.
-- Verificado só no Windows 11 com Node 24 (112 testes, 0 falhas, em 2026-11-28). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
+- Verificado só no Windows 11 com Node 24 (126 testes, 0 falhas, em 2026-11-28). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
 - O motor não envia nada pela rede.
