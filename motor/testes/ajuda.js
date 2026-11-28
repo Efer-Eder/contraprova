@@ -116,6 +116,11 @@ export function pythonExiste() {
   return false;
 }
 
+export function goExiste() {
+  const r = spawnSync('go', ['version'], { windowsHide: true });
+  return !r.error && r.status === 0;
+}
+
 export const PACKAGE_JSON_TESTE = JSON.stringify(
   { name: 'p', version: '0.0.0', private: true, type: 'module', scripts: { test: 'node --test' } },
   null,
