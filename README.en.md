@@ -9,6 +9,10 @@
 
 [Português](README.md) · [The product](docs/produto.md) · [Roadmap](ROADMAP.md) · [Engine](motor/README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Project page (pt-BR)](https://efer.online/projeto/contraprova/)
 
+<p align="center"><img src="docs/assets/demo-en.gif" alt="Terminal: the tests pass, but Contraprova introduces defects in a copy, none is detected and the decision is inconclusive; after real assertions, 5 of 5 defects are detected and the decision is approved" width="100%"></p>
+
+*Real CLI output (in Portuguese) on a small project built from [motor/exemplos](motor/exemplos), filtered with `grep` to fit the screen. How it was made: [scripts/readme-gif](scripts/readme-gif/gerar_gif.py).*
+
 The detailed documentation is written in Brazilian Portuguese (see [ADR 0001](docs/adr/0001-idioma-da-documentacao-e-dos-commits.md)). This README is an English version of [README.md](README.md). Commits and branches are in English.
 
 Contraprova is an open source command-line tool that oversees the work of AI agents using real evidence. It investigates the project, runs real checks and issues a result that does not depend on what the agent says about its own work. It works with any agent (Claude Code, Codex, Cursor and others), because the CLI is independent of them.
