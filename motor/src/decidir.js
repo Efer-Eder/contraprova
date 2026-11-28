@@ -6,7 +6,8 @@ export const FRASE_DE_AUTORIDADE = 'Nível de autoridade: consultivo local. Este
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
   versao: 1,
-  natureza: 'fixa no código do motor, sem arquivo de configuração e sem nota subjetiva ou meta numérica',
+  natureza:
+    'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste, tempo limite e quantidade de defeitos, não a política',
   regras: [
     'bloqueado: os testes executaram e falharam.',
     'inconclusivo: não há testes detectados; o comando de teste não pôde ser executado; o tempo limite estourou; ' +

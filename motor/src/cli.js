@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfiguracao, montarConfiguracao } from './configuracao.js';
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
 import { compararComBase as compararPadrao } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir } from './decidir.js';
@@ -8,21 +9,27 @@ import { criarRegistrador, executar as executarPadrao, pythonDisponivel, testesE
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
-import { formatarDuracao } from './util.js';
+import { formatarDuracao, lerTexto } from './util.js';
 
 const VERSAO = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
-const COMANDOS = ['investigar', 'verificar', 'provar', 'esteira', 'comparar'];
+const COMANDOS = ['iniciar', 'investigar', 'verificar', 'provar', 'esteira', 'comparar'];
+const SINONIMOS = { init: 'iniciar', check: 'verificar' };
+const ORIGEM_DA_SKILL = new URL('../../skills/contraprova/SKILL.md', import.meta.url);
+const DESTINOS_DA_SKILL = { agentes: '.agents/skills/contraprova/SKILL.md', claude: '.claude/skills/contraprova/SKILL.md' };
 
 export const AJUDA = `contraprova ${VERSAO} (protótipo experimental, nível consultivo local)
 
 Uso: contraprova <comando> [diretório] [opções]
 
 Comandos:
+  iniciar      (sinônimo: init) Investiga o projeto sem executar nada, mostra um resumo e grava
+               o contraprova.json com o comando de teste detectado. Não sobrescreve sem --forcar.
   investigar   Lê o projeto sem executar nada dele: ecossistema, comando de teste,
                inventário de testes, testes ignorados, testes sem asserção, workflows.
-  verificar    Investiga, executa os testes de verdade, prova que eles conseguem falhar,
-               audita a esteira e (com --base) compara com uma versão anterior. Emite a decisão.
+  verificar    (sinônimo: check) Investiga, executa os testes de verdade, prova que eles conseguem
+               falhar, audita a esteira e (com --base) compara com uma versão anterior. Emite a decisão.
+               Lê o contraprova.json, se existir; a linha de comando tem prioridade sobre o arquivo.
   provar       Só a prova de eficácia: introduz defeitos simples numa cópia e vê se os
                testes falham. Nunca altera o projeto original. Não emite decisão.
   esteira      Lê .github/workflows como texto e aponta o que pode fazer falhas passarem.
@@ -36,6 +43,11 @@ Opções:
   --base <ref>             Referência git para a comparação.
   --saida <dir>            Onde gravar o relatório (padrão: <projeto>/.contraprova).
   --json                   Imprime o relatório JSON no stdout.
+  --forcar                 Em "iniciar", sobrescreve o contraprova.json e a skill que já existirem.
+  --com-skill              Em "iniciar", copia a skill para .agents/skills/contraprova/ no projeto
+                           (padrão aberto Agent Skills: Codex, Cursor, Copilot e outros).
+  --skill-claude           Em "iniciar", copia a skill para .claude/skills/contraprova/ (o Claude
+                           Code não lê .agents/). Pode ser combinada com --com-skill.
   --ajuda                  Mostra esta ajuda.
   --versao                 Mostra a versão.
 
@@ -58,6 +70,9 @@ const OPCOES = {
   base: { type: 'string' },
   saida: { type: 'string' },
   json: { type: 'boolean' },
+  forcar: { type: 'boolean' },
+  'com-skill': { type: 'boolean' },
+  'skill-claude': { type: 'boolean' },
   ajuda: { type: 'boolean' },
   versao: { type: 'boolean' },
 };
@@ -71,6 +86,96 @@ function lerNumero(texto, nome, padrao, { inteiro = false } = {}) {
     throw new ErroDeUso(`Valor inválido para --${nome}: "${texto}".`);
   }
   return n;
+}
+
+function lerArquivoDeConfiguracao(dir) {
+  try {
+    return lerConfiguracao(dir);
+  } catch (e) {
+    if (e instanceof ErroDeConfiguracao) throw new ErroDeUso(e.message);
+    throw e;
+  }
+}
+
+function gravarSeguro(abs, conteudo, forcar) {
+  let existia = false;
+  try {
+    const atual = fs.readFileSync(abs, 'utf8');
+    existia = true;
+    if (atual === conteudo) return { situacao: 'já estava igual' };
+    if (!forcar) return { situacao: 'mantido (já existe e é diferente; use --forcar para sobrescrever)' };
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, conteudo, 'utf8');
+  return { situacao: existia ? 'sobrescrito' : 'criado' };
+}
+
+/** "iniciar": investigação estática, resumo e gravação do contraprova.json (e, se pedido, da skill). */
+function iniciar(v, dir, d) {
+  const tempoLimiteSegundos = lerNumero(v['tempo-limite'], 'tempo-limite', PADROES.tempoLimiteSegundos);
+  const mutantes = lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true });
+  const inv = d.investigar(dir);
+  const comando = v.comando ?? inv.comandoDeTeste?.comando ?? null;
+  const origem = v.comando ? 'informado com --comando' : (inv.comandoDeTeste?.origem ?? null);
+  const forcar = Boolean(v.forcar);
+
+  const conteudo = `${JSON.stringify(montarConfiguracao({ comandoDeTeste: comando, tempoLimiteSegundos, mutantes }), null, 2)}\n`;
+  const config = { arquivo: NOME_DO_ARQUIVO, ...gravarSeguro(path.join(dir, NOME_DO_ARQUIVO), conteudo, forcar) };
+  if (config.situacao.startsWith('mantido')) {
+    try {
+      lerConfiguracao(dir);
+      config.valido = true;
+    } catch (e) {
+      config.valido = false;
+      config.erro = e.message;
+    }
+  }
+
+  const skills = [];
+  const destinos = [];
+  if (v['com-skill']) destinos.push(DESTINOS_DA_SKILL.agentes);
+  if (v['skill-claude']) destinos.push(DESTINOS_DA_SKILL.claude);
+  if (destinos.length > 0) {
+    const texto = fs.readFileSync(ORIGEM_DA_SKILL, 'utf8');
+    for (const rel of destinos) skills.push({ arquivo: rel, ...gravarSeguro(path.join(dir, ...rel.split('/')), texto, forcar) });
+  }
+
+  const gitignore = lerTexto(path.join(dir, '.gitignore')) ?? '';
+  const ignoraSaida = /^\/?\.contraprova\/?\s*$/m.test(gitignore);
+  return { inv, comando, origem, config, skills, ignoraSaida };
+}
+
+function linhasDeIniciar(r, dir) {
+  const { inv } = r;
+  const L = [];
+  L.push('Contraprova: investigação inicial (nada do projeto foi executado).', '');
+  L.push(`Ecossistema: ${inv.ecossistemas.length ? inv.ecossistemas.join(', ') : 'não reconhecido'}.`);
+  L.push(r.comando ? `Comando de teste: ${r.comando} (origem: ${r.origem}).` : 'Comando de teste: nenhum detectado.');
+  L.push(`Arquivos de teste: ${inv.totais.arquivosDeTeste}, com cerca de ${inv.totais.testesEstimados} teste(s).`);
+  L.push(`Testes ignorados (skip, only, todo): ${inv.totais.testesIgnorados}.`);
+  L.push(`Arquivos de teste sem asserção reconhecível: ${inv.totais.arquivosSemAssercao}.`);
+  for (const a of inv.inventario.filter((x) => x.semAssercao)) L.push(`  - ${a.arquivo}`);
+  L.push(`Workflows em .github/workflows: ${inv.workflows.length}.`);
+  const naoReconhecido = [];
+  if (inv.ecossistemas.length === 0) naoReconhecido.push('ecossistema (só Node.js e Python são reconhecidos; outros precisam de --comando)');
+  naoReconhecido.push(...inv.observacoes);
+  if (naoReconhecido.length > 0) {
+    L.push('O que não foi reconhecido:');
+    for (const o of naoReconhecido) L.push(`  - ${o}`);
+  }
+  L.push('');
+  if (!r.comando) {
+    L.push(`Aviso: nenhum comando de teste foi detectado. ${NOME_DO_ARQUIVO} foi gravado com "comandoDeTeste": null. Informe o seu: contraprova iniciar --comando "<cmd>" --forcar (ou edite o arquivo).`);
+  }
+  L.push(`${r.config.arquivo}: ${r.config.situacao}.`);
+  if (r.config.valido === false) L.push(`Aviso: o ${NOME_DO_ARQUIVO} existente é inválido e o "verificar" vai recusá-lo: ${r.config.erro}`);
+  for (const s of r.skills) L.push(`Skill ${s.arquivo}: ${s.situacao}.`);
+  L.push('', 'Próximo passo: rode "contraprova verificar" (ou "contraprova check") nesta pasta.');
+  L.push(`Recomendações: versione o ${NOME_DO_ARQUIVO} junto com o projeto${r.ignoraSaida ? '' : ' e coloque .contraprova/ no .gitignore (os relatórios e a saída dos testes ficam lá)'}. Eu não altero o seu .gitignore.`);
+  L.push(AVISO_DE_EDICAO, FRASE_DE_AUTORIDADE);
+  return L;
 }
 
 function resolverPython(comando) {
@@ -98,12 +203,18 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs) {
 }
 
 async function rodar(comando, v, dir, saida, d, io) {
-  const tempoLimiteMs = lerNumero(v['tempo-limite'], 'tempo-limite', 600) * 1000;
-  const limite = lerNumero(v.mutantes, 'mutantes', 10, { inteiro: true });
+  const executa = comando === 'verificar' || comando === 'provar';
+  let arquivoDeConfig = { existe: false };
+  if (executa) arquivoDeConfig = lerArquivoDeConfiguracao(dir);
+  const doArquivo = arquivoDeConfig.existe ? arquivoDeConfig.dados : {};
+  const tempoLimiteSegundos = v['tempo-limite'] !== undefined ? lerNumero(v['tempo-limite'], 'tempo-limite', PADROES.tempoLimiteSegundos) : (doArquivo.tempoLimiteSegundos ?? PADROES.tempoLimiteSegundos);
+  const tempoLimiteMs = tempoLimiteSegundos * 1000;
+  const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
   const base = v.base;
   if (comando === 'comparar' && !base) throw new ErroDeUso('O comando "comparar" exige --base <ref>.');
 
+  const origemDe = (cli, arquivo) => (cli !== undefined ? 'linha de comando' : arquivo !== undefined ? NOME_DO_ARQUIVO : 'padrão do motor');
   const ctx = {
     comando,
     dir,
@@ -114,7 +225,18 @@ async function rodar(comando, v, dir, saida, d, io) {
     provaDesligada,
     avisos: [],
   };
-  const executa = comando === 'verificar' || comando === 'provar';
+  if (executa) {
+    ctx.configuracao = {
+      arquivo: arquivoDeConfig.existe ? NOME_DO_ARQUIVO : null,
+      sha256: arquivoDeConfig.existe ? arquivoDeConfig.sha256 : null,
+      valores: {
+        tempoLimiteSegundos: { valor: tempoLimiteSegundos, origem: origemDe(v['tempo-limite'], doArquivo.tempoLimiteSegundos) },
+        mutantes: { valor: limite, origem: origemDe(v.mutantes, doArquivo.mutantes) },
+        comandoDeTeste: { valor: null, origem: 'nenhum' },
+      },
+      aviso: arquivoDeConfig.existe ? AVISO_DE_EDICAO : null,
+    };
+  }
   if (executa) {
     ctx.registrador = criarRegistrador(saida);
     ctx.registros = ctx.registrador.registros;
@@ -132,9 +254,18 @@ async function rodar(comando, v, dir, saida, d, io) {
     if (informado) {
       ctx.comandoUsado = informado;
       ctx.origemDoComando = 'informado com --comando';
+    } else if (doArquivo.comandoDeTeste) {
+      ctx.comandoUsado = doArquivo.comandoDeTeste;
+      ctx.origemDoComando = `${NOME_DO_ARQUIVO} (comandoDeTeste)`;
     } else if (detectado) {
       ctx.comandoUsado = detectado.comando;
       ctx.origemDoComando = detectado.origem;
+    }
+    if (ctx.configuracao && ctx.comandoUsado) {
+      ctx.configuracao.valores.comandoDeTeste = {
+        valor: ctx.comandoUsado,
+        origem: informado ? 'linha de comando' : doArquivo.comandoDeTeste ? NOME_DO_ARQUIVO : 'detectado pela investigação',
+      };
     }
   }
 
@@ -220,6 +351,10 @@ function linhasDeResumo(json, saida) {
     for (const a of inv.inventario.filter((x) => x.semAssercao)) L.push(`  - sem asserção reconhecível: ${a.arquivo}`);
     for (const o of inv.observacoes) L.push(`  - ${o}`);
   }
+  if (json.configuracao?.arquivo) {
+    const c = json.configuracao;
+    L.push(`Configuração: ${c.arquivo} (sha256 ${c.sha256.slice(0, 16)}...). ${c.aviso}`);
+  }
   for (const e of json.execucoes.filter((x) => x.tipo === 'testes')) {
     L.push(`Testes executados de verdade: código de saída ${e.tempoEsgotado ? 'tempo esgotado' : e.codigoDeSaida}, em ${formatarDuracao(e.duracaoMs)}.`);
   }
@@ -282,7 +417,8 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     io.stdout.write(`${VERSAO}\n`);
     return 0;
   }
-  const [comando, dirArg = '.', ...resto] = positionals;
+  const [digitado, dirArg = '.', ...resto] = positionals;
+  const comando = SINONIMOS[digitado] ?? digitado;
   if (!comando || !COMANDOS.includes(comando) || resto.length > 0) {
     io.stderr.write(`Erro de uso: ${!comando ? 'faltou o comando' : resto.length ? 'argumentos demais' : `comando desconhecido "${comando}"`}.\n\n${AJUDA}`);
     return 3;
@@ -293,6 +429,25 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     return 3;
   }
   const saida = v.saida ? path.resolve(v.saida) : path.join(dir, '.contraprova');
+
+  if (comando === 'iniciar') {
+    try {
+      const r = iniciar(v, dir, d);
+      io.stdout.write(
+        v.json
+          ? `${JSON.stringify({ comando: 'iniciar', nivelDeAutoridade: 'consultivo local', investigacao: r.inv, comandoDeTeste: r.comando ? { comando: r.comando, origem: r.origem } : null, configuracao: r.config, skills: r.skills, gitignoreJaIgnoraSaida: r.ignoraSaida }, null, 2)}\n`
+          : `${linhasDeIniciar(r, dir).join('\n')}\n`,
+      );
+      return 0;
+    } catch (e) {
+      if (e instanceof ErroDeUso) {
+        io.stderr.write(`Erro de uso: ${e.message}\n`);
+        return 3;
+      }
+      io.stderr.write(`Erro interno do motor: ${e?.message ?? e}\n`);
+      return 2;
+    }
+  }
 
   try {
     const { json, codigo } = await rodar(comando, v, dir, saida, d, io);

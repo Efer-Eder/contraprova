@@ -27,13 +27,50 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 
 | Comando | O que faz |
 |---|---|
+| `iniciar` (sinônimo `init`) | Faz a investigação estática, sem executar nada do projeto, mostra um resumo em linguagem simples e grava o `contraprova.json` na raiz. Veja a seção "Começando num projeto". |
 | `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível e os workflows. Tudo isso são observações estáticas, rotuladas como não executadas. |
-| `verificar` | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
+| `verificar` (sinônimo `check`) | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
 | `provar` | Só a prova de eficácia. Não emite decisão. |
 | `esteira` | Lê `.github/workflows` como texto e aponta o que pode fazer falhas passarem. Não emite decisão. |
 | `comparar --base <ref>` | Procura enfraquecimento de testes com `git diff` entre `<ref>` e a árvore de trabalho. Não emite decisão. |
 
-Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`.
+Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill` e `--skill-claude`.
+
+Os nomes canônicos dos comandos são os em português. `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`, e o relatório sempre registra o nome canônico.
+
+## Começando num projeto
+
+```sh
+node motor/bin/contraprova.js iniciar <pasta-do-projeto>
+```
+
+O `iniciar` não executa nada do projeto. Ele mostra o ecossistema, o comando de teste detectado e de onde veio, quantos arquivos de teste existem, quantos testes estão ignorados, quais arquivos de teste não têm asserção reconhecível, quantos workflows há e o que não foi reconhecido. Depois grava o `contraprova.json` na raiz do projeto e diz o próximo passo (`verificar`, ou `check`).
+
+- Se já existe um `contraprova.json`, ele não é sobrescrito, a menos que você passe `--forcar`. Se o existente for inválido, o `iniciar` avisa e deixa o arquivo como está.
+- Se nenhum comando de teste foi detectado, o arquivo é gravado com `"comandoDeTeste": null` e o resumo avisa. Informe o seu com `--comando "<cmd>"` (junto com `--forcar`, se o arquivo já existir) ou edite o arquivo.
+- O `iniciar` só recomenda versionar o `contraprova.json` e colocar `.contraprova/` no `.gitignore`. Ele não edita o `.gitignore`.
+- `--com-skill` copia `skills/contraprova/SKILL.md` do pacote para `.agents/skills/contraprova/SKILL.md` no projeto, para que os agentes do projeto saibam rodar o Contraprova. `--skill-claude` copia para `.claude/skills/contraprova/SKILL.md`. As duas podem ser combinadas. Um arquivo de skill existente e diferente não é sobrescrito sem `--forcar`.
+- Por que dois destinos: o padrão aberto Agent Skills usa `.agents/skills/`, lido por Codex, Cursor, Copilot, Antigravity e Kilo Code. O Claude Code lê só `.claude/skills/` (veja `docs/agentes/compatibilidade.md`). Copiar nas duas pastas por padrão faria Cursor, Copilot e Kilo Code, que leem as duas, enxergarem a skill duplicada. Por isso o padrão é `.agents/skills/` e o Claude Code é um pedido explícito.
+
+## O arquivo contraprova.json
+
+Esquema versão 1, gravado pelo `iniciar` e lido por `verificar` e `provar`:
+
+```json
+{
+  "esquema": 1,
+  "comandoDeTeste": "npm test",
+  "tempoLimiteSegundos": 600,
+  "mutantes": 10
+}
+```
+
+- `comandoDeTeste`: texto, ou `null` para usar o detectado. `tempoLimiteSegundos`: número maior que zero. `mutantes`: inteiro maior que zero. `esquema` é obrigatório e precisa ser 1.
+- Prioridade: a linha de comando vence o arquivo, e o arquivo vence o padrão do motor.
+- Arquivo inválido (JSON quebrado, esquema desconhecido, valor fora do tipo, chave desconhecida) é erro de uso, com saída 3. O motor nunca ignora o arquivo em silêncio.
+- O relatório JSON (`configuracao`) e o Markdown registram, para cada valor, de onde ele veio, e o sha256 do arquivo.
+- O arquivo é editável por quem edita o projeto, inclusive o agente de IA. Ele **não é política protegida**: a política de decisão continua fixa no código e o arquivo só ajusta comando, tempo limite e quantidade de defeitos.
+- Com `--base <ref>` (em `comparar` e em `verificar`), vira suspeita (`configuracao-enfraquecida`, com o diff) se o arquivo foi removido, se o comando de teste efetivo mudou, se `mutantes` diminuiu ou se o tempo limite caiu para menos da metade. Reforçar a configuração não gera suspeita. Se uma das versões não for um arquivo válido, vale a suspeita genérica de alteração de política. Suspeita leva a inconclusivo, como as demais.
 
 ## Decisões e códigos de saída
 
@@ -44,7 +81,7 @@ A política é fixa e está no código (`motor/src/decidir.js`). Não há nota n
 | 0 | aprovado | Os testes passaram e pelo menos um defeito introduzido foi detectado, ou a prova foi desligada com `--sem-prova` (o relatório destaca que a eficácia não foi verificada). |
 | 1 | bloqueado | Os testes executaram e falharam. |
 | 2 | inconclusivo | Não há testes detectados, o comando não executou, o tempo limite estourou, o ecossistema não foi reconhecido e não houve `--comando`, nenhum defeito introduzido foi detectado, a prova não pôde rodar, a comparação achou suspeita ou o motor teve um erro interno. |
-| 3 | erro de uso | Comando ou opção inválida. |
+| 3 | erro de uso | Comando ou opção inválida, ou `contraprova.json` inválido. |
 
 A decisão "exceção autorizada" do manifesto NÃO está implementada. Um erro interno do motor resulta sempre em inconclusivo. `investigar` e `esteira` saem com 0 e não emitem decisão. "Aprovado" vale só para o que foi executado.
 
@@ -78,9 +115,9 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 - As mutações são simples e textuais. O motor não entende literais de expressão regular e pode produzir trocas equivalentes ao código original ou que quebram a sintaxe (nesse caso o teste falha e o defeito conta como detectado).
 - Só reconhece Node.js (por `package.json`) e Python (por `pyproject.toml`, `setup.py`, `requirements.txt`, `pytest.ini` ou arquivos `test_*.py`). Outros ecossistemas só funcionam com `--comando`, e a investigação de testes é só para arquivos JavaScript, TypeScript e Python.
 - Sem isolamento: o código do projeto e os testes rodam na sua máquina, com as permissões de quem chamou o motor, com acesso à rede e aos seus arquivos. Não rode em projeto em que você não confia.
-- Sem exceção autorizada e sem proteção de política: não existe arquivo de política, e quem escreve o código pode editar qualquer coisa que o motor lê.
+- Sem exceção autorizada e sem proteção de política: o `contraprova.json` não é política protegida, e quem escreve o código pode editar qualquer coisa que o motor lê, inclusive esse arquivo. A comparação com `--base` só vê isso se houver uma base confiável para comparar.
 - O motor não inspeciona as regras de proteção do repositório (branch protegida, checks obrigatórios, quem pode contornar).
 - A comparação com `--base` não vê arquivos novos ainda não rastreados pelo git, e uma mudança legítima pode gerar suspeita.
 - Pastas chamadas `exemplos`, `examples` e `fixtures` ficam fora do inventário e da prova.
-- Verificado só no Windows 11 com Node 24 (77 testes, 0 falhas, em 2026-11-27). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
+- Verificado só no Windows 11 com Node 24 (112 testes, 0 falhas, em 2026-11-28). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
 - O motor não envia nada pela rede.

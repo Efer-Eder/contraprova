@@ -22,6 +22,7 @@ export function montarJson(c) {
     nivelDeAutoridade: NIVEL_DE_AUTORIDADE,
     politica: POLITICA_PADRAO,
     opcoes: c.opcoes,
+    configuracao: c.configuracao ?? null,
     investigacao: c.investigacao,
     comandoDeTeste: c.comandoUsado ? { comando: c.comandoUsado, origem: c.origemDoComando } : null,
     execucoes: c.registros,
@@ -130,6 +131,18 @@ export function montarMarkdown(r) {
   }
   if (fazer.length === 0) fazer.push('Nada a fazer com este comando além de ler o resultado.');
   L.push(...lista(fazer));
+
+  if (r.configuracao) {
+    const c = r.configuracao;
+    L.push('## Configuração usada', '');
+    L.push(c.arquivo ? `Arquivo: \`${c.arquivo}\` (sha256 \`${c.sha256}\`).` : 'Não há contraprova.json: valem a linha de comando e os padrões do motor.', '');
+    L.push('| Configuração | Valor | Origem |', '|---|---|---|');
+    const v = c.valores;
+    L.push(`| comando de teste | ${v.comandoDeTeste.valor ? `\`${v.comandoDeTeste.valor}\`` : 'nenhum'} | ${v.comandoDeTeste.origem} |`);
+    L.push(`| tempo limite (segundos) | ${v.tempoLimiteSegundos.valor} | ${v.tempoLimiteSegundos.origem} |`);
+    L.push(`| defeitos introduzidos | ${v.mutantes.valor} | ${v.mutantes.origem} |`, '');
+    if (c.aviso) L.push(`**${c.aviso}**`, '');
+  }
 
   if (inv) {
     L.push('## Investigação (alegações do projeto, não executadas)', '');

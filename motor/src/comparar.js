@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { git } from './git.js';
-import { analisarArquivoDeTeste } from './investigar.js';
+import { NOME_DO_ARQUIVO, enfraquecimentos, validarConfiguracao } from './configuracao.js';
+import { analisarArquivoDeTeste, investigar } from './investigar.js';
 import { ehArquivoDeTeste, lerTexto } from './util.js';
 
 const NOMES_DE_POLITICA = new Set([
-  'contraprova.json',
+  NOME_DO_ARQUIVO,
   '.contraprova.json',
   '.contraprova.yml',
   '.contraprova.yaml',
@@ -27,6 +28,31 @@ function linhasDoDiff(dir, base, rel) {
     .split('\n')
     .filter((l) => /^[+-]/.test(l) && !/^(?:\+\+\+|---) /.test(l))
     .slice(0, 12);
+}
+
+/**
+ * Analisa uma mudança no contraprova.json da raiz. Devolve a lista de enfraquecimentos (pode ser vazia),
+ * ou null quando uma das versões não é uma configuração válida: aí vale a suspeita genérica de política.
+ */
+function analisarConfiguracao(dir, base, m, detectado) {
+  const antesExiste = m.antigo === NOME_DO_ARQUIVO && ['M', 'D', 'R'].includes(m.status);
+  const depoisExiste = m.novo === NOME_DO_ARQUIVO && m.status !== 'D';
+  if (!antesExiste && !depoisExiste) return null;
+  let antes = null;
+  let depois = null;
+  if (antesExiste) {
+    const t = git(dir, ['show', `${base}:./${NOME_DO_ARQUIVO}`]);
+    const v = t.ok ? validarConfiguracao(t.saida) : { ok: false };
+    if (!v.ok) return null;
+    antes = v.dados;
+  }
+  if (depoisExiste) {
+    const t = lerTexto(path.join(dir, NOME_DO_ARQUIVO));
+    const v = t === null ? { ok: false } : validarConfiguracao(t);
+    if (!v.ok) return null;
+    depois = v.dados;
+  }
+  return enfraquecimentos(antes, depois, detectado());
 }
 
 function analisarTexto(texto, rel) {
@@ -58,18 +84,24 @@ export function compararComBase(dir, base) {
 
   const suspeitas = [];
   const add = (tipo, arquivo, descricao, evidencia) => suspeitas.push({ tipo, arquivo, descricao, evidencia });
+  let comandoDetectado;
+  const detectado = () => {
+    if (comandoDetectado === undefined) comandoDetectado = investigar(dir).comandoDeTeste?.comando ?? null;
+    return comandoDetectado;
+  };
 
   for (const m of mudancas) {
     if (ehWorkflow(m.novo) || ehWorkflow(m.antigo)) {
       add('workflow-alterado', m.novo, 'Um workflow da esteira foi alterado em relação à base.', linhasDoDiff(dir, base, m.novo));
     }
     if (ehPolitica(m.novo) || ehPolitica(m.antigo)) {
-      add(
-        'politica-alterada',
-        m.novo,
-        'Um arquivo de política do Contraprova foi alterado (os nomes de arquivo de política ainda são provisórios).',
-        linhasDoDiff(dir, base, m.novo),
-      );
+      const achados = analisarConfiguracao(dir, base, m, detectado);
+      if (achados === null) {
+        add('politica-alterada', m.novo, 'Um arquivo de política do Contraprova foi alterado ou não pôde ser interpretado.', linhasDoDiff(dir, base, m.novo));
+      } else if (achados.length > 0) {
+        const evidencia = [...achados, ...linhasDoDiff(dir, base, m.antigo === NOME_DO_ARQUIVO ? m.antigo : m.novo)];
+        add('configuracao-enfraquecida', NOME_DO_ARQUIVO, `O ${NOME_DO_ARQUIVO} mudou de um jeito que enfraquece a fiscalização: ${achados.join(' ')}`, evidencia);
+      }
     }
     const eTeste = ehArquivoDeTeste(m.novo) || ehArquivoDeTeste(m.antigo);
     if (!eTeste) continue;
