@@ -9,6 +9,10 @@
 
 [English](README.en.md) · [O produto](docs/produto.md) · [Roadmap](ROADMAP.md) · [Motor](motor/README.md) · [Documentação](docs/README.md) · [Como contribuir](CONTRIBUTING.md) · [Página do projeto](https://efer.online/projeto/contraprova/)
 
+<p align="center"><img src="docs/assets/demo-pt.gif" alt="Terminal: os testes passam, mas o Contraprova introduz defeitos numa cópia, nenhum é detectado e a decisão é inconclusiva; depois de asserções de verdade, 5 de 5 defeitos são detectados e a decisão é aprovada" width="100%"></p>
+
+*Saída real da CLI num projeto pequeno montado a partir de [motor/exemplos](motor/exemplos), com `grep` para caber na tela. Como foi gerado: [scripts/readme-gif](scripts/readme-gif/gerar_gif.py).*
+
 O Contraprova é uma ferramenta open source de linha de comando que fiscaliza o trabalho de agentes de IA com evidência real. Ela investiga o projeto, executa verificações de verdade e emite um resultado que não depende do que o agente diz sobre o próprio trabalho. Funciona com qualquer agente (Claude Code, Codex, Cursor e outros), porque a CLI é independente deles.
 
 Eu sou vibe coder: uso agentes para desenvolver e não domino todas as áreas para fiscalizar o resultado à mão. Também não quero confiar cegamente numa IA que diz que terminou. O Contraprova existe para isso: investigar, questionar conclusões, apontar problemas e exigir evidência.
