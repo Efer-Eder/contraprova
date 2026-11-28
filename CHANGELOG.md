@@ -44,6 +44,7 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Alterado
 
+- Roadmap reordenado: a integridade da decisão (regra de aprovação) e a segurança básica da execução passam à frente de novas funcionalidades, seguidas da arquitetura de adaptadores por ecossistema. O endurecimento da decisão está em andamento no PR 10 e ainda não foi mesclado.
 - Documentação consolidada em torno de `docs/produto.md`: `README.md`, `README.en.md`, `ROADMAP.md` (agora por entregas da CLI), `PROGRESS.md` e o mapa de `docs/README.md` reescritos, e a especificação ajustada para deixar de falar em fase de especificação e em RFC obrigatória.
 - O projeto passa a se descrever como uma CLI em versão inicial (alpha), experimental e de nível consultivo local, e não mais como proposta em fase de especificação.
 - Página pública (`site/index.html`) deixa de dizer que não há código, comando ou instalação: passa a dizer fase de especificação com um protótipo experimental do motor, consultivo, sem pacote publicado e não pronto. Nova seção "Experimente o protótipo" (requisito, comando `npx` com o aviso de que ele executa código do repositório na máquina de quem roda, o que faz e os limites).

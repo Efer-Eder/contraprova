@@ -46,6 +46,8 @@ Full commands, exit codes, reports and limits are in [motor/README.md](motor/REA
 - prepares the project with `init` and, with `--com-skill` or `--skill-claude`, installs the skill so the agent knows how to run the CLI;
 - writes `relatorio.md` and `relatorio.json` to `.contraprova/` with the decision: approved, blocked or inconclusive. An internal engine error always results in inconclusive (fail safe).
 
+The "approved" decision applies to what was executed: it means that, in what ran, no contrary evidence was found, and it is not a guarantee that there are no bugs. The approval rule is being tightened in this version (for example, the effectiveness of the tests is not yet required rigorously), so do not treat an "approved" from this version as reliable without reading the report. The order of work is in [ROADMAP.md](ROADMAP.md).
+
 ## What it does not do yet
 
 - generation of independent tests;

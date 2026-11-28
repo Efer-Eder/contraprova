@@ -44,6 +44,8 @@ Comandos, códigos de saída, relatórios e limites completos em [motor/README.m
 - prepara o projeto com `init` e, com `--com-skill` ou `--skill-claude`, instala a skill para o agente saber rodar a CLI;
 - gera `relatorio.md` e `relatorio.json` em `.contraprova/` com a decisão: aprovado, bloqueado ou inconclusivo. Erro interno do motor resulta sempre em inconclusivo (falha segura).
 
+A decisão "aprovado" vale para o que foi executado: significa que, no que rodou, nenhuma evidência contrária foi encontrada, e não é garantia de ausência de bugs. A regra de aprovação está sendo endurecida nesta versão (por exemplo, a eficácia dos testes ainda não é exigida de forma rigorosa), então não trate um "aprovado" desta versão como confiável sem ler o relatório. A ordem do trabalho está no [ROADMAP.md](ROADMAP.md).
+
 ## O que ainda não faz
 
 - geração de testes independentes;
