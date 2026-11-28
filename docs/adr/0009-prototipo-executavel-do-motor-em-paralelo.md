@@ -1,10 +1,12 @@
 ---
-status: "aceita"
+status: "substituída por ADR-0011"
 date: 2026-11-27
 decision-makers: Efer Eder
 ---
 
 # Protótipo executável do motor em paralelo com a especificação
+
+Substituído pelo [ADR-0011](0011-cli-independente-como-produto-principal.md).
 
 Substitui o [ADR-0005](0005-documentacao-antes-do-codigo.md).
 

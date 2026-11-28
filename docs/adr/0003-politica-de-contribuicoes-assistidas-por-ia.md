@@ -1,10 +1,12 @@
 ---
-status: "aceita"
+status: "substituída por ADR-0010"
 date: 2026-11-27
 decision-makers: Efer Eder
 ---
 
 # Política de contribuições assistidas por IA
+
+Substituído pelo [ADR-0010](0010-metodologia-de-mantenedor-unico.md).
 
 ## Contexto e problema
 

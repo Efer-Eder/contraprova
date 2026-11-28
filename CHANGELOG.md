@@ -10,6 +10,11 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Adicionado
 
+- Metodologia de mantenedor único (ADR 0010): sem períodos de espera nem aprovação comunitária, RFC opcional e ADR só para decisões relevantes e difíceis de reverter. Substitui o ADR 0003 e retira o ciclo obrigatório de RFC.
+- Definição do produto como CLI independente de agentes de IA, com integrações como complemento (ADR 0011, que substitui o ADR 0009), e `docs/produto.md` como fonte de verdade.
+- RFC 0001 (formato do produto) aceita com mudança: a CLI é o produto principal e a ordem é CLI utilizável primeiro. PA-01 a PA-08 e PA-13 a PA-15 decididas.
+- Licença MIT definitiva (ADR 0012), que substitui o ADR 0002 na parte da licença. O DCO segue no ADR 0008.
+- Novos formulários de issue.
 - ADR 0009: protótipo executável do motor em paralelo com a especificação, que substitui o ADR 0005 (documentação antes do código). O protótipo é experimental e consultivo, não fecha nenhuma pergunta em aberto, e a RFC 0001 segue seu ciclo. A revisão da licença continua pendente antes da primeira versão publicada.
 - Protótipo experimental do motor (versão 0.0.1) em `motor/`, com a skill em `skills/contraprova/` e o `package.json` da raiz: programa de linha de comando em Node.js 22 ou mais novo, sem dependências e não publicado no npm. Comandos `investigar`, `verificar`, `provar`, `esteira` e `comparar`; decisões aprovado, bloqueado e inconclusivo (exceção autorizada não implementada); nível consultivo local, sem isolamento. Verificado em 2026-11-27 no Windows 11 com Node 24: `npm test` com 77 testes e 0 falhas, e o motor contra os exemplos deu `correto` aprovado, `teste-fraco` inconclusivo, `teste-falhando` bloqueado e `sem-testes` inconclusivo. Linux, macOS e projetos reais de terceiros não foram verificados.
 - Workflow `.github/workflows/motor.yml` com os testes do motor em Ubuntu e Windows, Node 22 e 24. Ainda não rodou na CI do GitHub.
@@ -35,6 +40,8 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Alterado
 
+- Documentação consolidada em torno de `docs/produto.md`: `README.md`, `README.en.md`, `ROADMAP.md` (agora por entregas da CLI), `PROGRESS.md` e o mapa de `docs/README.md` reescritos, e a especificação ajustada para deixar de falar em fase de especificação e em RFC obrigatória.
+- O projeto passa a se descrever como uma CLI em versão inicial (alpha), experimental e de nível consultivo local, e não mais como proposta em fase de especificação.
 - Página pública (`site/index.html`) deixa de dizer que não há código, comando ou instalação: passa a dizer fase de especificação com um protótipo experimental do motor, consultivo, sem pacote publicado e não pronto. Nova seção "Experimente o protótipo" (requisito, comando `npx` com o aviso de que ele executa código do repositório na máquina de quem roda, o que faz e os limites).
 - `AGENTS.md`, READMEs, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `docs/` e o formulário de proposta deixam de dizer que não há código: passam a dizer especificação com protótipo experimental e consultivo (ADR 0009).
 - ADR 0005 marcado como substituído pelo ADR 0009.

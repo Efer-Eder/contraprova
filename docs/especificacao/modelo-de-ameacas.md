@@ -64,7 +64,7 @@ O artefato verificado não é um dos ativos acima: o manifesto trata a substitui
 - O Contraprova não pode ser a única autoridade sobre sua própria integridade (seção 23).
 - Testes ativos ocorrem em ambientes autorizados, isolados e com dados fictícios ou sanitizados (seção 13).
 
-O manifesto não define onde, na prática, ficam esses limites. A resposta depende do formato do produto ([PA-01](../perguntas-em-aberto.md)) e do desenho de arquitetura ([PA-04](../perguntas-em-aberto.md)).
+O manifesto não define onde, na prática, ficam esses limites. A CLI é o núcleo ([ADR 0011](../adr/0011-cli-independente-como-produto-principal.md)) e os limites seguem os níveis de autoridade da [RFC 0001](../rfcs/0001-formato-do-produto.md): hoje só o nível consultivo local existe, e o nível protegido depende de mecanismos externos ainda por construir.
 
 ## A condição em que nenhuma ferramenta local garante nada
 

@@ -18,7 +18,7 @@ O que as fontes afirmam:
 Adotado:
 
 - Licença, README, CONTRIBUTING e código de conduta existem na raiz do projeto (veja [README da documentação](../README.md)).
-- Governança no estilo BDFL, com o mantenedor decidindo, descrita em `GOVERNANCE.md`, e discussão pública via RFC ([rfcs](../rfcs/README.md)).
+- Governança no estilo BDFL, com o mantenedor decidindo, descrita em `GOVERNANCE.md`, e discussão pública via RFC ([rfcs](../rfcs/README.md)). Registro histórico de 2026-11-27: desde 2026-11-28 a RFC é opcional ([ADR 0010](../adr/0010-metodologia-de-mantenedor-unico.md)).
 - Visão e escopo documentados em [manifesto](../manifesto.md) e [não objetivos](../especificacao/nao-objetivos.md).
 - Rótulo `good first issue` reservado a quem está aprendendo ([ADR-0003](../adr/0003-politica-de-contribuicoes-assistidas-por-ia.md)).
 - Conflitos de nome investigados: [nome-e-projetos-semelhantes.md](nome-e-projetos-semelhantes.md).

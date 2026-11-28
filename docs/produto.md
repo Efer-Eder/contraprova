@@ -1,0 +1,154 @@
+# Definição do produto
+
+> Desenvolva com IA. Valide com evidências.
+
+Este é o documento de referência sobre o que o Contraprova é, como se usa e o que entra no escopo. Foi escrito pelo mantenedor em 2026-11-28 e registra as decisões do [ADR-0011](adr/0011-cli-independente-como-produto-principal.md).
+
+## O que é
+
+O Contraprova é uma ferramenta open source de linha de comando (CLI), independente de agentes de IA, com integrações para Claude Code, Codex, Cursor e outros agentes. **A CLI é o produto principal.** Não é uma skill, um prompt, um agente nem um conjunto de instruções em Markdown.
+
+É software funcional, instalável e executável: investiga projetos, executa verificações reais, produz evidências e emite resultados independentemente do que os agentes declaram. Skills, agentes especializados, servidores MCP, integrações com IDEs e executáveis por sistema operacional complementam o núcleo. Nenhum deles o substitui.
+
+Estado atual: uma CLI em desenvolvimento, em versão inicial (alpha), experimental, de nível consultivo local (recomenda, não impede) e sem pacote publicado no npm. O que existe hoje está descrito na seção "As 25 responsabilidades".
+
+## Motivação
+
+Sou vibe coder. Uso agentes de IA para desenvolver e não domino todas as áreas para fiscalizar o resultado manualmente. Não quero ter de dominar cada framework de teste nem revisar cada linha. Também não quero confiar cegamente em uma IA que diz que terminou.
+
+Preciso de algo que investigue o trabalho, questione as conclusões, identifique problemas e exija evidência real. É isso que o Contraprova se propõe a fazer.
+
+## Princípio fundamental
+
+O Contraprova não confia automaticamente em nada do projeto: código, testes, resultados anteriores, documentação, comentários, configurações, dependências, cobertura, CI/CD, declarações de agentes, funcionalidades supostamente implementadas e mecanismos de segurança supostamente existentes.
+
+- Um teste existir não prova que funciona.
+- Um teste passar não prova que é eficaz.
+- Cobertura alta não prova ausência de bugs.
+- Compilar não prova comportamento.
+- Uma IA dizer que corrigiu não é evidência.
+
+## Experiência de uso
+
+A experiência que desejo, como referência:
+
+1. Instalar a ferramenta e entrar na pasta do projeto.
+2. Rodar `contraprova init`: investiga a estrutura, as tecnologias e a configuração, e prepara a fiscalização.
+3. Continuar desenvolvendo com qualquer agente.
+4. Rodar `contraprova check`: investiga o estado, analisa as alterações, executa as verificações, audita os testes, gera verificações independentes quando necessário e produz um relatório compreensível.
+
+Os próprios agentes podem rodar a CLI dentro do fluxo deles. Os nomes `init` e `check` são referência da experiência, não obrigação de interface.
+
+Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` serão aceitos como sinônimos de `iniciar` e `verificar`. Hoje existem `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O comando `iniciar`, com os sinônimos `init` e `check`, está em implementação e ainda não existe. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
+
+## As 25 responsabilidades
+
+Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
+
+O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes; relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
+
+Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de placeholders, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, configuração por projeto, integração MCP e hooks.
+
+| # | Responsabilidade | Hoje |
+|---|---|---|
+| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes) |
+| 2 | Identificar funcionalidades implementadas e comportamentos esperados | não existe |
+| 3 | Diferenciar funcionalidades comprovadas de apenas declaradas | não existe |
+| 4 | Detectar implementações incompletas, simuladas ou fictícias | não existe |
+| 5 | Identificar funções vazias, placeholders, dados fixados artificialmente e comportamentos que só aparentam funcionar | não existe |
+| 6 | Investigar possíveis alucinações técnicas | não existe |
+| 7 | Identificar referências a funções, métodos, bibliotecas, parâmetros e APIs inexistentes | não existe |
+| 8 | Detectar inconsistências entre documentação e implementação | não existe |
+| 9 | Auditar os testes existentes sem presumir que sejam confiáveis | parcial (inventário, testes ignorados, arquivos sem asserção reconhecível, prova por mutação) |
+| 10 | Identificar testes superficiais, redundantes, manipulados ou ineficazes | parcial (arquivos sem asserção reconhecível e prova de eficácia por mutação simples) |
+| 11 | Detectar assertions enfraquecidas, testes ignorados e verificações removidas | parcial (testes ignorados e comparação com `--base`) |
+| 12 | Identificar mocks que escondem problemas reais de integração | não existe |
+| 13 | Gerar testes independentes a partir dos requisitos e comportamentos esperados | não existe |
+| 14 | Investigar casos extremos, entradas inválidas e condições inesperadas | não existe |
+| 15 | Executar testes reais e registrar resultados | existe (para o executor de testes do próprio projeto) |
+| 16 | Verificar se os testes detectam defeitos introduzidos propositalmente | parcial (mutação simples numa cópia temporária) |
+| 17 | Identificar bugs e regressões | parcial (falhas na execução real e comparação com `--base`) |
+| 18 | Investigar problemas de segurança e integridade | não existe |
+| 19 | Detectar alterações suspeitas em configurações de validação e CI/CD | parcial (auditoria heurística de workflows) |
+| 20 | Identificar tentativas de contornar mecanismos de fiscalização | parcial (comparação com `--base` e auditoria de workflows) |
+| 21 | Produzir evidências verificáveis | parcial (relatório com o que foi executado, em `.contraprova/`) |
+| 22 | Relatórios em linguagem compreensível para não especialistas | parcial (`relatorio.md` e `relatorio.json`) |
+| 23 | Orientar os agentes sobre os problemas encontrados | parcial (relatório e skill de integração) |
+| 24 | Permitir novas verificações após as correções | existe (basta rodar de novo) |
+| 25 | Integrar-se futuramente a mecanismos protegidos de bloqueio de deploy | não existe |
+
+A classificação das linhas parciais é minha leitura do que o código faz hoje, conferida contra `motor/README.md`. Não a validei com medição, e a eficácia da própria CLI sobre projetos reais não foi medida.
+
+## Independência dos testes
+
+O Contraprova questiona os testes existentes, não só os executa.
+
+- Procura casos em que uma implementação incorreta passa.
+- Introduz defeitos controlados em ambiente isolado e descarta tudo depois.
+- Cria testes independentes a partir de requisitos, contratos e comportamento esperado, sem copiar a lógica do código.
+- Quando não dá para saber o comportamento correto, declara a incerteza em vez de inventar um requisito.
+
+## IA e determinismo
+
+IA pode investigar, entender o projeto, gerar testes, achar problemas complexos e explicar. A opinião de um modelo não basta para aprovar. As conclusões se sustentam em ferramentas determinísticas, execução real, reprodução e evidência verificável.
+
+A IA pode auxiliar na investigação. Ela não pode inventar o resultado da investigação.
+
+Não há fornecedor de IA obrigatório. O motor atual não usa nenhum modelo.
+
+## Proteção contra manipulação
+
+O Contraprova investiga alterações que removem testes, enfraquecem verificações, mudam resultados esperados sem justificativa, desativam segurança, reduzem critérios, manipulam relatórios, ocultam erros, alteram pipelines para ignorar falhas ou trocam verificação real por simulação.
+
+Nem toda mudança de teste é fraude. Cada alteração é classificada, com evidência e justificativa, em uma de três categorias:
+
+- **Comprovadamente problemática:** a evidência mostra que a verificação foi enfraquecida ou contornada.
+- **Suspeita:** há indício, sem evidência suficiente para afirmar.
+- **Legítima:** a mudança se justifica, por exemplo a remoção de um teste de funcionalidade que deixou de existir.
+
+Limites de autoridade: uma ferramenta local não tem autoridade sobre um agente com acesso administrativo à mesma máquina, e não prometo proteção que não se garante. O bloqueio efetivo de deploy usa mecanismos externos (esteira, rulesets, GitHub App), conforme os três níveis de autoridade da [RFC 0001](rfcs/0001-formato-do-produto.md): nível 1, consultivo local; nível 2, consultivo na esteira; nível 3, protegido. O produto deve sempre exibir o nível realmente ativo, nunca o pretendido. Hoje só o nível 1 existe.
+
+## Relatórios
+
+Os relatórios são objetivos, acionáveis e compreensíveis para quem não é especialista. Dizem:
+
+- o que foi investigado e o que foi executado;
+- o que funciona e o que não funciona;
+- bugs, testes ineficazes e funcionalidades não comprovadas;
+- riscos reais e o que é só hipótese;
+- as verificações que não puderam rodar;
+- o que corrigir;
+- se há evidência suficiente para prosseguir.
+
+Não uso métricas ou porcentagens fabricadas. Uma verificação não executada nunca aparece como aprovada.
+
+## Fluxo com agentes
+
+1. A pessoa pede uma funcionalidade.
+2. O agente implementa.
+3. O Contraprova fiscaliza.
+4. O Contraprova apresenta os problemas.
+5. O agente corrige.
+6. O Contraprova verifica de novo.
+7. A pessoa recebe o resultado com evidência.
+
+O fluxo pode ser automatizado, com limite de execuções, tratamento de falhas e proteção contra ciclo infinito de correção. A skill (`skills/contraprova/SKILL.md`) é uma integração, não o produto.
+
+## Escopo inicial e fora de escopo
+
+Escopo inicial: uma CLI funcional, usável em projetos reais, mais as integrações essenciais com agentes. A primeira versão não tenta resolver toda a engenharia de software.
+
+Fora de escopo agora: SaaS, dashboards complexos, contas e autenticação, assinaturas, infraestrutura corporativa, marketplace de extensões, ecossistema grande de plugins, governança comunitária complexa e funcionalidades que não ajudam a fiscalizar código.
+
+## Direção final
+
+Simples de usar, rigoroso na fiscalização, independente nas verificações e transparente sobre os limites. O Contraprova não promete eliminar todos os bugs nem impedir todas as alucinações. Reduz a dependência da confiança cega nos agentes. A evidência real é a base da aprovação. O desenvolvimento é pragmático, incremental e orientado a entregas.
+
+## Como este documento se relaciona com os outros
+
+- Este documento é a fonte de verdade sobre o que o produto é, o formato, o uso, as responsabilidades e o escopo.
+- O [manifesto](manifesto.md) guarda os fundamentos e os requisitos técnicos detalhados, no texto original. Em caso de conflito sobre formato e escopo, vale este documento.
+- A [especificação](especificacao/README.md) detalha princípios, capacidades, critérios de aceitação, estados de decisão, ameaças, fluxo e glossário.
+- Os [ADRs](adr/README.md) registram as decisões relevantes, em especial o [ADR-0011](adr/0011-cli-independente-como-produto-principal.md) (formato) e o [ADR-0010](adr/0010-metodologia-de-mantenedor-unico.md) (metodologia).
+- As [perguntas em aberto](perguntas-em-aberto.md) listam as dúvidas técnicas que ainda não foram decididas.
+- O [AGENTS.md](../AGENTS.md) traz as instruções para agentes de IA que trabalham no repositório.

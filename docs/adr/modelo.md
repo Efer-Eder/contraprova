@@ -60,4 +60,4 @@ Como será confirmado que a decisão foi implementada e é respeitada: revisão 
 
 ## Mais informações
 
-Links para RFC de origem, discussão pública, pesquisa, perguntas em aberto relacionadas e condições de revisão da decisão (quando e por que ela deve ser reavaliada).
+Links para a RFC de origem (se houver), pesquisa, perguntas em aberto relacionadas e condições de revisão da decisão (quando e por que ela deve ser reavaliada).

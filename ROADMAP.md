@@ -1,45 +1,51 @@
 # Roadmap
 
-Este roadmap descreve **capacidades**, não tecnologias, formatos nem prazos. Nada aqui está implementado como produto: o projeto está em fase de especificação, com um protótipo experimental e consultivo do motor ([ADR 0009](docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md)). A ordem pode mudar conforme as RFCs e as respostas às [perguntas em aberto](docs/perguntas-em-aberto.md).
+Este roadmap ordena as entregas da CLI do Contraprova. Não tem datas nem números de versão prometidos. A ordem muda conforme os problemas concretos que aparecerem ao usar a ferramenta em projetos reais. O que a ferramenta é, e o estado de cada responsabilidade, está em [docs/produto.md](docs/produto.md).
 
-As etapas 1 a 4 vêm da seção 26 do [manifesto](docs/manifesto.md). A etapa 0 é o trabalho de hoje.
+Os números entre parênteses (R1 a R25) são as 25 responsabilidades listadas em [docs/produto.md](docs/produto.md). Um item só passa a "existe" nesse documento quando há código, teste e verificação reais, e a ferramenta continua dizendo que é alpha, de nível consultivo local.
 
-O protótipo em `motor/` é experimental, de nível consultivo, e não fecha nenhuma pergunta de formato (PA-01 a PA-08): elas continuam abertas até serem respondidas por RFC aceita ([ADR 0009](docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md), que substitui o [ADR 0005](docs/adr/0005-documentacao-antes-do-codigo.md)). Escolher stack definitiva e publicar pacote seguem dependendo de RFC.
+## Agora: 0.1 utilizável
 
-> Uma versão inicial consultiva não será anunciada como proteção inviolável. Quando existir um modo protegido, ele dirá com clareza o que consegue e o que não consegue impedir, e qual modo está ativo.
+Objetivo: uma CLI que dê para usar em projetos reais de ponta a ponta.
 
-## Etapa 0: especificação (em andamento)
+- [ ] Comandos `iniciar` (sinônimo `init`) e `verificar` com o sinônimo `check`: o primeiro investiga estrutura, tecnologias e configuração e prepara a fiscalização; o segundo executa as verificações (R1, R24). Em implementação.
+- [ ] Configuração por projeto, para comandos de teste, pastas ignoradas e limites (R1).
+- [ ] Detecção de implementações vazias, placeholders e dados fixados artificialmente (R4, R5).
+- [ ] Relatório mais claro para quem não é especialista: o que foi investigado, o que foi executado, o que funciona, o que não, o que é só hipótese e o que não pôde rodar (R21, R22).
+- [ ] Skill instalável no projeto, para o agente rodar a CLI e explicar o resultado (R23, R24).
+- [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
+- [ ] Uso em projetos reais do mantenedor, com correção do que falhar.
 
-- [x] Manifesto adotado como fonte de verdade ([docs/manifesto.md](docs/manifesto.md)).
-- [x] Estrutura de documentação, governança, política de IA e regras de contribuição.
-- [x] ADRs 0000 a 0007 registrando as decisões iniciais.
-- [x] Protótipo experimental do motor, de nível consultivo, em paralelo com a especificação, em 2026-11-27 ([ADR 0009](docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md)). Não é produto nem proteção.
-- [ ] Consolidar a especificação em [docs/especificacao/](docs/especificacao/).
-- [ ] Responder as [perguntas em aberto](docs/perguntas-em-aberto.md) por RFC, incluindo o formato do produto.
-- [x] Decidir o nome: Contraprova, em 2026-11-27 ([ADR 0004](docs/adr/0004-nome-do-projeto-contraprova.md)).
-- [ ] Fazer a busca de marcas (INPI e WIPO) e de domínios para o nome.
-- [ ] Rever a licença antes da primeira versão que contenha código (para o protótipo, antes da primeira versão publicada; veja o [ADR 0009](docs/adr/0009-prototipo-executavel-do-motor-em-paralelo.md)).
-- [ ] Definir os cenários de autoavaliação da seção 23 do manifesto: projetos deliberadamente defeituosos, projetos corretos e casos ambíguos.
-- [ ] Definir como serão medidos os indicadores da seção 25, sem metas numéricas inventadas antes de experimentos.
+Já existe, de forma parcial e heurística (veja [motor/README.md](motor/README.md)): execução real dos testes (R15), prova de eficácia por mutação simples (R16), inventário de testes e de testes ignorados (R9, R10, R11), auditoria de workflows (R19), comparação com `--base` (R11, R20), relatório JSON e Markdown (R21, R22) e decisões com falha segura.
 
-## Etapa 1: fundação
+## Depois
 
-Capacidades: investigação de projetos, inventário de testes, critérios de aceitação, execução real, análise de alterações e relatórios de evidências.
+- [ ] Alucinação técnica: referências a imports, funções, parâmetros e APIs inexistentes (R6, R7).
+- [ ] Inconsistência entre documentação e código (R8).
+- [ ] Auditoria de mocks que escondem problemas reais de integração (R12).
+- [ ] Geração de testes independentes a partir de requisitos e contratos, com IA opcional e sem fornecedor obrigatório; se o comportamento correto não for conhecido, declarar a incerteza (R13).
+- [ ] Casos extremos e entradas inválidas (R14).
+- [ ] Detecção mais ampla de bugs, regressões e problemas de segurança e integridade (R17, R18).
+- [ ] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo, com limite de ciclos e proteção contra laço infinito (R23, R24).
+- [ ] Histórico entre execuções (apoia R21).
+- [ ] Mais ecossistemas além de Node.js e Python.
 
-## Etapa 2: validação independente
+## Mais adiante
 
-Capacidades: geração de testes, reprodução de bugs, avaliação da eficácia dos testes, detecção de regressões e auditoria de agentes.
+- [ ] Nível consultivo na esteira, com GitHub Actions (R19, R20).
+- [ ] Nível protegido, com GitHub App ou ruleset, para bloqueio efetivo de publicação (R25), conforme os níveis de autoridade da [RFC 0001](docs/rfcs/0001-formato-do-produto.md).
+- [ ] Isolamento da execução do código analisado.
+- [ ] Exceção autorizada, com pessoa autorizada, justificativa, escopo e validade.
+- [ ] Servidor MCP e integrações com IDEs.
+- [ ] Executáveis por sistema operacional.
 
-## Etapa 3: proteção efetiva
+## Fora de escopo agora
 
-Capacidades: políticas protegidas, isolamento, verificação da esteira de publicação e vinculação da aprovação ao artefato.
+SaaS, dashboards complexos, contas e autenticação, assinaturas, infraestrutura corporativa, marketplace de extensões, ecossistema gigante de plugins, governança comunitária complexa e qualquer funcionalidade que não ajude a fiscalizar código. A primeira versão não tenta resolver toda a engenharia de software.
 
-## Etapa 4: experiência ampliada
+## Pendências que não são entregas
 
-Capacidades: configuração guiada, histórico, explicações acessíveis, correções assistidas e integração com diferentes ambientes de desenvolvimento.
+- Busca do nome em bases de marcas (INPI e WIPO) e de domínios, tarefa do mantenedor que não bloqueia o desenvolvimento.
+- Metas numéricas dos indicadores da seção 25 do manifesto: nenhuma será definida antes de experimentos ([PA-11](docs/perguntas-em-aberto.md)).
 
-## O que este roadmap não faz
-
-- Não define datas, versões nem entregas.
-- Não escolhe linguagem, arquitetura ou formato (skill, agente, programa, integração, serviço).
-- Não promete que todas as etapas serão implementadas.
+> A CLI atual é de nível consultivo local e não será anunciada como proteção inviolável. Quando existir o nível protegido, ele dirá o que consegue e o que não consegue impedir, e qual nível está ativo.

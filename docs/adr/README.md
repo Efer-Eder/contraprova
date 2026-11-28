@@ -6,11 +6,9 @@ O formato adotado é o [MADR 4.0.0](https://adr.github.io/madr/), em português.
 
 ## Quando escrever um ADR
 
-- Para registrar o resultado de uma [RFC](../rfcs/README.md) aceita.
-- Para decisões de organização do projeto (licença, idioma, política de contribuição).
-- Para fechar uma [pergunta em aberto](../perguntas-em-aberto.md), indicando qual `PA-xx` foi resolvida.
+Só para decisão relevante e difícil de reverter, como o formato do produto, a licença ou o modelo de confiança. Quando a decisão fecha uma [pergunta em aberto](../perguntas-em-aberto.md), o ADR indica qual `PA-xx` foi resolvida. O mantenedor decide no próprio PR, sem [RFC](../rfcs/README.md) obrigatória (ver [ADR-0010](0010-metodologia-de-mantenedor-unico.md)).
 
-Mudanças pequenas, reversíveis e sem impacto nos princípios do [manifesto](../manifesto.md) não precisam de ADR: basta uma issue ou um PR comentado.
+Decisões técnicas ordinárias e reversíveis não precisam de ADR: ficam registradas no commit ou no PR.
 
 ## Numeração e nomes
 
@@ -36,8 +34,8 @@ Um ADR aceito não é editado para mudar a decisão. Se a decisão mudar, escrev
 
 1. Copie [modelo.md](modelo.md) para o próximo número livre.
 2. Preencha as seções, com data absoluta (AAAA-MM-DD) e decisor.
-3. Abra um PR. Se o ADR vem de RFC, referencie a RFC.
-4. O mantenedor decide e atualiza o `status` e o índice abaixo.
+3. Abra um PR. Se houver uma RFC de origem, referencie-a.
+4. O mantenedor decide no PR e atualiza o `status` e o índice abaixo.
 
 ## Índice
 
@@ -45,11 +43,14 @@ Um ADR aceito não é editado para mudar a decisão. Se a decisão mudar, escrev
 |---|---|---|---|
 | [0000](0000-registrar-decisoes-com-madr.md) | Registrar decisões arquiteturais com ADRs no formato MADR | aceita | 2026-11-27 |
 | [0001](0001-idioma-da-documentacao-e-dos-commits.md) | Documentação em português do Brasil, commits e branches em inglês | aceita | 2026-11-27 |
-| [0002](0002-licenca-mit-provisoria-e-dco.md) | Licença MIT provisória e certificação de origem por DCO | aceita | 2026-11-27 |
-| [0003](0003-politica-de-contribuicoes-assistidas-por-ia.md) | Política de contribuições assistidas por IA | aceita | 2026-11-27 |
+| [0002](0002-licenca-mit-provisoria-e-dco.md) | Licença MIT provisória e certificação de origem por DCO | substituída por ADR-0012 | 2026-11-27 |
+| [0003](0003-politica-de-contribuicoes-assistidas-por-ia.md) | Política de contribuições assistidas por IA | substituída por ADR-0010 | 2026-11-27 |
 | [0004](0004-nome-do-projeto-contraprova.md) | Adotar Contraprova como nome do projeto | aceita | 2026-11-27 |
 | [0005](0005-documentacao-antes-do-codigo.md) | Documentação antes do código | substituída por ADR-0009 | 2026-11-27 |
 | [0006](0006-agents-md-como-fonte-unica-para-agentes.md) | AGENTS.md como fonte única de instruções para agentes | aceita | 2026-11-27 |
 | [0007](0007-versionamento-semantico-e-changelog.md) | Versionamento semântico e changelog | aceita | 2026-11-27 |
 | [0008](0008-escopo-do-dco.md) | Escopo do DCO: exigido das contribuições externas | aceita | 2026-11-27 |
-| [0009](0009-prototipo-executavel-do-motor-em-paralelo.md) | Protótipo executável do motor em paralelo com a especificação | aceita | 2026-11-27 |
+| [0009](0009-prototipo-executavel-do-motor-em-paralelo.md) | Protótipo executável do motor em paralelo com a especificação | substituída por ADR-0011 | 2026-11-27 |
+| [0010](0010-metodologia-de-mantenedor-unico.md) | Metodologia de mantenedor único | aceita | 2026-11-28 |
+| [0011](0011-cli-independente-como-produto-principal.md) | CLI independente como produto principal | aceita | 2026-11-28 |
+| [0012](0012-licenca-mit.md) | Licença MIT definitiva | aceita | 2026-11-28 |
