@@ -2,7 +2,7 @@
 
 ## Escopo
 
-O Contraprova está em fase de especificação, com um protótipo experimental do motor em `motor/`. Não há produto, pacote publicado nem versão lançada, e por isso **não há tabela de versões suportadas**.
+O Contraprova é uma CLI em desenvolvimento, em versão inicial (alpha), de nível consultivo local, com o código em `motor/`. Não há pacote publicado no npm nem versão estável, e por isso **não há tabela de versões suportadas**.
 
 Esta política cobre o que existe hoje no repositório:
 
@@ -10,9 +10,9 @@ Esta política cobre o que existe hoje no repositório:
 - segredos, tokens ou dados pessoais expostos por engano em arquivos ou no histórico;
 - links, scripts ou instruções na documentação que possam levar a pessoa a uma ação insegura;
 - falhas nas proteções do repositório (por exemplo, forma de contornar a proteção da `main`);
-- falhas de segurança no código do protótipo em `motor/` (por exemplo, ele alterar o projeto analisado, apagar arquivos fora da pasta temporária ou enviar dados pela rede). O protótipo roda o código do projeto analisado sem isolamento: isso é um limite conhecido e documentado em [motor/README.md](motor/README.md), não uma vulnerabilidade.
+- falhas de segurança no código da CLI em `motor/` (por exemplo, ele alterar o projeto analisado, apagar arquivos fora da pasta temporária ou enviar dados pela rede). A CLI roda o código do projeto analisado sem isolamento: isso é um limite conhecido e documentado em [motor/README.md](motor/README.md), não uma vulnerabilidade.
 
-Questões conceituais sobre o modelo de ameaças do produto (o que o Contraprova deveria considerar) não são vulnerabilidades: discuta-as em issue ou RFC. Veja [docs/especificacao/modelo-de-ameacas.md](docs/especificacao/modelo-de-ameacas.md).
+Questões conceituais sobre o modelo de ameaças do produto (o que o Contraprova deveria considerar) não são vulnerabilidades: discuta-as em issue. Veja [docs/especificacao/modelo-de-ameacas.md](docs/especificacao/modelo-de-ameacas.md).
 
 ## Como relatar uma vulnerabilidade
 
@@ -33,11 +33,11 @@ O mesmo formulário recebe relatos de conduta: indique no título que se trata d
 
 ## O que esperar
 
-- Confirmação de recebimento em até 7 dias.
+- Confirmação de recebimento assim que eu ler o relato.
 - Avaliação do relato e, se confirmado, correção no branch `main`.
 - Divulgação coordenada: combino com você a data e o texto, após a correção. Você será creditado se quiser.
 
-Esse prazo é um objetivo de um projeto mantido por uma pessoa, não um contrato.
+O projeto é mantido por uma pessoa, em horário próprio: não há prazo garantido.
 
 ## Princípios do projeto
 

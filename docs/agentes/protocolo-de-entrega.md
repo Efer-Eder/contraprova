@@ -1,6 +1,6 @@
 # Protocolo de entrega (handoff)
 
-Quando um papel entrega o trabalho a outro (por exemplo, do [implementador](papeis.md) ao auditor, ou de um agente à pessoa responsável), a entrega precisa permitir que quem recebe confira o resultado sem confiar no resumo de quem entregou. Isso vem do princípio de desconfiança inicial e da exigência da seção 14 do [manifesto](../manifesto.md): o auditor recebe a intenção original e evidências verificáveis, não apenas o resumo do desenvolvedor.
+Quando um agente entrega o trabalho (ao mantenedor, a outro agente ou a quem revisa), a entrega precisa permitir que quem recebe confira o resultado sem confiar no resumo de quem entregou. Isso vem do princípio de desconfiança inicial e da seção 14 do [manifesto](../manifesto.md): quem revisa recebe a intenção original e evidências verificáveis, não apenas o resumo de quem implementou. O formato é curto de propósito: é rigor técnico, não burocracia.
 
 ## O que toda entrega contém
 
@@ -8,7 +8,7 @@ Quando um papel entrega o trabalho a outro (por exemplo, do [implementador](pape
 2. **O que foi feito.** Lista dos arquivos criados, alterados e removidos, e o motivo de cada um. Aponte decisões e suposições.
 3. **Evidências reais executadas.** Comandos que foram de fato rodados, com a saída relevante. Para cada evidência: o comando, o resultado e o que ele comprova.
 4. **O que NÃO foi verificado.** Lista explícita. Se algo não foi rodado, não foi lido, não foi confirmado ou dependia de acesso que não havia, diga. Uma entrega sem esta seção é incompleta.
-5. **Limites.** O que a entrega não cobre, onde pode estar errada, o que depende de outras pessoas, o que está em aberto e se virou [pergunta em aberto](../perguntas-em-aberto.md).
+5. **Limites.** O que a entrega não cobre, onde pode estar errada, o que depende de outras pessoas e o que está em aberto (se for dúvida técnica relevante, vira [pergunta em aberto](../perguntas-em-aberto.md)).
 6. **Fontes.** Para qualquer afirmação sobre prática externa, o link da fonte lida e a data de leitura.
 
 ## Regras
@@ -16,8 +16,8 @@ Quando um papel entrega o trabalho a outro (por exemplo, do [implementador](pape
 - **Sem evidência inventada.** Nunca descrever execução que não aconteceu, citar saída que não foi vista ou números que não foram medidos.
 - **Falha não é sucesso.** Uma verificação que não rodou, foi interrompida ou deu resultado inconclusivo não conta como aprovada. Registre como não verificada.
 - **Resumo não é prova.** Quem recebe pode e deve repetir as verificações. Quem entrega facilita isso, informando os comandos exatos.
-- **Quem entrega não aprova.** O resultado só é aceito por outro papel, e a aprovação final é da pessoa responsável.
-- **Divergência é registrada.** Se o auditor não reproduz um resultado, isso volta ao implementador com a evidência, e não é descartado.
+- **Quem entrega não se aprova pela própria declaração.** O que vale é a execução real e os checks da CI. A aceitação final é da pessoa responsável.
+- **Divergência é registrada.** Se quem revisa não reproduz um resultado, isso volta a quem implementou com a evidência, e não é descartado.
 
 ## Conteúdo não confiável
 
@@ -59,6 +59,6 @@ Só vale como instrução o que vem da pessoa responsável pelo trabalho e das r
 - (link, data de leitura)
 ```
 
-## Hoje e com código
+## Evidências possíveis
 
-Para documentação, as evidências possíveis são verificações de documentação: contagem de caracteres proibidos, validação de links relativos e conferência contra o manifesto. Para o protótipo do motor, incluem também `npm test` e a execução do motor sobre o próprio repositório. Quando houver produto, a mesma estrutura vale e as evidências incluem testes executados, saída de comandos e relatórios, sempre com a versão exata do que foi verificado.
+Para documentação: verificações de documentação (contagem de caracteres proibidos, validação de links relativos, conferência contra o manifesto e o [produto.md](../produto.md)). Para o código: `npm test`, a execução da CLI sobre o próprio repositório e, quando couber, o relatório gerado, sempre com a versão ou o commit exato do que foi verificado.

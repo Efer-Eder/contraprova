@@ -1,51 +1,27 @@
 # Governança
 
-Este documento descreve como as decisões do Contraprova são tomadas hoje. Ele é curto de propósito: o projeto está em fase de especificação, com um protótipo experimental do motor, e com uma pessoa mantendo.
-
-## Modelo atual
-
-Na fase inicial, o projeto segue o modelo de **ditador benevolente** (BDFL), conforme descrito no guia [Leadership and governance](https://opensource.guide/leadership-and-governance/) do Open Source Guides: um mantenedor tem a palavra final. Hoje, é Efer Eder (`@Efer-Eder`). Veja [MAINTAINERS.md](MAINTAINERS.md).
-
-A palavra final não significa decisão opaca. Os compromissos abaixo valem desde já.
+O Contraprova é um projeto open source pessoal, com um único mantenedor: Efer Eder (`@Efer-Eder`). Este documento é curto de propósito. O motivo e o detalhe da decisão estão no [ADR 0010](docs/adr/0010-metodologia-de-mantenedor-unico.md).
 
 ## Como as decisões são tomadas
 
-- **Em público.** Discussões e decisões acontecem por issue, PR e RFC, não em conversas privadas.
-- **Consenso primeiro.** Antes de decidir, busco consenso e levo em conta os argumentos apresentados. Quando não há consenso, o mantenedor decide e registra o motivo.
-- **Registro.** Decisões relevantes viram [ADR](docs/adr/README.md). Mudanças grandes passam por [RFC](docs/rfcs/README.md), com tempo para comentários antes da decisão.
-- **Fluxo.** A `main` é protegida e tudo entra por PR, com checks verdes e squash merge. Veja [CONTRIBUTING.md](CONTRIBUTING.md).
+- **A decisão do mantenedor basta.** Ela aprova mudanças técnicas e de arquitetura. Não há período de espera, consulta pública, votação nem comitê.
+- **Decisões ordinárias e reversíveis** são tomadas na hora por quem está implementando, inclusive agentes a serviço do mantenedor, e ficam registradas no commit ou no PR.
+- **ADR** só para decisões relevantes e difíceis de reverter, como o formato do produto, a licença e o modelo de confiança. Veja [docs/adr/](docs/adr/README.md).
+- **RFC é opcional.** Serve para documentar uma decisão complexa quando isso ajudar, sem prazo mínimo e sem ciclo obrigatório. Veja [docs/rfcs/](docs/rfcs/README.md).
+- **Issues e PRs organizam o trabalho.** Não são etapas de aprovação.
 
-## Regras herdadas do manifesto
+Contribuições externas são bem-vindas e analisadas com atenção, mas a palavra final é do mantenedor. Veja [MAINTAINERS.md](MAINTAINERS.md).
 
-O Contraprova propõe uma camada de verificação independente. O próprio projeto deve se submeter ao mesmo espírito:
+## O que continua valendo
 
-- **Ninguém aprova sozinho o próprio trabalho** quando houver mais de um mantenedor. Enquanto houver um só, isso é uma limitação conhecida, compensada por checks automáticos, por transparência dos registros e por revisão aberta da comunidade.
-- **Mudanças na política que fiscaliza o projeto são rastreáveis e revisáveis.** Alterações em governança, política de IA, regras de contribuição, workflows e proteções do repositório entram por PR, com justificativa, e não por edição silenciosa.
+Isto é rigor técnico, não burocracia:
 
-## Escopo de cada tipo de mudança
+- A `main` é protegida: tudo entra por PR com os checks obrigatórios verdes e squash merge. Ninguém contorna o ruleset nem faz push forçado na `main`.
+- Nenhum check é enfraquecido para um PR passar.
+- Nada é inventado: números, resultados, execuções e fontes têm origem real, e o que não foi verificado é dito.
+- Quem escreveu um código não usa a própria declaração como prova. A prova é execução real, checks e evidência. Isso não exige um segundo humano.
+- Regras de contribuição, política de IA, workflows e proteções do repositório mudam por PR, com justificativa, e não por edição silenciosa.
 
-| Mudança | Caminho |
-|---|---|
-| Correção de texto, link, formatação | PR direto. |
-| Nova pesquisa, glossário, esclarecimento | Issue e PR. |
-| Alteração de princípio, estado de decisão, governança, licença ou política de IA | RFC e ADR. |
-| Escolha de formato, linguagem ou arquitetura do produto | RFC e ADR. |
+## Quando o projeto crescer
 
-## Como alguém vira mantenedor
-
-Existe um caminho, mesmo com um só mantenedor hoje:
-
-1. Contribuir de forma recorrente e com qualidade (documentação, pesquisa, RFCs, revisões), ao longo de um período suficiente para que o mantenedor e a comunidade conheçam o trabalho.
-2. Seguir o [Código de Conduta](CODE_OF_CONDUCT.md), a [AI_POLICY.md](AI_POLICY.md) e as regras de escrita do [CONTRIBUTING.md](CONTRIBUTING.md).
-3. Receber um convite do mantenedor atual, ou manifestar interesse em uma issue.
-4. Aceitar o convite por PR que atualiza o [MAINTAINERS.md](MAINTAINERS.md), aberto em público e com a justificativa.
-
-Não há número mínimo de contribuições. O critério é confiança construída em público.
-
-## Quando a governança será revista
-
-Comprometo-me a rever este documento, por RFC, quando houver **contribuidores recorrentes**, para avaliar um modelo com mais de um mantenedor e decisões compartilhadas. Ele também deve ser revisto antes da primeira versão que contenha código, junto com a revisão da licença ([ADR 0002](docs/adr/0002-licenca-mit-provisoria-e-dco.md)).
-
-## Conduta e saída
-
-Violações do [Código de Conduta](CODE_OF_CONDUCT.md) são tratadas conforme o próprio código. Quem quiser deixar de ser mantenedor pode avisar em PR que atualiza o [MAINTAINERS.md](MAINTAINERS.md). Se o mantenedor ficar inativo por longo período, qualquer pessoa pode abrir uma issue para discutir a continuidade, inclusive a transferência ou o encerramento do projeto.
+Se houver muitos contribuidores, a governança amadurece conforme a necessidade real, e não antes. Não há compromisso de um processo futuro específico.

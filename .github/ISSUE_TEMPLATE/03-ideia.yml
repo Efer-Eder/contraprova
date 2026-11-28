@@ -1,39 +1,33 @@
-name: Pesquisa
-description: Contribua com levantamento de fontes sobre um tema da especificação.
-title: "[Pesquisa] "
-labels: ["pesquisa"]
+name: Ideia ou melhoria
+description: Sugira uma melhoria ou uma funcionalidade para a CLI.
+title: "[Ideia] "
+labels: ["melhoria"]
 body:
-  - type: input
-    id: tema
+  - type: textarea
+    id: problema
     attributes:
-      label: Tema
+      label: Problema
+      description: Que problema real isto resolve? Em que situação você o encontrou?
     validations:
       required: true
   - type: textarea
-    id: fontes
+    id: ideia
     attributes:
-      label: Fontes primárias
-      description: Liste cada fonte com link, autor ou organização e data de acesso.
+      label: Ideia
+      description: O que mudaria. Separe o que é fato (com fonte) do que é opinião.
     validations:
       required: true
   - type: textarea
-    id: verificado
+    id: alternativas
     attributes:
-      label: O que foi verificado
+      label: Alternativas consideradas
     validations:
-      required: true
-  - type: textarea
-    id: nao-verificado
-    attributes:
-      label: O que não foi verificado
-      description: Seja explícito sobre lacunas, páginas inacessíveis e pontos que podem ter mudado.
-    validations:
-      required: true
+      required: false
   - type: dropdown
     id: uso-de-ia
     attributes:
       label: Divulgação de uso de IA
-      description: Obrigatório para contribuições externas, conforme o AI_POLICY.md. Informe se IA ajudou a escrever esta issue. Mantenedores escolhem a opção de mantenedor.
+      description: Obrigatório para contribuições externas, conforme o AI_POLICY.md. Informe se IA ajudou a escrever esta issue. O mantenedor escolhe a opção de mantenedor.
       options:
         - "Uso de IA: não"
         - Usei IA para apoio de escrita ou pesquisa

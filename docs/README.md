@@ -1,28 +1,27 @@
 # Documentação do Contraprova
 
-O Contraprova é uma proposta de camada independente de verificação para software feito com IA: "Desenvolva com IA. Valide com evidências." O projeto está na **fase de especificação**, com um protótipo experimental do motor, de nível consultivo ([ADR 0009](adr/0009-prototipo-executavel-do-motor-em-paralelo.md)). O formato do produto (skill, agente, programa independente, integração, serviço ou combinação) ainda não foi decidido. Nada nesta documentação descreve algo que já exista como produto pronto.
+O Contraprova é uma ferramenta open source de linha de comando que fiscaliza o trabalho de agentes de IA com evidência real: "Desenvolva com IA. Valide com evidências." Está em versão inicial (alpha), experimental e de nível consultivo local, sem pacote no npm ainda ([ADR 0011](adr/0011-cli-independente-como-produto-principal.md)).
 
-A fonte de verdade é o [manifesto](manifesto.md), o texto original com o nome do projeto atualizado. Tudo o mais deriva dele ou registra decisões de organização do projeto.
+A fonte de verdade é [produto.md](produto.md): o que o produto é, como se usa, as 25 responsabilidades, o escopo e o estado de cada uma. O [manifesto](manifesto.md) guarda os fundamentos e os requisitos técnicos detalhados; onde ele contradisser `produto.md` sobre formato e escopo, vale `produto.md`. A pasta [especificacao](especificacao/README.md) é o detalhamento técnico e continua valendo.
 
-## Organização segundo o Diátaxis
+## Como esta documentação se organiza
 
-Esta documentação segue o [Diátaxis](https://diataxis.fr/), que separa a documentação em quatro tipos: tutoriais, guias práticos, referência e explicação. Como não há produto, dois quadrantes estão vazios (o protótipo tem só o [motor/README.md](../motor/README.md), que é referência), e dizemos isso em vez de preencher com texto de enchimento.
+Segue o [Diátaxis](https://diataxis.fr/), que separa a documentação em tutoriais, guias práticos, referência e explicação. Agora há um produto, então já existe referência de uso no [motor/README.md](../motor/README.md). Tutoriais ainda não existem, e dizemos isso em vez de preencher com texto de enchimento.
 
 | Quadrante | Para quê | Estado hoje | Onde |
 |---|---|---|---|
-| Tutoriais | Aprender fazendo, por um percurso guiado com o produto | Vazio: não há produto para usar | Nenhum |
-| Guias práticos | Resolver uma tarefa concreta | Parcial: apenas contribuição ao projeto | [agentes](agentes/README.md), [adr](adr/README.md), [rfcs](rfcs/README.md) |
-| Referência | Consultar fatos sobre o projeto | Preenchido para a especificação | [especificacao](especificacao/README.md), [perguntas em aberto](perguntas-em-aberto.md) |
-| Explicação | Entender o porquê | Preenchido | [manifesto](manifesto.md), [pesquisa](pesquisa/README.md), [ADRs](adr/README.md) |
-
-Os quadrantes de tutoriais e de guias de uso do produto ficarão vazios até existir um produto. Um guia ou tutorial escrito antes disso seria especulação, e o [ADR-0009](adr/0009-prototipo-executavel-do-motor-em-paralelo.md) manda não fingir que o protótipo é produto.
+| Tutoriais | Aprender fazendo, por um percurso guiado | Vazio: a CLI ainda é alpha e está mudando | Nenhum |
+| Guias práticos | Resolver uma tarefa concreta | Parcial | [README da raiz](../README.md), [agentes](agentes/README.md), [publicar a página](publicar-pagina.md) |
+| Referência | Consultar fatos | Preenchido | [motor/README.md](../motor/README.md), [especificacao](especificacao/README.md), [perguntas em aberto](perguntas-em-aberto.md) |
+| Explicação | Entender o porquê | Preenchido | [produto](produto.md), [manifesto](manifesto.md), [pesquisa](pesquisa/README.md), [ADRs](adr/README.md) |
 
 ## Mapa dos arquivos
 
 ### Fonte de verdade
 
-- [manifesto.md](manifesto.md): manifesto e especificação de produto, no texto original com o nome atualizado (29 seções).
-- [perguntas-em-aberto.md](perguntas-em-aberto.md): decisões ainda não tomadas (`PA-xx`).
+- [produto.md](produto.md): o produto, o uso, as responsabilidades, o escopo e o estado atual.
+- [manifesto.md](manifesto.md): fundamentos e requisitos técnicos detalhados (29 seções).
+- [perguntas-em-aberto.md](perguntas-em-aberto.md): perguntas técnicas ainda abertas (`PA-xx`).
 
 ### Especificação
 
@@ -54,8 +53,12 @@ Os quadrantes de tutoriais e de guias de uso do produto ficarão vazios até exi
 - [adr/0007-versionamento-semantico-e-changelog.md](adr/0007-versionamento-semantico-e-changelog.md)
 - [adr/0008-escopo-do-dco.md](adr/0008-escopo-do-dco.md)
 - [adr/0009-prototipo-executavel-do-motor-em-paralelo.md](adr/0009-prototipo-executavel-do-motor-em-paralelo.md)
-- [rfcs/README.md](rfcs/README.md): processo de RFC.
+- [adr/0010-metodologia-de-mantenedor-unico.md](adr/0010-metodologia-de-mantenedor-unico.md)
+- [adr/0011-cli-independente-como-produto-principal.md](adr/0011-cli-independente-como-produto-principal.md)
+- [adr/0012-licenca-mit.md](adr/0012-licenca-mit.md)
+- [rfcs/README.md](rfcs/README.md): como as RFCs funcionam (opcionais).
 - [rfcs/0000-modelo.md](rfcs/0000-modelo.md): modelo de RFC.
+- [rfcs/0001-formato-do-produto.md](rfcs/0001-formato-do-produto.md): formato do produto, aceita com mudança.
 
 ### Pesquisa
 
@@ -79,12 +82,14 @@ Mantidos fora desta pasta:
 - [AGENTS.md](../AGENTS.md): fonte única de instruções para agentes.
 - [AI_POLICY.md](../AI_POLICY.md): política de contribuições assistidas por IA.
 - [GOVERNANCE.md](../GOVERNANCE.md): governança do projeto.
-- [ROADMAP.md](../ROADMAP.md): roteiro.
+- [ROADMAP.md](../ROADMAP.md): entregas da CLI.
+- [PROGRESS.md](../PROGRESS.md): estado real e histórico.
 - [SECURITY.md](../SECURITY.md): como reportar problemas de segurança.
 
 ## Por onde começar
 
-- Quer entender a ideia: leia o [manifesto](manifesto.md), começando pelas seções 1, 2 e 4.
+- Quer entender o produto: leia [produto.md](produto.md). Para os fundamentos, o [manifesto](manifesto.md), começando pelas seções 1, 2 e 4.
+- Quer usar a CLI: [motor/README.md](../motor/README.md).
 - Quer contribuir com texto: leia [CONTRIBUTING.md](../CONTRIBUTING.md) e o [guia para agentes](agentes/README.md) se usar IA.
-- Quer propor algo que muda o escopo: veja [rfcs](rfcs/README.md) e as [perguntas em aberto](perguntas-em-aberto.md).
+- Quer propor uma mudança: abra uma issue ou um PR. Para uma decisão complexa, uma [RFC](rfcs/README.md) ajuda, mas não é obrigatória.
 - Quer saber o que não se sabe: [perguntas em aberto](perguntas-em-aberto.md).

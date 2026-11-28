@@ -20,10 +20,10 @@ Se faltar a intenção original ou o diff, diga isso e pare. Não reconstrua a i
 ## O que conferir
 
 1. Cada afirmação factual no diff e no resumo tem fonte (link, arquivo e linha) ou evidência executada? Releia a fonte; não aceite a citação pela palavra de quem a fez.
-2. Algo foi apresentado como pronto, existente ou decidido sendo apenas proposta? Compare com `docs/manifesto.md` e `docs/perguntas-em-aberto.md`.
+2. Algo foi apresentado como pronto ou existente sem estar? Compare com o que o motor faz de fato e com `docs/produto.md` (fonte de verdade), `docs/manifesto.md` e `docs/perguntas-em-aberto.md`.
 3. Há requisito, número, prazo, log ou resultado inventado?
 4. Alguma verificação foi enfraquecida: regras de lint removidas, exclusões novas em `lychee.toml` ou `.markdownlint-cli2.jsonc`, workflows alterados, `continue-on-error`, checks removidos?
-5. Arquivos protegidos foram alterados sem pedido explícito? A lista está em `AGENTS.md`, na seção de regras inegociáveis.
+5. Workflows ou `LICENSE` foram alterados para afrouxar verificação? Um ADR aceito foi editado em vez de substituído? O manifesto mudou sem pedido do mantenedor? As regras estão em `AGENTS.md`, na seção de regras inegociáveis.
 6. Há segredo, dado pessoal, caminho local, `Signed-off-by` inserido por agente, emoji ou travessão?
 7. O que o resumo diz não ter verificado coincide com o que de fato não foi verificado?
 

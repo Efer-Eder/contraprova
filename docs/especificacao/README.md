@@ -1,8 +1,8 @@
 # Especificação do Contraprova
 
-Esta pasta reorganiza o [manifesto](../manifesto.md) em documentos rastreáveis. Ela não acrescenta requisitos: cada item aponta para a seção do manifesto de onde veio. Se algo aqui divergir do manifesto, vale o manifesto, e a divergência é um erro a corrigir.
+Esta pasta reorganiza o [manifesto](../manifesto.md) em documentos rastreáveis. Ela não acrescenta requisitos: cada item aponta para a seção do manifesto de onde veio. Se algo aqui divergir do manifesto sobre rigor técnico, vale o manifesto; sobre formato e escopo, vale `produto.md`. A divergência é um erro a corrigir.
 
-O projeto está na fase de especificação, com um protótipo experimental do motor que não faz parte da especificação ([ADR 0009](../adr/0009-prototipo-executavel-do-motor-em-paralelo.md)). O formato (skill, agente, programa independente, integração, serviço ou combinação) ainda não foi decidido. Veja [perguntas em aberto](../perguntas-em-aberto.md).
+Este é o detalhamento técnico do produto descrito em [produto.md](../produto.md), a fonte de verdade sobre formato e escopo. O Contraprova é uma CLI em versão inicial (alpha) e de nível consultivo local ([ADR 0011](../adr/0011-cli-independente-como-produto-principal.md)). O que já existe no código está em `produto.md` e no [ROADMAP](../../ROADMAP.md). Veja as [perguntas em aberto](../perguntas-em-aberto.md) que restam.
 
 ## Documentos
 
@@ -28,8 +28,8 @@ Os identificadores são estáveis: uma vez publicado, um identificador não é r
 | `CA-xx` | Critério de aceitação | [criterios-de-aceitacao.md](criterios-de-aceitacao.md) |
 | `PA-xx` | Pergunta em aberto | [perguntas-em-aberto.md](../perguntas-em-aberto.md) |
 | `ADR-nnnn` | Decisão arquitetural registrada | [adr](../adr/README.md) |
-| `RFC-nnnn` | Proposta de mudança | [rfcs](../rfcs/README.md) |
+| `RFC-nnnn` | Proposta de mudança (opcional) | [rfcs](../rfcs/README.md) |
 
 ## Sobre os mapeamentos
 
-Os identificadores `P-xx`, `CAP-xx` e `CA-xx` são uma numeração editorial criada para rastreabilidade. O manifesto numera os princípios (seção 4) por posição, mas não nomeia capacidades nem cenários com identificadores. Os vínculos entre princípios, capacidades e cenários são leituras do mantenedor sobre o texto do manifesto e podem ser contestadas por issue ou RFC.
+Os identificadores `P-xx`, `CAP-xx` e `CA-xx` são uma numeração editorial criada para rastreabilidade. O manifesto numera os princípios (seção 4) por posição, mas não nomeia capacidades nem cenários com identificadores. Os vínculos entre princípios, capacidades e cenários são leituras do mantenedor sobre o texto do manifesto e podem ser contestadas por issue ou PR.

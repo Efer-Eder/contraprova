@@ -1,0 +1,77 @@
+name: Erro no Contraprova
+description: Relate um erro do programa, da instalação ou da documentação.
+title: "[Erro] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        O Contraprova está em versão inicial (alpha). Se o erro é uma decisão ou achado errado num projeto real, use o formulário "Resultado errado". Vulnerabilidades não vão aqui: use o aviso privado de segurança.
+  - type: input
+    id: comando
+    attributes:
+      label: Comando executado
+      description: O comando exato, por exemplo `node motor/bin/contraprova.js verificar . --sem-prova`. Para erro de documentação, indique o arquivo.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão ou commit
+      description: Saída de `node motor/bin/contraprova.js --versao`, ou o hash do commit do clone.
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Sistema operacional
+      description: Por exemplo Windows 11, Ubuntu 24.04, macOS.
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Versão do Node.js
+      description: Saída de `node --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: saida
+    attributes:
+      label: Saída
+      description: Cole a saída completa, sem segredos nem dados pessoais.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: dropdown
+    id: uso-de-ia
+    attributes:
+      label: Divulgação de uso de IA
+      description: Obrigatório para contribuições externas, conforme o AI_POLICY.md. Informe se IA ajudou a escrever esta issue. O mantenedor escolhe a opção de mantenedor.
+      options:
+        - "Uso de IA: não"
+        - Usei IA para apoio de escrita ou pesquisa
+        - A maior parte foi gerada com IA e revisada por mim
+        - Sou mantenedor (isento da divulgação)
+    validations:
+      required: true
+  - type: input
+    id: ferramenta-ia
+    attributes:
+      label: Ferramenta e extensão do uso de IA
+      description: Se usou IA, diga qual ferramenta e em que extensão. Pode ficar em branco se não usou.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmacao
+    attributes:
+      label: Confirmação
+      options:
+        - label: Li o CONTRIBUTING.md e o código de conduta do projeto.
+          required: true

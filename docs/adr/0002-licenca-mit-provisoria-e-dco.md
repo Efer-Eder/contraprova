@@ -1,10 +1,12 @@
 ---
-status: "aceita"
+status: "substituída por ADR-0012"
 date: 2026-11-27
 decision-makers: Efer Eder
 ---
 
 # Licença MIT provisória e certificação de origem das contribuições por DCO
+
+Licença substituída pelo [ADR-0012](0012-licenca-mit.md). O DCO segue valendo, conforme o [ADR-0008](0008-escopo-do-dco.md).
 
 Escopo do DCO esclarecido pelo [ADR-0008](0008-escopo-do-dco.md).
 

@@ -79,7 +79,7 @@ Concretizado em: seção 13 (ambientes autorizados e isolados, minimização de 
 
 Texto do manifesto: a confiança não depende da marca do agente que escreveu o código.
 
-Concretizado em: seção 27 (não exigir a mesma arquitetura de todos os projetos) e seção 28 (formato e integração em aberto). O manifesto não desenvolve este princípio em uma seção própria; a leitura é editorial.
+Concretizado em: seção 27 (não exigir a mesma arquitetura de todos os projetos) e seção 28 (formato e integração; o formato foi decidido no [ADR 0011](../adr/0011-cli-independente-como-produto-principal.md)). O manifesto não desenvolve este princípio em uma seção própria; a leitura é editorial.
 
 ## P-11 Proporcionalidade
 

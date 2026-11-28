@@ -1,14 +1,13 @@
 # Suporte
 
-O Contraprova está em fase de especificação, com um protótipo experimental do motor ([motor/README.md](motor/README.md)). Não há produto nem versão suportada, e o protótipo não tem suporte garantido. Este arquivo diz onde conversar sobre o projeto.
+O Contraprova é uma CLI em desenvolvimento, em versão inicial (alpha), de nível consultivo local ([docs/produto.md](docs/produto.md) e [motor/README.md](motor/README.md)). Ainda não há pacote no npm nem versão estável, e não há suporte garantido. Este arquivo diz onde conversar sobre o projeto.
 
 ## Onde perguntar
 
-- **GitHub Discussions**: dúvidas, ideias e conversas abertas sobre o manifesto e a especificação.
-- **Issues**: erros na documentação, propostas concretas e perguntas em aberto. Use os formulários disponíveis e procure duplicatas antes.
-- **RFCs**: propostas de mudança maiores. Veja [docs/rfcs/README.md](docs/rfcs/README.md).
+- **GitHub Discussions**: dúvidas, ideias e conversas abertas.
+- **Issues**: erro, resultado errado em projeto real e ideias. Use os formulários disponíveis e procure duplicatas antes.
 
-Antes de perguntar, leia o [README](README.md), o [manifesto](docs/manifesto.md), o [glossário](docs/especificacao/glossario.md) e as [perguntas em aberto](docs/perguntas-em-aberto.md). Sua dúvida pode já estar respondida ou registrada.
+Antes de perguntar, leia o [README](README.md), o [motor/README.md](motor/README.md) e o [glossário](docs/especificacao/glossario.md). Sua dúvida pode já estar respondida.
 
 ## Onde não perguntar
 
@@ -17,8 +16,7 @@ Antes de perguntar, leia o [README](README.md), o [manifesto](docs/manifesto.md)
 
 ## O que não é suporte
 
-- Ajuda para instalar ou usar o Contraprova: não há o que instalar nem usar ainda.
-- Ajuda para configurar a esteira de publicação, os testes ou a segurança do seu projeto.
+- Ajuda para configurar a esteira, os testes ou a segurança do seu projeto.
 - Consultoria, auditoria ou certificação de software.
 - Revisão do seu código ou do código gerado pela sua IA.
-- Atendimento com prazo garantido. O projeto é mantido por uma pessoa e as respostas são feitas em horário próprio, com o objetivo de responder em até 7 dias (veja [CONTRIBUTING.md](CONTRIBUTING.md)).
+- Atendimento com prazo garantido. O projeto é mantido por uma pessoa, em horário próprio.

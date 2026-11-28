@@ -1,0 +1,80 @@
+name: Resultado errado
+description: O Contraprova decidiu ou apontou algo errado num projeto real (falso positivo ou falso negativo).
+title: "[Resultado errado] "
+labels: ["resultado errado"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Falso positivo é um achado que não procede. Falso negativo é um problema real que o Contraprova não apontou. Não cole código, dados ou segredos do seu projeto que não possam ser públicos.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options:
+        - Falso positivo (apontou algo que não é problema)
+        - Falso negativo (não apontou um problema real)
+        - Decisão errada (aprovado, bloqueado ou inconclusivo indevido)
+    validations:
+      required: true
+  - type: input
+    id: comando
+    attributes:
+      label: Comando executado
+      description: O comando exato usado.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão ou commit
+    validations:
+      required: true
+  - type: textarea
+    id: projeto
+    attributes:
+      label: Projeto analisado
+      description: Linguagem, ecossistema e executor de testes. Link do repositório se for público.
+    validations:
+      required: true
+  - type: textarea
+    id: trecho
+    attributes:
+      label: Trecho do relatório
+      description: Cole o trecho do relatório (Markdown ou JSON) com a decisão ou o achado.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: correto
+    attributes:
+      label: O que era o correto
+      description: Diga como você sabe (comando, arquivo e linha, ou execução).
+    validations:
+      required: true
+  - type: dropdown
+    id: uso-de-ia
+    attributes:
+      label: Divulgação de uso de IA
+      description: Obrigatório para contribuições externas, conforme o AI_POLICY.md. Informe se IA ajudou a escrever esta issue. O mantenedor escolhe a opção de mantenedor.
+      options:
+        - "Uso de IA: não"
+        - Usei IA para apoio de escrita ou pesquisa
+        - A maior parte foi gerada com IA e revisada por mim
+        - Sou mantenedor (isento da divulgação)
+    validations:
+      required: true
+  - type: input
+    id: ferramenta-ia
+    attributes:
+      label: Ferramenta e extensão do uso de IA
+      description: Se usou IA, diga qual ferramenta e em que extensão. Pode ficar em branco se não usou.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmacao
+    attributes:
+      label: Confirmação
+      options:
+        - label: Li o CONTRIBUTING.md e o código de conduta do projeto.
+          required: true

@@ -4,7 +4,7 @@
 >
 > Nunca confie em uma IA apenas porque ela afirma que seu código funciona. Exija provas.
 
-**Natureza:** proposta de produto open source, independente de implementação.
+**Natureza:** texto de fundamentos e requisitos do produto, independente de implementação. A definição do produto (formato, escopo e estado de cada responsabilidade) está em [produto.md](produto.md), que vale em caso de conflito sobre formato e escopo.
 
 ## 1. A história do projeto
 
@@ -340,6 +340,8 @@ Não deve exigir que todos os projetos usem a mesma arquitetura. Não deve modif
 Não deve transformar a desconfiança em rejeição automática de todo código existente: o objetivo é verificar, não condenar sem evidência.
 
 ## 28. Decisões deliberadamente em aberto
+
+> Nota de 2026-11-28: as decisões desta seção foram tomadas em 2026-11-28. A definição do produto está em [produto.md](produto.md) e o registro, no [ADR 0011](adr/0011-cli-independente-como-produto-principal.md). O texto abaixo é mantido como estava.
 
 O formato final pode ser uma skill, agente, programa independente, integração, serviço ou combinação desses formatos. A escolha deve considerar capacidade de executar verificações reais, isolamento, proteção de políticas, facilidade de uso, portabilidade e custo.
 

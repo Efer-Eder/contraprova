@@ -42,8 +42,8 @@ Cuidados que o manifesto impõe:
 - Não apresentar uma integração não configurada como proteção ativa (seção 19).
 - Uma versão inicial consultiva não deve ser anunciada como proteção inviolável (seção 26).
 - Se o agente tiver controle administrativo sobre a máquina, as contas e a publicação, uma ferramenta local não garante proteções invioláveis, e o produto deve informar essa condição (seção 15, detalhada em [modelo-de-ameacas.md](modelo-de-ameacas.md)).
-- A seção 28 observa que uma skill baseada apenas em instruções pode orientar agentes, mas não constitui por si só um bloqueio técnico. Isso implica que um formato desse tipo, isoladamente, só poderia operar em modo consultivo. O manifesto não afirma isso literalmente; é a consequência direta de ele não constituir bloqueio técnico.
+- A seção 28 observa que uma skill baseada apenas em instruções pode orientar agentes, mas não constitui por si só um bloqueio técnico. Por isso a CLI é o núcleo do produto e a skill é integração ([ADR 0011](../adr/0011-cli-independente-como-produto-principal.md)). Um formato só de instruções operaria apenas em modo consultivo. O manifesto não afirma isso literalmente; é a consequência direta de ele não constituir bloqueio técnico.
 
 ## Pontos não definidos
 
-O manifesto não define o formato das exceções, quem conta como pessoa autorizada, nem a validade padrão. Esses pontos dependem do formato do produto ([PA-01](../perguntas-em-aberto.md)) e de futuras RFCs.
+O manifesto não define o formato das exceções, quem conta como pessoa autorizada, nem a validade padrão. O formato do produto já foi decidido ([ADR 0011](../adr/0011-cli-independente-como-produto-principal.md)), mas a exceção autorizada não está implementada e esses pontos seguem em aberto para o nível protegido.
