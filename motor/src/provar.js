@@ -6,6 +6,7 @@ import {
   DIRS_IGNORADOS,
   EXT_CODIGO,
   ehArquivoDeTeste,
+  ehArquivoGerado,
   lerTexto,
   listarArquivos,
   mascararCodigo,
@@ -71,9 +72,9 @@ export function aplicarMutacao(texto, c) {
 }
 
 function ehCodigoMutavel(rel) {
-  if (!EXT_CODIGO.test(rel) || ehArquivoDeTeste(rel)) return false;
+  if (!EXT_CODIGO.test(rel) || ehArquivoDeTeste(rel) || ehArquivoGerado(rel)) return false;
   const base = path.posix.basename(rel);
-  if (/\.d\.ts$|\.min\.js$|\.config\.[cm]?[jt]s$|^conftest\.py$/.test(base)) return false;
+  if (/\.d\.ts$|\.min\.js$|\.bundle\.js$|\.config\.[cm]?[jt]s$|^conftest\.py$/.test(base)) return false;
   return true;
 }
 
@@ -102,16 +103,81 @@ export function selecionar(porArquivo, limite) {
   return escolhidos;
 }
 
+// Pastas de código-fonte reconhecidas na raiz do projeto.
+const PASTAS_DE_FONTE = ['src', 'lib', 'app'];
+// Pastas de utilitários: só recebem defeitos se faltar onde mais escolher.
+const PASTAS_DE_APOIO = new Set(['scripts', 'tools', 'bin']);
+
+function pastaDeCima(rel) {
+  const i = rel.indexOf('/');
+  return i === -1 ? '.' : rel.slice(0, i);
+}
+
+/** Pacote Python com o nome do projeto: pasta na raiz com esse nome (hífen vira sublinhado) e um __init__.py. */
+function pacotePython(dir) {
+  const nome = path.basename(path.resolve(dir)).toLowerCase().replace(/[-.\s]+/g, '_');
+  const alvo = fs.readdirSync(dir, { withFileTypes: true }).find((e) => e.isDirectory() && e.name.toLowerCase() === nome);
+  return alvo && fs.existsSync(path.join(dir, alvo.name, '__init__.py')) ? alvo.name : null;
+}
+
+/**
+ * Regra de escopo, registrada no relatório:
+ * - "pastas-de-codigo-fonte": existe src/, lib/, app/ ou o pacote Python com o nome do projeto
+ *   e há pontos de mutação nelas; os defeitos só caem nessas pastas.
+ * - "projeto-inteiro": caso contrário, vale o projeto todo, mas scripts/, tools/ e bin/ só
+ *   entram se faltar onde mais escolher.
+ */
 export function coletarCandidatos(dir) {
-  const porArquivo = new Map();
+  const todos = new Map();
   for (const rel of listarArquivos(dir, DIRS_FORA_DO_INVENTARIO)) {
     if (!ehCodigoMutavel(rel)) continue;
     const texto = lerTexto(path.join(dir, rel));
     if (texto === null) continue;
     const lista = candidatosDoTexto(texto, rel.endsWith('.py'));
-    if (lista.length > 0) porArquivo.set(rel, lista);
+    if (lista.length > 0) todos.set(rel, lista);
   }
-  return porArquivo;
+  const reconhecidas = [...PASTAS_DE_FONTE.filter((p) => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isDirectory())];
+  const pacote = pacotePython(dir);
+  if (pacote && !reconhecidas.includes(pacote)) reconhecidas.push(pacote);
+  const dentro = new Map([...todos].filter(([rel]) => reconhecidas.includes(pastaDeCima(rel))));
+  if (dentro.size > 0) {
+    const pastas = [...new Set([...dentro.keys()].map(pastaDeCima))].sort();
+    return {
+      porArquivo: dentro,
+      prioritarios: dentro,
+      escopo: {
+        regra: 'pastas-de-codigo-fonte',
+        descricao: 'Defeitos só em pastas de código-fonte reconhecidas (src, lib, app ou o pacote Python com o nome do projeto).',
+        pastas,
+        reconhecidas: [...reconhecidas].sort(),
+        ignoradas: [...new Set([...todos.keys()].filter((r) => !dentro.has(r)).map(pastaDeCima))].sort(),
+      },
+    };
+  }
+  const apoio = (rel) => rel.split('/').slice(0, -1).some((p) => PASTAS_DE_APOIO.has(p));
+  const prioritarios = new Map([...todos].filter(([rel]) => !apoio(rel)));
+  return {
+    porArquivo: todos,
+    prioritarios,
+    escopo: {
+      regra: 'projeto-inteiro',
+      descricao:
+        reconhecidas.length > 0
+          ? 'As pastas de código-fonte reconhecidas não têm pontos de mutação; vale o projeto todo, com scripts, tools e bin despriorizados.'
+          : 'Não há pasta de código-fonte reconhecida (src, lib, app ou pacote Python com o nome do projeto); vale o projeto todo, com scripts, tools e bin despriorizados.',
+      pastas: [...new Set([...todos.keys()].map(pastaDeCima))].sort(),
+      reconhecidas: [...reconhecidas].sort(),
+      despriorizadas: [...new Set([...todos.keys()].filter(apoio).map(pastaDeCima))].sort(),
+    },
+  };
+}
+
+/** Escolhe os defeitos: primeiro nos arquivos prioritários; só completa com os demais se faltar. */
+export function selecionarNoEscopo({ porArquivo, prioritarios }, limite) {
+  const escolhidos = selecionar(prioritarios, limite);
+  if (escolhidos.length >= limite || prioritarios.size === porArquivo.size) return escolhidos;
+  const resto = new Map([...porArquivo].filter(([rel]) => !prioritarios.has(rel)));
+  return [...escolhidos, ...selecionar(resto, limite - escolhidos.length)];
 }
 
 function copiarProjeto(origem, destino) {
@@ -173,17 +239,20 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
     limiteSolicitado: limite,
     baseline: null,
     mutantes: [],
+    escopo: null,
     diretorioTemporario: null,
     diretorioTemporarioRemovido: null,
   };
 
-  const porArquivo = coletarCandidatos(dir);
+  const coleta = coletarCandidatos(dir);
+  const porArquivo = coleta.porArquivo;
+  resultado.escopo = coleta.escopo;
   resultado.candidatosEncontrados = [...porArquivo.values()].reduce((s, l) => s + l.length, 0);
   if (resultado.candidatosEncontrados === 0) {
     resultado.motivoInconclusivo = 'Nenhum ponto de mutação encontrado em arquivos de código que não sejam de teste.';
     return resultado;
   }
-  const selecionados = selecionar(porArquivo, limite);
+  const selecionados = selecionarNoEscopo(coleta, limite);
 
   instalarGanchos();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contraprova-'));

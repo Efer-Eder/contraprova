@@ -187,9 +187,16 @@ export function montarMarkdown(r) {
       L.push(
         'Defeitos simples foram introduzidos, um de cada vez, numa cópia temporária do projeto (apagada ao final). O projeto original não foi alterado. A seleção é por regra fixa e é só uma amostra.',
         '',
-        '| # | Arquivo e linha | Troca | Resultado |',
-        '|---|---|---|---|',
       );
+      const e = r.prova.escopo;
+      if (e) {
+        const cod = (ps) => ps.map((p) => `\`${p}\``).join(', ');
+        L.push(`Regra de escopo: \`${e.regra}\`. ${e.descricao}`, '', `- Pastas com pontos de mutação: ${cod(e.pastas) || 'nenhuma'}.`);
+        if (e.despriorizadas?.length) L.push(`- Despriorizadas: ${cod(e.despriorizadas)}.`);
+        if (e.ignoradas?.length) L.push(`- Fora do escopo: ${cod(e.ignoradas)}.`);
+        L.push('');
+      }
+      L.push('| # | Arquivo e linha | Troca | Resultado |', '|---|---|---|---|');
       for (const m of r.prova.mutantes) L.push(`| ${m.id} | \`${m.arquivo}:${m.linha}\` | \`${m.troca.replace(/\|/g, '\\|')}\` | ${m.resultado} |`);
       L.push('');
       const lacunas = r.prova.mutantes.filter((m) => m.resultado === 'não detectado');

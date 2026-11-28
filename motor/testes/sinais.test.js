@@ -63,6 +63,36 @@ test('marcadores TODO, FIXME, XXX e HACK só valem em comentário e em maiúscul
   assert.deepEqual(par(s), ['marcador@src/a.js:1', 'marcador@src/a.js:2', 'marcador@src/a.js:3', 'marcador@src/a.js:4']);
 });
 
+test('máscara de CNPJ com XXX em comentário não é marcador', () => {
+  const s = sinaisDe({
+    'src/cnpj.ts': [
+      "/** Formato 'XX.XXX.XXX/XXXX-XX'. */",
+      'export const MASCARA = 1;',
+      " * Etapa de **formatação**: devolve 'XX.XXX.XXX/XXXX-XX'.",
+      '// XXX.YYY e a/XXX e XXX-1 e XXXX e aXXX',
+    ].join('\n'),
+    'src/m.py': '# mascara XX.XXX.XXX/XXXX-XX\nx = 1\n',
+  });
+  assert.equal(s.totais.marcador, 0, JSON.stringify(s.itens));
+});
+
+test('marcadores válidos continuam detectados em formas comuns', () => {
+  const s = sinaisDe({
+    'src/a.js': ['// TODO: algo', '// XXX(nome)', '/* HACK */', '// (FIXME)', 'const x = 1; // TODO'].join('\n'),
+    'src/b.py': ['# FIXME algo', 'x = 1  # XXX: depois', '# HACK'].join('\n'),
+  });
+  assert.deepEqual(par(s), [
+    'marcador@src/a.js:1',
+    'marcador@src/a.js:2',
+    'marcador@src/a.js:3',
+    'marcador@src/a.js:4',
+    'marcador@src/a.js:5',
+    'marcador@src/b.py:1',
+    'marcador@src/b.py:2',
+    'marcador@src/b.py:3',
+  ]);
+});
+
 test('palavras placeholder, mock, fake, dummy e stub em código de produção', () => {
   const s = sinaisDe({
     'src/a.js': ["const usuarioFake = {};", "const mockUser = 1;", "return 'dummy';", "const stub = 2;", "const PLACEHOLDER = 3;", "const x = 'texto-placeholder';"].join('\n'),

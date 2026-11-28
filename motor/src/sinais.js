@@ -20,8 +20,8 @@ const ORDEM = Object.keys(TIPOS_DE_SINAL);
 const DIRS_DE_APOIO = /(?:^|\/)(?:__mocks__|mocks?|fakes?|testing)\//;
 const RE_NAO_IMPLEMENTADO =
   /not\s+(?:yet\s+)?(?:been\s+)?implemented|unimplemented|NotImplemented|n[ãa]o\s+(?:foi\s+|est[áa]\s+)?implementad[oa]|a\s+implementar/i;
-const RE_MARCADOR_JS = /(?:\/\/|\/\*|^\s*\*)[^\n]*\b(?:TODO|FIXME|XXX|HACK)\b/;
-const RE_MARCADOR_PY = /#[^\n]*\b(?:TODO|FIXME|XXX|HACK)\b/;
+const RE_MARCADOR_JS = /(?:\/\/|\/\*|^\s*\*)[^\n]*(?<![\w./-])(?:TODO|FIXME|XXX|HACK)(?![\w./-])/;
+const RE_MARCADOR_PY = /#[^\n]*(?<![\w./-])(?:TODO|FIXME|XXX|HACK)(?![\w./-])/;
 // Palavra solta em minúsculas, nome em CamelCase ou em MAIÚSCULAS. "placeholder" seguido de = ou : (atributo de formulário) não conta.
 const RE_NOME_SUSPEITO =
   /(?<![a-z])(?:placeholder(?!\s*[=:])|mock|fake|dummy|stub)|(?<![A-Za-z])(?:Placeholder|Mock|Fake|Dummy|Stub|PLACEHOLDER|MOCK|FAKE|DUMMY|STUB)|(?<=[a-z])(?:Placeholder|Mock|Fake|Dummy|Stub)(?![a-z])/;
@@ -158,7 +158,7 @@ export function procurarSinais(dir, arquivos) {
       'Só arquivos JavaScript, TypeScript e Python que não são de teste, fora das pastas ignoradas, de mocks e de exemplos.',
       'Em Python só vale assinatura de def numa linha só; métodos com @abstractmethod ou @overload e arquivos que usam Protocol não contam como corpo vazio.',
       'Funções JavaScript vazias só contam quando exportadas.',
-      'O marcador TODO e as demais palavras são procurados em linhas de comentário e em texto: um texto que imite um comentário gera falso positivo.',
+      'O marcador TODO e as demais palavras só contam como palavra isolada (sem letra, dígito, ponto, barra ou hífen colados, então a máscara "XX.XXX.XXX/XXXX-XX" não conta) e são procurados em linhas de comentário e em texto: um texto que imite um comentário gera falso positivo.',
     ],
   };
 }

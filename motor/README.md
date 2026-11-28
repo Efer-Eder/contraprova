@@ -99,7 +99,8 @@ Cada achado vira um "sinal a investigar", com arquivo, linha e o trecho. É uma 
 Limites, para evitar falso positivo e ruído:
 
 - São listados no máximo 30 sinais, no máximo 5 de cada tipo por arquivo. Os totais contam todos, e o relatório diz quantos ficaram de fora.
-- Ficam de fora as pastas que o motor já ignora (`node_modules`, `.git`, `dist`, `build`, `coverage`, `exemplos`, `examples`, `fixtures` e outras), arquivos de teste, pastas `__mocks__`, `mocks`, `fakes` e `testing`, `conftest.py`, `.d.ts`, `.min.js` e arquivos com mais de 300 KB.
+- Ficam de fora as pastas que o motor já ignora (`node_modules`, `.git`, `dist`, `build` e qualquer pasta que comece com `dist` ou `build` como `dist-server`, `coverage`, `exemplos`, `examples`, `fixtures` e outras), arquivos de teste, pastas `__mocks__`, `mocks`, `fakes` e `testing`, `conftest.py`, `.d.ts`, `.min.js`, `.bundle.js`, `.map` e arquivos com mais de 300 KB.
+- Os marcadores TODO, FIXME, XXX e HACK só contam como palavra isolada: sem letra, dígito, ponto, barra ou hífen colados. Uma máscara como `XX.XXX.XXX/XXXX-XX` num comentário não é marcador.
 - `placeholder=` e `placeholder:` (atributo de formulário) não contam. Em Python, `def` com assinatura em várias linhas não é analisado, métodos com `@abstractmethod` ou `@overload` não contam, e em arquivos que usam `Protocol` o corpo `...` não conta.
 - Funções JavaScript vazias só contam quando exportadas. O texto não é entendido: um texto que imita um comentário com TODO, ou uma palavra que começa com `stub` ou `fake` (como "stubborn"), gera falso positivo. Um stub bem escondido não gera sinal nenhum: ausência de sinal não prova implementação completa.
 - Não procura dados fixados artificialmente de forma geral, alucinações de API nem inconsistência entre documentação e código. Isso continua não existindo.
@@ -107,6 +108,11 @@ Limites, para evitar falso positivo e ruído:
 ## Como a prova de eficácia funciona
 
 O motor copia o projeto para uma pasta temporária (sem `.git`, `node_modules`, ambientes virtuais, `dist`, `build`, `coverage` e `.contraprova`, e sem links simbólicos) e liga o `node_modules` original à cópia. Roda os testes na cópia intacta: se não passarem lá, a prova é inconclusiva. Depois aplica trocas simples, uma por vez, em arquivos de código que não são de teste (`===` e `!==`, `<` e `>=`, `+` e `-`, `&&` e `||`, `true` e `false`, e `and`, `or`, `True`, `False` em Python) e roda os testes. O resultado de cada troca é "detectado", "não detectado", "tempo esgotado" (conta como detectado, registrado à parte) ou "erro". A pasta temporária é apagada ao final. O projeto original não é alterado.
+
+**Escopo dos defeitos.** São saída de build e ficam de fora, na investigação, nos sinais e na escolha dos defeitos, as pastas `node_modules`, `.git`, `dist`, `build`, `coverage` e as que começam com `dist` ou `build` sem letra em seguida (`dist-server`, `build-tmp`; não `distribuicao`), além de arquivos `*.min.js`, `*.bundle.js` e `*.map`. A cópia temporária ainda traz as pastas `dist-server` e parecidas, para os testes que dependam delas, mas nenhum defeito cai nelas. Depois vale uma de duas regras, registrada no relatório (`prova.escopo` no JSON e a linha "Regra de escopo" no Markdown, com as pastas):
+
+- `pastas-de-codigo-fonte`: se existir `src/`, `lib/`, `app/` ou o pacote Python com o nome do projeto (pasta na raiz, com `__init__.py`, nome igual ao da pasta do projeto, com hífen virando sublinhado) e houver pontos de mutação nelas, os defeitos caem só nelas.
+- `projeto-inteiro`: sem essas pastas, vale o projeto todo, mas `scripts/`, `tools/` e `bin/` (em qualquer nível) só recebem defeitos se faltar onde mais escolher. `exemplos/`, `examples/` e `fixtures/` já ficam de fora.
 
 A seleção é por regra fixa e espalhada entre arquivos, então é uma amostra, não uma medida do projeto. Um defeito que sobrevive pode ser uma lacuna real ou uma troca equivalente ao código original: só uma pessoa decide.
 
@@ -131,6 +137,7 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 ## Limites conhecidos
 
 - A análise de testes, asserções e esteira é heurística textual. Pode errar para os dois lados. Os workflows são lidos como texto, sem parser de YAML.
+- O escopo é por nome de pasta na raiz: um projeto com código de produto fora de `src`, `lib` e `app` (por exemplo `server/`) que também tenha uma `src/` só tem a `src/` mutada, e o relatório lista o que ficou fora do escopo. Não há como pedir outra pasta nesta versão.
 - As mutações são simples e textuais. O motor não entende literais de expressão regular e pode produzir trocas equivalentes ao código original ou que quebram a sintaxe (nesse caso o teste falha e o defeito conta como detectado).
 - Só reconhece Node.js (por `package.json`) e Python (por `pyproject.toml`, `setup.py`, `requirements.txt`, `pytest.ini` ou arquivos `test_*.py`). Outros ecossistemas só funcionam com `--comando`, e a investigação de testes é só para arquivos JavaScript, TypeScript e Python.
 - Sem isolamento: o código do projeto e os testes rodam na sua máquina, com as permissões de quem chamou o motor, com acesso à rede e aos seus arquivos. Não rode em projeto em que você não confia.
