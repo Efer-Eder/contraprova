@@ -1,7 +1,7 @@
 {
   "name": "contraprova",
   "version": "0.0.1",
-  "description": "Protótipo experimental do motor de verificação do Contraprova (nível consultivo local).",
+  "description": "CLI que fiscaliza o trabalho de agentes de IA com evidência real: executa os testes, prova que eles conseguem falhar e audita a esteira (alpha, nível consultivo local).",
   "private": true,
   "type": "module",
   "license": "MIT",

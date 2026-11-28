@@ -8,9 +8,10 @@ Os números entre parênteses (R1 a R25) são as 25 responsabilidades listadas e
 
 Objetivo: uma CLI que dê para usar em projetos reais de ponta a ponta.
 
-- [ ] Comandos `iniciar` (sinônimo `init`) e `verificar` com o sinônimo `check`: o primeiro investiga estrutura, tecnologias e configuração e prepara a fiscalização; o segundo executa as verificações (R1, R24). Em implementação.
-- [ ] Configuração por projeto, para comandos de teste, pastas ignoradas e limites (R1).
-- [ ] Detecção de implementações vazias, placeholders e dados fixados artificialmente (R4, R5).
+- [x] Comandos `iniciar` (sinônimo `init`) e `verificar` com o sinônimo `check`: o primeiro investiga estrutura, tecnologias e configuração e prepara a fiscalização; o segundo executa as verificações (R1, R24).
+- [x] Configuração por projeto em `contraprova.json` (comando de teste e limites), com enfraquecimento dela tratado como suspeita (R1, R19).
+- [x] Sinais textuais de implementação vazia, não implementada ou simulada (R4, R5), como hipótese.
+- [ ] Pastas ignoradas configuráveis e detecção de dados fixados artificialmente (R5).
 - [ ] Relatório mais claro para quem não é especialista: o que foi investigado, o que foi executado, o que funciona, o que não, o que é só hipótese e o que não pôde rodar (R21, R22).
 - [ ] Skill instalável no projeto, para o agente rodar a CLI e explicar o resultado (R23, R24).
 - [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.

@@ -39,23 +39,23 @@ A experiência que desejo, como referência:
 
 Os próprios agentes podem rodar a CLI dentro do fluxo deles. Os nomes `init` e `check` são referência da experiência, não obrigação de interface.
 
-Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` serão aceitos como sinônimos de `iniciar` e `verificar`. Hoje existem `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O comando `iniciar`, com os sinônimos `init` e `check`, está em implementação e ainda não existe. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
+Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`. Existem hoje `iniciar`, `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O `iniciar` grava `contraprova.json` (comando de teste e limites) e pode instalar a skill no projeto. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
 
 ## As 25 responsabilidades
 
 Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
 
-O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes; relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
+O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
 
-Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de placeholders, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, configuração por projeto, integração MCP e hooks.
+Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de dados fixados artificialmente, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, integração MCP e hooks.
 
 | # | Responsabilidade | Hoje |
 |---|---|---|
-| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes) |
+| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes, `iniciar`) |
 | 2 | Identificar funcionalidades implementadas e comportamentos esperados | não existe |
 | 3 | Diferenciar funcionalidades comprovadas de apenas declaradas | não existe |
-| 4 | Detectar implementações incompletas, simuladas ou fictícias | não existe |
-| 5 | Identificar funções vazias, placeholders, dados fixados artificialmente e comportamentos que só aparentam funcionar | não existe |
+| 4 | Detectar implementações incompletas, simuladas ou fictícias | parcial (sinais textuais: erro de "não implementado", TODO, placeholder, mock e stub fora dos testes) |
+| 5 | Identificar funções vazias, placeholders, dados fixados artificialmente e comportamentos que só aparentam funcionar | parcial (funções vazias exportadas e corpos só com `pass`; dados fixados não) |
 | 6 | Investigar possíveis alucinações técnicas | não existe |
 | 7 | Identificar referências a funções, métodos, bibliotecas, parâmetros e APIs inexistentes | não existe |
 | 8 | Detectar inconsistências entre documentação e implementação | não existe |

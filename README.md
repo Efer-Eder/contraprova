@@ -17,22 +17,16 @@ Eu sou vibe coder: uso agentes para desenvolver e não domino todas as áreas pa
 
 **É uma CLI em versão inicial (alpha), experimental e de nível consultivo local.** Ela recomenda, não impede nada. Ainda não há pacote no npm. Funciona hoje para projetos Node.js e Python (outros, via `--comando`), e a análise de testes e de workflows é heurística, podendo errar para os dois lados. Nada aqui deve ser lido como proteção, produto maduro, prazo ou promessa de entrega.
 
-Os comandos `iniciar` (também aceito como `init`) e `verificar` com o sinônimo `check` estão em implementação. Até o merge, a CLI que existe é a descrita na seção abaixo.
-
 ## Como usar agora
 
-Requisito: Node.js 22 ou mais novo. Não há nada para instalar. A partir de um clone deste repositório:
+Requisito: Node.js 22 ou mais novo. Não há nada para instalar. Na pasta do projeto, direto do GitHub:
 
 ```sh
-node motor/bin/contraprova.js verificar <pasta-do-projeto>
-node motor/bin/contraprova.js --ajuda
+npx --yes github:Efer-Eder/contraprova init
+npx --yes github:Efer-Eder/contraprova check
 ```
 
-Ou direto do GitHub, sem clonar:
-
-```sh
-npx --yes github:Efer-Eder/contraprova verificar .
-```
+`init` (ou `iniciar`) investiga o projeto sem executar nada dele e grava `contraprova.json` com o comando de teste e os limites. Continue desenvolvendo com o seu agente e, depois de cada mudança, rode `check` (ou `verificar`). A partir de um clone deste repositório, o equivalente é `node motor/bin/contraprova.js check <pasta-do-projeto>`, e `--ajuda` mostra todas as opções.
 
 Não existe pacote no npm: esse comando baixa o código deste repositório e o executa na sua máquina. Leia antes de rodar. Também não há isolamento: o código do projeto analisado roda com as suas permissões. Não rode em projeto em que você não confia.
 
@@ -45,17 +39,19 @@ Comandos, códigos de saída, relatórios e limites completos em [motor/README.m
 - executa os testes do projeto de verdade e usa o resultado, em vez de acreditar em quem diz que passaram;
 - introduz defeitos simples numa cópia temporária do projeto, para ver se os testes percebem (o projeto original não é alterado);
 - audita, por heurística, workflows do GitHub Actions que podem fazer falhas passarem;
-- compara com uma versão anterior (`--base`) para achar enfraquecimento de testes;
+- compara com uma versão anterior (`--base`) para achar enfraquecimento de testes e do próprio `contraprova.json`;
+- aponta sinais de implementação incompleta ou simulada (erro de "não implementado", funções vazias, TODO, placeholder, mock e stub fora dos testes), sempre como hipótese a investigar;
+- prepara o projeto com `init` e, com `--com-skill` ou `--skill-claude`, instala a skill para o agente saber rodar a CLI;
 - gera `relatorio.md` e `relatorio.json` em `.contraprova/` com a decisão: aprovado, bloqueado ou inconclusivo. Erro interno do motor resulta sempre em inconclusivo (falha segura).
 
 ## O que ainda não faz
 
 - geração de testes independentes;
-- detecção de implementações vazias, placeholders e dados fixados para parecer que funciona;
+- detecção de dados fixados para parecer que funciona (os sinais de placeholder acima são só texto);
 - detecção de referências a funções, bibliotecas e APIs que não existem;
 - detecção de inconsistência entre documentação e código;
 - auditoria de mocks que escondem problemas de integração;
-- configuração por projeto, exceção autorizada, isolamento e modo protegido;
+- exceção autorizada, isolamento e modo protegido;
 - integração por MCP e por hooks.
 
 O [ROADMAP.md](ROADMAP.md) ordena essas entregas, e o estado de cada uma das 25 responsabilidades da ferramenta está em [docs/produto.md](docs/produto.md). O Contraprova não promete eliminar todos os bugs nem impedir todas as alucinações: reduz a dependência da confiança cega nos agentes, e a aprovação se apoia em evidência real, não na opinião de um modelo. O motor atual não usa nenhum modelo de IA.

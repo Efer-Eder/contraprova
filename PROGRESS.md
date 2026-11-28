@@ -11,9 +11,8 @@
 
 ### Estado real
 
-- Existe e funciona, em versão 0.0.1 alpha: a CLI em `motor/` com `investigar`, `verificar`, `provar`, `esteira` e `comparar`, e a skill em `skills/contraprova/`. Nível consultivo local, sem pacote no npm, Node.js 22 ou mais novo, sem dependências.
-- Em implementação, ainda não mesclados: `iniciar`/`init` e o sinônimo `check`.
-- Não existe: geração de testes independentes, detecção de alucinação e de placeholders, inconsistência entre documentação e código, auditoria de mocks, configuração por projeto, exceção autorizada, isolamento, modo protegido, MCP e hooks.
+- Existe e funciona, em versão 0.0.1 alpha: a CLI em `motor/` com `iniciar` (`init`), `investigar`, `verificar` (`check`), `provar`, `esteira` e `comparar`, o `contraprova.json` por projeto, os sinais textuais de implementação incompleta, e a skill em `skills/contraprova/`. Nível consultivo local, sem pacote no npm, Node.js 22 ou mais novo, sem dependências.
+- Não existe: geração de testes independentes, detecção de alucinação, de dados fixados e de inconsistência entre documentação e código, auditoria de mocks, exceção autorizada, isolamento, modo protegido, MCP e hooks.
 
 ### Verificado
 
@@ -29,7 +28,7 @@
 
 ### Próximo passo
 
-Entregar o 0.1 utilizável (veja o [ROADMAP.md](ROADMAP.md)): `iniciar` e `check`, configuração por projeto, detecção de placeholders, relatório mais claro e publicação no npm.
+Fechar o 0.1 utilizável (veja o [ROADMAP.md](ROADMAP.md)): corrigir o que o uso em projetos reais mostrar, relatório mais claro e publicação no npm.
 
 ## Histórico resumido
 
