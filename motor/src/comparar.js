@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { git } from './git.js';
 import { NOME_DO_ARQUIVO, enfraquecimentos, validarConfiguracao } from './configuracao.js';
-import { analisarArquivoDeTeste, investigar } from './investigar.js';
+import { analisarArquivo, investigar } from './investigar.js';
 import { ehArquivoDeTeste, lerTexto } from './util.js';
 
 const NOMES_DE_POLITICA = new Set([
@@ -53,10 +53,6 @@ function analisarConfiguracao(dir, base, m, detectado) {
     depois = v.dados;
   }
   return enfraquecimentos(antes, depois, detectado());
-}
-
-function analisarTexto(texto, rel) {
-  return analisarArquivoDeTeste(texto, rel.endsWith('.py'));
 }
 
 /** Compara a árvore de trabalho com uma referência e procura sinais de enfraquecimento de testes. */
@@ -115,8 +111,8 @@ export function compararComBase(dir, base) {
     const antigoTexto = git(dir, ['show', `${base}:./${m.antigo}`]);
     const novoTexto = lerTexto(path.join(dir, ...m.novo.split('/')));
     if (!antigoTexto.ok || novoTexto === null) continue;
-    const antes = analisarTexto(antigoTexto.saida, m.antigo);
-    const depois = analisarTexto(novoTexto, m.novo);
+    const antes = analisarArquivo(m.antigo, antigoTexto.saida);
+    const depois = analisarArquivo(m.novo, novoTexto);
     const diff = () => linhasDoDiff(dir, base, m.novo);
     if (depois.ignorados > antes.ignorados) {
       add('ignorados-adicionados', m.novo, `Testes ignorados aumentaram de ${antes.ignorados} para ${depois.ignorados}.`, diff());

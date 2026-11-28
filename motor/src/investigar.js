@@ -1,60 +1,40 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  DIRS_FORA_DO_INVENTARIO,
-  contar,
-  ehArquivoDeTeste,
-  lerTexto,
-  listarArquivos,
-  mascararCodigo,
-} from './util.js';
+import { DIRS_FORA_DO_INVENTARIO, lerTexto, listarArquivos } from './util.js';
 import { infoGit } from './git.js';
 import { procurarSinais } from './sinais.js';
+import {
+  ADAPTADORES,
+  adaptadorDoArquivo,
+  adaptadorPorId,
+  detectarEcossistemas,
+  mascarar,
+  reconhecerPeloNome,
+} from './ecossistemas/index.js';
+import { descobrirUnidades } from './unidades.js';
 
-const PLACEHOLDER_NPM = /no test specified/i;
-
-const RE_DEFINICAO_JS = /(?<![.\w$])(?:test|it)\s*(?:\.\s*(?:skip|only|todo)\s*)?\(|(?<![.\w$])(?:xit|xtest)\s*\(/g;
-const RE_DEFINICAO_PY = /^[ \t]*(?:async[ \t]+)?def[ \t]+test\w*/gm;
-
-const RES_IGNORADOS_JS = [
-  /\b(?:test|it|describe|suite)\s*\.\s*(?:skip|todo|only)\b/g,
-  /\b(?:xit|xtest|xdescribe)\s*\(/g,
-  /\bt\s*\.\s*(?:skip|todo)\s*\(/g,
-  /\bskip\s*:\s*(?:true|['"`])/g,
-];
-const RES_IGNORADOS_PY = [
-  /@\s*(?:pytest\s*\.\s*mark|unittest)\s*\.\s*skip\w*/g,
-  /@\s*skip(?:If|Unless)?\b/g,
-  /\bpytest\s*\.\s*skip\s*\(/g,
-  /\bself\s*\.\s*skipTest\s*\(/g,
-];
-
-const RES_ASSERCAO_JS = [
-  /\bassert\s*[.(]/g,
-  /\bassert\w+\s*\(/g,
-  /\bexpect\s*\(/g,
-  /\.\s*should\b|\bshould\s*\./g,
-  /\bt\s*\.\s*(?:is|not|true|false|truthy|falsy|deepEqual|equal|notEqual|throws|rejects|assert|ok|same|regex)\s*\(/g,
-];
-const RES_ASSERCAO_PY = [/\bassert\w*\b/g, /\bpytest\s*\.\s*raises\b/g];
-
+/**
+ * Analisa um arquivo de teste com o adaptador do ecossistema dele.
+ * Compatibilidade: com a bandeira "python" escolhe o adaptador do Python, senão o do Node.js.
+ * O núcleo usa analisarArquivo(rel, texto).
+ */
 export function analisarArquivoDeTeste(texto, python) {
-  const mascarado = mascararCodigo(texto, python);
-  const definicoes = python ? contar(RE_DEFINICAO_PY, mascarado) : contar(RE_DEFINICAO_JS, mascarado);
-  const ignorados = (python ? RES_IGNORADOS_PY : RES_IGNORADOS_JS).reduce((s, r) => s + contar(r, mascarado), 0);
-  const asser = (python ? RES_ASSERCAO_PY : RES_ASSERCAO_JS).reduce((s, r) => s + contar(r, mascarado), 0);
-  return { testes: definicoes, ignorados, assercoes: asser };
+  return adaptadorPorId(python ? 'python' : 'node').analisarArquivoDeTeste(texto);
 }
 
-function lerJson(abs) {
-  const t = lerTexto(abs);
-  if (t === null) return { existe: false };
-  try {
-    return { existe: true, dados: JSON.parse(t) };
-  } catch {
-    return { existe: true, invalido: true };
-  }
+/** Analisa um arquivo de teste pelo adaptador da extensão dele; zeros se nenhum adaptador o conhece. */
+export function analisarArquivo(rel, texto, adaptadores = ADAPTADORES) {
+  const adaptador = adaptadorDoArquivo(rel, adaptadores);
+  return adaptador ? adaptador.analisarArquivoDeTeste(texto) : { testes: 0, ignorados: 0, assercoes: 0 };
 }
+
+export { mascarar };
+
+/** Detalhes do Node.js e do Python que o relatório sempre trouxe, mesmo quando o ecossistema não foi reconhecido. */
+const DETALHES_VAZIOS = {
+  node: { temPackageJson: false, scriptDeTeste: null, placeholder: false },
+  python: { marcadores: [], arquivosDeTeste: [] },
+};
 
 /** Investigação estática: não executa nada do projeto. */
 export function investigar(dir) {
@@ -62,35 +42,37 @@ export function investigar(dir) {
   const arquivos = listarArquivos(dir, DIRS_FORA_DO_INVENTARIO);
   const todos = new Set(listarArquivos(dir));
 
-  const ecossistemas = [];
-  const node = { temPackageJson: false, scriptDeTeste: null, placeholder: false };
-  const pj = lerJson(path.join(dir, 'package.json'));
-  if (pj.existe) {
-    ecossistemas.push('node');
-    node.temPackageJson = true;
-    if (pj.invalido) {
-      observacoes.push('O package.json existe, mas não é um JSON válido.');
-    } else {
-      const s = pj.dados?.scripts?.test;
-      if (typeof s === 'string') {
-        node.scriptDeTeste = s;
-        node.placeholder = PLACEHOLDER_NPM.test(s);
-      }
-    }
-  }
+  const reconhecidos = detectarEcossistemas(dir, arquivos);
+  const ecossistemas = reconhecidos.map((r) => r.adaptador.id);
+  for (const r of reconhecidos) observacoes.push(...r.deteccao.observacoes);
 
-  const marcadoresPython = ['pyproject.toml', 'setup.py', 'requirements.txt', 'pytest.ini'].filter((m) =>
-    todos.has(m),
-  );
-  const testesPython = arquivos.filter((a) => /(?:^|\/)(?:test_[^/]*|[^/]*_test)\.py$/.test(a));
-  if (marcadoresPython.length > 0 || testesPython.length > 0) ecossistemas.push('python');
+  // Comando de teste: o do primeiro adaptador reconhecido (ordem fixa) que tem um. As observações de
+  // quem não tem comando entram no relatório de qualquer forma.
+  let comandoDeTeste = null;
+  let ecossistemaDoComando = null;
+  const ecossistemasDetalhados = reconhecidos.map(({ adaptador, deteccao }) => {
+    const c = adaptador.comandoDeTeste(dir, deteccao);
+    if (c.comando === null && c.observacao) observacoes.push(c.observacao);
+    if (c.comando !== null && !comandoDeTeste) {
+      comandoDeTeste = { comando: c.comando, origem: c.origem };
+      ecossistemaDoComando = adaptador.id;
+    }
+    return {
+      id: adaptador.id,
+      nome: adaptador.nome,
+      marcadores: deteccao.marcadores,
+      comandoDeTeste: c.comando === null ? null : { comando: c.comando, origem: c.origem },
+      capacidades: adaptador.capacidades,
+    };
+  });
 
   const inventario = [];
   for (const rel of arquivos) {
-    if (!ehArquivoDeTeste(rel)) continue;
+    const adaptador = adaptadorDoArquivo(rel);
+    if (!adaptador?.ehArquivoDeTeste(rel)) continue;
     const texto = lerTexto(path.join(dir, rel));
     if (texto === null) continue;
-    const a = analisarArquivoDeTeste(texto, rel.endsWith('.py'));
+    const a = adaptador.analisarArquivoDeTeste(texto);
     inventario.push({
       arquivo: rel,
       testes: a.testes,
@@ -98,18 +80,6 @@ export function investigar(dir) {
       assercoes: a.assercoes,
       semAssercao: a.testes > 0 && a.assercoes === 0,
     });
-  }
-
-  let comandoDeTeste = null;
-  if (node.scriptDeTeste && !node.placeholder) {
-    comandoDeTeste = { comando: 'npm test', origem: `scripts.test do package.json: ${node.scriptDeTeste}` };
-  } else if (node.placeholder) {
-    observacoes.push('O script de teste do package.json é o texto padrão do npm ("no test specified"): isso conta como ausência de testes.');
-  } else if (node.temPackageJson) {
-    observacoes.push('O package.json não define scripts.test.');
-  }
-  if (!comandoDeTeste && testesPython.length > 0) {
-    comandoDeTeste = { comando: 'python -m pytest', origem: 'arquivos test_*.py ou *_test.py encontrados' };
   }
 
   const workflows = [...todos].filter((a) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(a));
@@ -120,11 +90,19 @@ export function investigar(dir) {
     arquivosSemAssercao: inventario.filter((a) => a.semAssercao).length,
   };
 
+  const detalhesDe = (id) => reconhecidos.find((r) => r.adaptador.id === id)?.deteccao.detalhes ?? DETALHES_VAZIOS[id];
+
   return {
     natureza: 'alegações e observações estáticas, não executado',
     ecossistemas,
-    node,
-    python: { marcadores: marcadoresPython, arquivosDeTeste: testesPython },
+    detalhesPorEcossistema: ecossistemasDetalhados,
+    // Reconhecidos só pelo nome de um arquivo marcador, sem adaptador especializado: só execução genérica.
+    reconhecidosPeloNome: reconhecerPeloNome(arquivos),
+    monorepo: descobrirUnidades(dir, arquivos),
+    ecossistemaDoComando,
+    // Campos que o relatório sempre teve para Node.js e Python.
+    node: detalhesDe('node'),
+    python: detalhesDe('python'),
     comandoDeTeste,
     inventario,
     totais,
@@ -132,6 +110,7 @@ export function investigar(dir) {
     workflows,
     git: infoGit(dir),
     observacoes,
+    fichasDeTeste: [...new Set(reconhecidos.flatMap((r) => r.adaptador.fichasDeTeste(r.deteccao)))],
   };
 }
 

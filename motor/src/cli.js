@@ -5,7 +5,8 @@ import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfi
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
 import { compararComBase as compararPadrao } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir } from './decidir.js';
-import { criarRegistrador, executar as executarPadrao, montarAmbiente, pythonDisponivel, testesExecutados } from './executar.js';
+import { criarRegistrador, executar as executarPadrao, montarAmbiente } from './executar.js';
+import { ADAPTADORES, adaptadorPorId } from './ecossistemas/index.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
@@ -160,6 +161,11 @@ function iniciar(v, dir, d) {
   return { inv, comando, origem, config, skills, ignoraSaida };
 }
 
+function listaDeNomes(adaptadores) {
+  const nomes = adaptadores.map((a) => a.nome);
+  return nomes.length <= 1 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+}
+
 function linhasDeSinais(sinais, limite = 10) {
   if (!sinais) return [];
   const L = [`Sinais de implementação incompleta ou simulada: ${sinais.total} (hipóteses a investigar, não verificadas; não mudam a decisão).`];
@@ -181,7 +187,10 @@ function linhasDeIniciar(r, dir) {
   L.push(`Workflows em .github/workflows: ${inv.workflows.length}.`);
   L.push(...linhasDeSinais(inv.sinais));
   const naoReconhecido = [];
-  if (inv.ecossistemas.length === 0) naoReconhecido.push('ecossistema (só Node.js e Python são reconhecidos; outros precisam de --comando)');
+  if (inv.ecossistemas.length === 0) naoReconhecido.push(`ecossistema (só ${listaDeNomes(ADAPTADORES)} são reconhecidos; outros precisam de --comando)`);
+  for (const r of inv.reconhecidosPeloNome ?? []) {
+    naoReconhecido.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido pelo nome, sem adaptador especializado: só execução genérica, com --comando`);
+  }
   naoReconhecido.push(...inv.observacoes);
   if (naoReconhecido.length > 0) {
     L.push('O que não foi reconhecido:');
@@ -200,17 +209,36 @@ function linhasDeIniciar(r, dir) {
   return L;
 }
 
-function resolverPython(comando) {
-  if (!/^python\s/.test(comando)) return comando;
-  const achado = pythonDisponivel();
-  if (achado === 'python3') return comando.replace(/^python\s/, 'python3 ');
-  return comando;
+/**
+ * Ajuste do comando na hora de executar, pelos adaptadores (por exemplo, o executável certo do Python).
+ * Devolve o comando final e, se mudou algo, a nota para o relatório.
+ */
+function ajustarComando(comando, dir) {
+  let atual = comando;
+  const notas = [];
+  for (const a of ADAPTADORES) {
+    if (!a.ajustarComando) continue;
+    const r = a.ajustarComando(atual, dir);
+    if (r.comando !== atual && r.origem) notas.push(r.origem);
+    atual = r.comando;
+  }
+  return { comando: atual, nota: notas.length > 0 ? notas.join('; ') : null };
 }
 
-async function executarTestes(d, ctx, comando, tempoLimiteMs) {
+/** Primeiro número de testes que algum dos adaptadores sabe ler da saída. */
+function contarTestes(adaptadores, saida) {
+  for (const a of adaptadores) {
+    const n = a.contarTestesExecutados(saida);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando) {
   const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs, ambiente: ctx.ambiente });
   const registro = ctx.registrador.registrar('testes', r);
-  const pytestAusente = /No module named ['"]?pytest/i.test(r.saida) && /pytest/.test(comando);
+  const ferramentaAusente = ADAPTADORES.map((a) => a.ferramentaAusente?.(r.saida, comando) ?? null).find(Boolean) ?? null;
+  const pytestAusente = ferramentaAusente === 'pytest';
   return {
     id: registro.id,
     comando,
@@ -219,10 +247,50 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs) {
     tempoEsgotado: r.tempoEsgotado,
     naoExecutavel: r.naoExecutavel,
     erroDeExecucao: r.erroDeExecucao,
-    testesExecutados: testesExecutados(r.saida),
+    testesExecutados: contarTestes(adaptadoresDoComando, r.saida),
     pytestAusente,
-    falhaDeAmbiente: r.codigo !== 0 && !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao && !pytestAusente ? trechoDeFalhaDeAmbiente(r.saida) : null,
+    ferramentaAusente,
+    falhaDeAmbiente:
+      r.codigo !== 0 && !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao && !ferramentaAusente
+        ? trechoDeFalhaDeAmbiente(r.saida, ADAPTADORES)
+        : null,
   };
+}
+
+/**
+ * Quais ecossistemas o comando de teste usado cobre. Com o comando detectado, é o ecossistema dele.
+ * Com um comando que a pessoa informou (--comando ou contraprova.json) não há como saber qual
+ * ecossistema ele testa: vale o primeiro reconhecido, na ordem fixa dos adaptadores, e os demais
+ * entram no relatório como não executados. Sem nenhum reconhecido, vale o adaptador genérico (lista vazia).
+ */
+function adaptadoresExecutados(inv, informado, doArquivo) {
+  if (!inv) return [];
+  const reconhecidos = inv.ecossistemas.map(adaptadorPorId);
+  if (informado || doArquivo.comandoDeTeste) return reconhecidos.slice(0, 1);
+  return inv.ecossistemaDoComando ? [adaptadorPorId(inv.ecossistemaDoComando)] : [];
+}
+
+/** O que o relatório diz sobre os ecossistemas do projeto e o que foi executado em cada um. */
+function descreverEcossistemas(inv, executados, comandoUsado) {
+  const idsExecutados = new Set(executados.map((a) => a.id));
+  const reconhecidos = inv.detalhesPorEcossistema.map((e) => ({ ...e, testesExecutados: idsExecutados.has(e.id) }));
+  return {
+    reconhecidos,
+    executados: [...idsExecutados],
+    naoExecutados: reconhecidos.filter((e) => !e.testesExecutados).map((e) => e.id),
+    genericoUsado: Boolean(comandoUsado) && executados.length === 0,
+    reconhecidosPeloNome: inv.reconhecidosPeloNome ?? [],
+    monorepo: inv.monorepo ?? { marcadoresNaRaiz: [], unidades: [] },
+  };
+}
+
+/** Por que a prova de eficácia não pode rodar quando nenhum adaptador do comando sabe mutar. */
+function motivoSemProva(executados, execucao) {
+  const resultado = execucao ? `os testes rodaram (código de saída ${execucao.codigo})` : 'o comando de teste existe';
+  if (executados.length === 0) {
+    return `não há adaptador para este ecossistema: ${resultado}, mas a eficácia deles não pode ser medida, porque o motor não tem operadores de mutação validados para esta linguagem. Isso é falta de medição, não falta de qualidade.`;
+  }
+  return `o adaptador de ${executados.map((a) => a.nome).join(', ')} não tem operadores de mutação: ${resultado}, mas a eficácia deles não pode ser medida. Isso é falta de medição, não falta de qualidade.`;
 }
 
 async function rodar(comando, v, dir, saida, d, io) {
@@ -296,6 +364,11 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
   }
 
+  if (inv) {
+    ctx.adaptadoresExecutados = adaptadoresExecutados(inv, v.comando, doArquivo);
+    ctx.ecossistemas = descreverEcossistemas(inv, ctx.adaptadoresExecutados, ctx.comandoUsado);
+  }
+
   if (comando === 'esteira' || comando === 'verificar') {
     ctx.esteira = d.auditarEsteira(dir, inv);
   }
@@ -303,16 +376,22 @@ async function rodar(comando, v, dir, saida, d, io) {
   if (comando === 'verificar') {
     let execucao = null;
     if (ctx.comandoUsado) {
-      ctx.comandoUsado = resolverPython(ctx.comandoUsado);
+      const ajuste = ajustarComando(ctx.comandoUsado, dir);
+      ctx.comandoUsado = ajuste.comando;
+      if (ajuste.nota) ctx.origemDoComando = `${ctx.origemDoComando}; executado com ${ajuste.nota}`;
       progresso?.(`Executando os testes: ${ctx.comandoUsado}`);
-      execucao = await executarTestes(d, ctx, ctx.comandoUsado, tempoLimiteMs);
+      execucao = await executarTestes(d, ctx, ctx.comandoUsado, tempoLimiteMs, ctx.adaptadoresExecutados);
       ctx.execucao = execucao;
     }
     const testesRodaram = execucao && !execucao.tempoEsgotado && !execucao.naoExecutavel && !execucao.erroDeExecucao && execucao.codigo === 0;
     // A comparação vem antes da prova: com base, os defeitos caem nos arquivos alterados.
     if (base) ctx.comparacao = d.compararComBase(dir, base);
-    if (testesRodaram && !provaDesligada) {
+    const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
+    if (testesRodaram && !provaDesligada && comProva.length === 0) {
+      ctx.prova = { executada: false, desligada: false, motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, execucao) };
+    } else if (testesRodaram && !provaDesligada) {
       ctx.prova = await d.provar(dir, {
+        adaptadores: comProva,
         comando: ctx.comandoUsado,
         limite,
         tempoLimiteMs,
@@ -325,6 +404,7 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
     const r = decidir({
       investigacao: inv,
+      ecossistemas: ctx.ecossistemas,
       execucao,
       comandoUsado: ctx.comandoUsado,
       provaDesligada,
@@ -340,8 +420,12 @@ async function rodar(comando, v, dir, saida, d, io) {
       ctx.avisos.push('Sem comando de teste detectado e sem --comando: a prova não pôde rodar.');
       codigo = 2;
     } else {
-      ctx.comandoUsado = resolverPython(ctx.comandoUsado);
-      ctx.prova = await d.provar(dir, {
+      const ajuste = ajustarComando(ctx.comandoUsado, dir);
+      ctx.comandoUsado = ajuste.comando;
+      if (ajuste.nota) ctx.origemDoComando = `${ctx.origemDoComando}; executado com ${ajuste.nota}`;
+      const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
+      ctx.prova = comProva.length === 0 ? { executada: false, desligada: false, motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, null) } : await d.provar(dir, {
+        adaptadores: comProva,
         comando: ctx.comandoUsado,
         limite,
         tempoLimiteMs,

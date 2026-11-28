@@ -46,16 +46,19 @@ const TEXTO_DA_ORIGEM = {
  * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
  * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
+export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
   let escopo = { tipo: 'projeto-inteiro-amostra', descricao: 'o projeto inteiro, por amostra (defeitos simples escolhidos por regra fixa, não todo o código)' };
 
   if (!comandoUsado) {
+    const peloNome = investigacao.reconhecidosPeloNome ?? [];
     inconclusivos.push(
       investigacao.ecossistemas.length === 0
-        ? 'Ecossistema não reconhecido e nenhum --comando foi informado: não há como executar testes.'
+        ? peloNome.length > 0
+          ? `Ecossistema reconhecido só pelo nome (${peloNome.map((r) => `${r.nome}, pelo arquivo ${r.marcador}`).join('; ')}), sem adaptador especializado, e nenhum --comando foi informado: não há como executar testes.`
+          : 'Ecossistema não reconhecido e nenhum --comando foi informado: não há como executar testes.'
         : 'Não foi detectado um comando de teste (sem testes, ou o script de teste é o padrão vazio do npm).',
     );
     naoVerificado.push('Execução dos testes: não aconteceu, porque não há comando de teste.');
@@ -95,8 +98,13 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
       passou = false;
       inconclusivos.push('O comando terminou com sucesso, mas informou que executou zero testes.');
     } else if (!haTestes) {
-      passou = false;
-      inconclusivos.push('Nenhum arquivo de teste foi detectado: sucesso sem testes não prova nada.');
+      // Com o adaptador genérico não há inventário: o resultado segue para a avaliação da prova, que também explica o que falta.
+      if (!ecossistemas?.genericoUsado) passou = false;
+      inconclusivos.push(
+        ecossistemas?.genericoUsado
+          ? 'Nenhum arquivo de teste foi detectado (o adaptador genérico não faz inventário de testes, então isto não quer dizer que não existam): sucesso sem testes detectados não prova nada.'
+          : 'Nenhum arquivo de teste foi detectado: sucesso sem testes não prova nada.',
+      );
     }
   }
 
@@ -141,6 +149,8 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
     naoVerificado.push('Enfraquecimento de testes em relação a uma versão anterior: sem --base, a comparação não foi feita.');
   }
 
+  naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
+
   let decisao;
   if (falhou) {
     decisao = 'bloqueado';
@@ -156,6 +166,39 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
     motivos.unshift('Estado não previsto: por falha segura, a decisão é inconclusivo.');
   }
   return { decisao, motivos, naoVerificado, escopo };
+}
+
+const ROTULO_DA_CAPACIDADE = {
+  inventario: 'inventário de testes',
+  execucao: 'execução dos testes',
+  prova: 'prova de eficácia por mutação',
+  validacaoDeSintaxe: 'validação de sintaxe dos defeitos introduzidos',
+  sinais: 'sinais de implementação incompleta',
+  comparacao: 'comparação de testes com a base',
+};
+
+/** O que não foi verificado por ecossistema: o que o adaptador não faz, o que não foi executado e o que só foi reconhecido pelo nome. */
+function naoVerificadoDosEcossistemas(e) {
+  if (!e) return [];
+  const itens = [];
+  for (const r of e.reconhecidos) {
+    if (!r.testesExecutados) {
+      itens.push(`Ecossistema ${r.nome} (reconhecido): os testes dele não foram executados, porque nesta versão um único comando de teste é executado. Nada é afirmado sobre o código ${r.nome}.`);
+    }
+    const faltam = Object.entries(r.capacidades).filter(([, ok]) => !ok).map(([c]) => ROTULO_DA_CAPACIDADE[c] ?? c);
+    if (faltam.length > 0) itens.push(`Ecossistema ${r.nome}: o adaptador não faz ${faltam.join(', ')}.`);
+  }
+  if (e.genericoUsado) {
+    itens.push(
+      'Ecossistema sem adaptador especializado: só o código de saída do comando foi usado. Inventário de testes, contagem de testes executados, prova de eficácia, sinais de implementação incompleta e comparação com a base não foram feitos.',
+    );
+  }
+  for (const r of e.reconhecidosPeloNome) {
+    itens.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido só pelo nome, sem adaptador especializado.`);
+  }
+  const n = e.monorepo.unidades.length;
+  if (n > 0) itens.push(`Unidades de monorepo encontradas (${n}): não executadas separadamente nesta versão.`);
+  return itens;
 }
 
 /** Avalia a prova que rodou. Acrescenta os motivos de inconclusivo e as observações; nunca aprova por conta própria. */

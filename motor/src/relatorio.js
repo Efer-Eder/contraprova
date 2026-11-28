@@ -29,6 +29,7 @@ export function montarJson(c) {
     opcoes: c.opcoes,
     configuracao: c.configuracao ?? null,
     investigacao: c.investigacao,
+    ecossistemas: c.ecossistemas ?? null,
     comandoDeTeste: c.comandoUsado ? { comando: c.comandoUsado, origem: c.origemDoComando } : null,
     execucoes: c.registros,
     execucaoDosTestes: c.execucao
@@ -77,6 +78,62 @@ const EXPLICACAO_DECISAO = {
 
 function lista(itens) {
   return itens.length === 0 ? ['Nenhum.', ''] : [...itens.map((i) => `- ${i}`), ''];
+}
+
+const ROTULO_DA_CAPACIDADE = {
+  inventario: 'inventário',
+  execucao: 'execução',
+  prova: 'prova',
+  validacaoDeSintaxe: 'sintaxe',
+  sinais: 'sinais',
+  comparacao: 'comparação',
+};
+
+function secaoDeEcossistemas(e) {
+  const L = ['## Ecossistemas', ''];
+  if (e.reconhecidos.length === 0 && e.reconhecidosPeloNome.length === 0) {
+    L.push(
+      e.genericoUsado
+        ? 'Nenhum ecossistema com adaptador especializado foi reconhecido. O comando de teste foi executado pelo adaptador genérico: só o código de saída foi usado, sem inventário de testes e sem prova de eficácia.'
+        : 'Nenhum ecossistema reconhecido.',
+      '',
+    );
+  } else if (e.reconhecidos.length > 0) {
+    L.push('| Ecossistema | Marcadores | Comando de teste detectado | Testes executados | Sabe fazer |', '|---|---|---|---|---|');
+    for (const x of e.reconhecidos) {
+      const faz = Object.entries(x.capacidades).filter(([, ok]) => ok).map(([c]) => ROTULO_DA_CAPACIDADE[c] ?? c).join(', ') || 'nada';
+      L.push(
+        `| ${x.nome} | ${x.marcadores.map((m) => `\`${m}\``).join(', ') || 'arquivos de teste'} | ${x.comandoDeTeste ? `\`${x.comandoDeTeste.comando}\`` : 'nenhum'} | ${x.testesExecutados ? 'sim' : 'não'} | ${faz} |`,
+      );
+    }
+    L.push('');
+    const nao = e.reconhecidos.filter((x) => !x.testesExecutados);
+    if (nao.length > 0) {
+      L.push(
+        `Os testes de ${nao.map((x) => x.nome).join(', ')} NÃO foram executados: nesta versão um único comando de teste roda. Isso impede afirmar algo sobre o código desse(s) ecossistema(s), e a prova de eficácia não introduziu defeitos nele(s).`,
+        '',
+      );
+    }
+  }
+  for (const r of e.reconhecidosPeloNome) {
+    L.push(`- ${r.nome}, pelo arquivo \`${r.marcador}\`: reconhecido pelo nome, sem adaptador especializado: só execução genérica (código de saída).`);
+  }
+  if (e.reconhecidosPeloNome.length > 0) L.push('');
+  const m = e.monorepo;
+  if (m.marcadoresNaRaiz.length > 0 || m.unidades.length > 0) {
+    L.push('### Unidades de monorepo', '');
+    if (m.marcadoresNaRaiz.length > 0) L.push(`Marcadores na raiz: ${m.marcadoresNaRaiz.map((x) => `\`${x}\``).join(', ')}.`, '');
+    if (m.unidades.length > 0) {
+      L.push('| Unidade | Ecossistema | Comando de teste detectado | Execução |', '|---|---|---|---|');
+      for (const u of m.unidades) {
+        const eco = u.ecossistemas.map((x) => x.nome).join(', ') || 'não reconhecido';
+        const cmd = u.ecossistemas.map((x) => (x.comandoDeTeste ? `\`${x.comandoDeTeste.comando}\`` : 'nenhum')).join(', ') || 'nenhum';
+        L.push(`| \`${u.caminho}\` | ${eco} | ${cmd} | ${u.execucao} |`);
+      }
+      L.push('');
+    }
+  }
+  return L;
 }
 
 export function montarMarkdown(r) {
@@ -189,6 +246,8 @@ export function montarMarkdown(r) {
       L.push('');
     }
   }
+
+  if (r.ecossistemas) L.push(...secaoDeEcossistemas(r.ecossistemas));
 
   if (inv?.sinais) {
     const s = inv.sinais;

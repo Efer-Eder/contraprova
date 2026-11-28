@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { lerTexto } from './util.js';
+import { ADAPTADORES } from './ecossistemas/index.js';
 
 export const AVISO_DE_AUTORIDADE =
   'O motor não inspecionou as regras de proteção do repositório (branch protegida, checks obrigatórios, ' +
@@ -11,11 +12,13 @@ const RE_CONTINUE = /^\s*(?:-\s*)?continue-on-error\s*:\s*['"]?true['"]?\s*(?:#.
 const RE_IF_FALSE = /^\s*(?:-\s*)?if\s*:\s*['"]?\s*false\s*['"]?\s*(?:#.*)?$/i;
 const RE_TOLERA_FALHA = /\|\|\s*(?:true|exit\s+0)\b/;
 
-function fichasDeTeste(comando, scriptDeTeste) {
-  const fichas = ['npm test', 'npm run test', 'npm t ', 'yarn test', 'pnpm test', 'pytest', 'unittest', 'node --test'];
+// As fichas de cada ecossistema (campo fichasDeTeste do adaptador) valem para todos os adaptadores
+// registrados, não só os reconhecidos: um workflow pode rodar testes de outra linguagem.
+function fichasDeTeste(comando, investigacao) {
+  const fichas = ADAPTADORES.flatMap((a) => a.fichasDeTeste(null));
+  fichas.push(...(investigacao.fichasDeTeste ?? []).map((f) => f.toLowerCase()));
   if (comando) fichas.push(comando.toLowerCase());
-  if (scriptDeTeste) fichas.push(scriptDeTeste.toLowerCase());
-  return fichas;
+  return [...new Set(fichas)];
 }
 
 /**
@@ -25,7 +28,7 @@ export function auditarEsteira(dir, investigacao) {
   const achados = [];
   const workflows = investigacao.workflows;
   const comando = investigacao.comandoDeTeste?.comando ?? null;
-  const fichas = fichasDeTeste(comando, investigacao.node.scriptDeTeste);
+  const fichas = fichasDeTeste(comando, investigacao);
   const ehLinhaDeTeste = (linha) => {
     const l = linha.toLowerCase();
     return fichas.some((f) => l.includes(f));

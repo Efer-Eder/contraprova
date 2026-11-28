@@ -2,26 +2,23 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DIRS_IGNORADOS = new Set([
+import { ehArquivoDeTeste as ehTesteDeAlgumAdaptador, mascarar, pastasIgnoradasDosAdaptadores } from './ecossistemas/index.js';
+import nodeAdaptador from './ecossistemas/node.js';
+import pythonAdaptador from './ecossistemas/python.js';
+
+// Pastas genéricas, que valem para qualquer ecossistema. As de dependências e de build próprias de
+// cada ecossistema vêm dos adaptadores (campo pastasIgnoradas).
+const DIRS_GENERICOS = [
   '.git',
-  'node_modules',
-  '.venv',
-  'venv',
-  '__pycache__',
   'dist',
   'build',
   'coverage',
   '.contraprova',
-  // Saídas de build de frameworks e pastas de dependências embutidas, tratadas como dist.
-  '.next',
-  '.nuxt',
-  '.svelte-kit',
-  '.turbo',
-  '.output',
-  '.parcel-cache',
+  // Pastas de dependências embutidas e saídas de build sem dono único, tratadas como dist.
   'target',
   'vendor',
-]);
+];
+export const DIRS_IGNORADOS = new Set([...DIRS_GENERICOS, ...pastasIgnoradasDosAdaptadores()]);
 
 // Pastas que costumam guardar exemplos e dados de apoio, não o projeto em si.
 export const DIRS_FORA_DO_INVENTARIO = new Set([...DIRS_IGNORADOS, 'fixtures', 'exemplos', 'examples']);
@@ -47,8 +44,6 @@ export function ehArquivoDeAmbiente(nome) {
   if (!/^\.env(?:\..+)?$/i.test(nome)) return false;
   return !/^\.env\.(?:example|sample|template)$/i.test(nome);
 }
-
-export const EXT_CODIGO = /\.(?:js|mjs|cjs|ts|jsx|tsx|py)$/;
 
 export function sha256(texto) {
   return createHash('sha256').update(texto).digest('hex');
@@ -91,70 +86,17 @@ export function lerTexto(abs) {
   }
 }
 
-export function ehArquivoDeTeste(rel) {
-  const base = path.posix.basename(rel);
-  if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(base)) return true;
-  if (/^test_.*\.py$/.test(base) || /_test\.py$/.test(base)) return true;
-  if (/(?:^|\/)(?:__tests__|tests?|testes)\//.test(rel) && EXT_CODIGO.test(base)) return true;
-  return false;
+/** Arquivo de teste de algum dos ecossistemas registrados (ou só dos adaptadores informados). */
+export function ehArquivoDeTeste(rel, adaptadores) {
+  return ehTesteDeAlgumAdaptador(rel, adaptadores);
 }
 
 /**
- * Troca comentários e o conteúdo de textos entre aspas por espaços, preservando o
- * tamanho e as quebras de linha. Heurística: não entende literais de regex.
+ * Troca comentários e o conteúdo de textos entre aspas por espaços, preservando o tamanho e as
+ * quebras de linha. Compatibilidade: o núcleo usa mascarar(texto, adaptador.lexico).
  */
 export function mascararCodigo(texto, python = false) {
-  const saida = texto.split('');
-  const n = texto.length;
-  const apagar = (k) => {
-    if (saida[k] !== '\n' && saida[k] !== '\r') saida[k] = ' ';
-  };
-  let i = 0;
-  while (i < n) {
-    const c = texto[i];
-    const d = texto[i + 1];
-    if (!python && c === '/' && d === '/') {
-      while (i < n && texto[i] !== '\n') apagar(i++);
-      continue;
-    }
-    if (!python && c === '/' && d === '*') {
-      apagar(i++);
-      apagar(i++);
-      while (i < n && !(texto[i] === '*' && texto[i + 1] === '/')) apagar(i++);
-      if (i < n) {
-        apagar(i++);
-        apagar(i++);
-      }
-      continue;
-    }
-    if (python && c === '#') {
-      while (i < n && texto[i] !== '\n') apagar(i++);
-      continue;
-    }
-    if (python && (c === '"' || c === "'") && texto.startsWith(c.repeat(3), i)) {
-      const fecho = c.repeat(3);
-      i += 3;
-      while (i < n && !texto.startsWith(fecho, i)) apagar(i++);
-      i += 3;
-      continue;
-    }
-    if (c === '"' || c === "'" || (!python && c === '`')) {
-      i++;
-      while (i < n && texto[i] !== c) {
-        if (texto[i] === '\\') {
-          apagar(i++);
-          if (i < n) apagar(i++);
-          continue;
-        }
-        if (texto[i] === '\n' && c !== '`') break;
-        apagar(i++);
-      }
-      if (i < n && texto[i] === c) i++;
-      continue;
-    }
-    i++;
-  }
-  return saida.join('');
+  return mascarar(texto, (python ? pythonAdaptador : nodeAdaptador).lexico);
 }
 
 export function contar(regex, texto) {

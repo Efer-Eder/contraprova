@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './util.js';
+import { ambienteDosAdaptadores } from './ecossistemas/index.js';
 
 const LIMITE_DE_SAIDA = 20 * 1024 * 1024;
 
@@ -13,7 +14,8 @@ const LIMITE_DE_SAIDA = 20 * 1024 * 1024;
  *   APPDATA, LOCALAPPDATA, HOMEDRIVE, HOMEPATH, PROGRAMDATA, PROGRAMFILES (e variantes), ALLUSERSPROFILE, PUBLIC;
  * - arquitetura e CPUs (o Node e o Python consultam no Windows): PROCESSOR_ARCHITECTURE, NUMBER_OF_PROCESSORS;
  * - idioma, fuso e terminal: LANG, LANGUAGE, LC_*, TZ, TERM, SHELL;
- * - ambiente virtual do Python: VIRTUAL_ENV, CONDA_PREFIX (o PATH já aponta para ele; algumas ferramentas conferem);
+ * - o que cada ecossistema pede (campo "ambiente" do adaptador): por exemplo VIRTUAL_ENV e CONDA_PREFIX do Python
+ *   (o PATH já aponta para o ambiente virtual; algumas ferramentas conferem);
  * - CI: muda o comportamento de várias ferramentas (cores, modo interativo) e não é segredo.
  * Ficam de fora de propósito: NODE_OPTIONS (pode injetar código com --require), PYTHONPATH, NODE_PATH,
  * npm_config_* (pode guardar token de registro), proxies (podem ter usuário e senha) e tudo que o usuário
@@ -27,10 +29,10 @@ export const AMBIENTE_PADRAO = [
   'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'ALLUSERSPROFILE', 'PUBLIC',
   'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS',
   'LANG', 'LANGUAGE', 'TZ', 'TERM', 'SHELL',
-  'VIRTUAL_ENV', 'CONDA_PREFIX',
   'CI',
 ];
-const PADRAO = new Set(AMBIENTE_PADRAO);
+const DOS_ADAPTADORES = ambienteDosAdaptadores();
+const PADRAO = new Set([...AMBIENTE_PADRAO, ...DOS_ADAPTADORES.permitidas]);
 
 function ehDoPadrao(nome) {
   const n = nome.toUpperCase();
@@ -52,10 +54,10 @@ export function montarAmbiente({ herdar = false, extras = [] } = {}) {
       env[nome] = valor;
     }
   }
-  // Sem isso, um "node --test" aninhado se confunde com o executor de testes que chamou o motor.
-  delete env.NODE_TEST_CONTEXT;
-  env.PYTHONDONTWRITEBYTECODE = '1';
-  env.NPM_CONFIG_UPDATE_NOTIFIER = 'false';
+  // Ajustes pedidos pelos adaptadores. Por exemplo, sem remover NODE_TEST_CONTEXT um "node --test"
+  // aninhado se confunde com o executor de testes que chamou o motor.
+  for (const nome of DOS_ADAPTADORES.removidas) delete env[nome];
+  Object.assign(env, DOS_ADAPTADORES.definidas);
   return {
     env,
     descricao: {
@@ -190,20 +192,4 @@ export function criarRegistrador(dirSaida) {
       return registro;
     },
   };
-}
-
-/** Quantidade de testes que o executor disse ter rodado, se der para ler. */
-export function testesExecutados(saida) {
-  const m = saida.match(/(?:^|\n)\s*(?:\S |# )tests (\d+)/);
-  return m ? Number(m[1]) : null;
-}
-
-export function pythonDisponivel() {
-  const tenta = (nome) => {
-    const r = spawnSync(nome, ['--version'], { windowsHide: true, encoding: 'utf8' });
-    return !r.error && r.status === 0;
-  };
-  if (tenta('python')) return 'python';
-  if (tenta('python3')) return 'python3';
-  return null;
 }
