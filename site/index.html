@@ -120,7 +120,6 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* nav */
       header.nav {
         position: sticky;
         top: 0;
@@ -200,7 +199,6 @@
         background: var(--surface-2);
       }
 
-      /* buttons, badges */
       .btn {
         display: inline-flex;
         align-items: center;
@@ -262,7 +260,6 @@
         background: currentColor;
       }
 
-      /* hero */
       .hero {
         padding: 96px 0 0;
       }
@@ -334,7 +331,6 @@
         color: var(--text-3);
       }
 
-      /* sections */
       section {
         padding: 96px 0 0;
       }
@@ -445,7 +441,6 @@
         font-weight: 500;
       }
 
-      /* terminal block */
       pre.code {
         margin: 12px 0 0;
         padding: 12px 16px;
@@ -462,7 +457,6 @@
         background: rgba(217, 165, 74, 0.08);
       }
 
-      /* illustration table */
       .ill {
         border: 1px solid var(--border);
         border-radius: 12px;
@@ -535,7 +529,6 @@
         margin-bottom: 4px;
       }
 
-      /* principles */
       .pr {
         display: grid;
         grid-template-columns: 28px 1fr;
@@ -562,7 +555,6 @@
         gap: 0 32px;
       }
 
-      /* stages */
       .stages {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -592,7 +584,6 @@
         line-height: 20px;
       }
 
-      /* agents */
       .chips {
         display: flex;
         flex-wrap: wrap;
@@ -653,7 +644,6 @@
         font-weight: 500;
       }
 
-      /* faq */
       .faq {
         border: 1px solid var(--border);
         border-radius: 12px;
@@ -742,7 +732,6 @@
         flex: 1;
       }
 
-      /* github live card */
       .gh {
         display: grid;
         grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1039,7 +1028,6 @@
         html {
           scroll-behavior: auto;
         }
-        /* o Ponto anima sempre; o resto respeita "reduzir movimento" */
         *:not(
             .ponto-ov,
             .ponto-svg,
@@ -1837,7 +1825,6 @@ npx --yes github:Efer-Eder/contraprova check</pre>
     </footer>
 
     <script>
-      // GitHub live card: public REST API, no token, read in the visitor's browser.
       (() => {
         const REPO = 'Efer-Eder/contraprova';
         const API = 'https://api.github.com/repos/' + REPO;

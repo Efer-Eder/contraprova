@@ -68,6 +68,15 @@ jobs:
             exit 1
           fi
           echo 'Nenhum travessão ou emoji encontrado.'
+      - name: Página pública sem comentários
+        run: |
+          set -eu
+          # A página é servida como está: qualquer comentário apareceria no inspetor do navegador.
+          if grep -nE '<!--|/\*|^[[:space:]]*//' site/index.html; then
+            echo '::error::Comentário em site/index.html. A página pública não leva comentários.'
+            exit 1
+          fi
+          echo 'site/index.html sem comentários.'
 
   adaptadores:
     name: adaptadores
