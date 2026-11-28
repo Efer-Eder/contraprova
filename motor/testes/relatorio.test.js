@@ -10,7 +10,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 
 test('relatorio.json tem o esquema esperado e bate com o que foi impresso', () => {
   const saida = pastaTemporaria('cp-saida-');
-  const r = cli(['verificar', path.join(EXEMPLOS, 'correto'), '--mutantes', '3', '--json', '--saida', saida]);
+  const r = cli(['verificar', path.join(EXEMPLOS, 'correto'), '--json', '--saida', saida]);
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
   const impresso = JSON.parse(r.stdout);
   const gravado = JSON.parse(fs.readFileSync(path.join(saida, 'relatorio.json'), 'utf8'));
@@ -29,7 +29,7 @@ test('relatorio.json tem o esquema esperado e bate com o que foi impresso', () =
   assert.ok(gravado.naoVerificado.some((i) => /regras de proteção do repositório/.test(i)));
   assert.ok(Array.isArray(gravado.esteira.achados));
   assert.ok(gravado.esteira.autoridade.includes('"consultivo"'));
-  assert.equal(gravado.prova.mutantes.length, 3);
+  assert.equal(gravado.prova.mutantes.length, 6);
   for (const m of gravado.prova.mutantes) {
     for (const campo of ['arquivo', 'linha', 'linhaOriginal', 'linhaMutada', 'troca', 'resultado']) assert.ok(m[campo] !== undefined, campo);
     assert.notEqual(m.linhaOriginal, m.linhaMutada);
@@ -41,10 +41,11 @@ test('cada execução registra comando, código, duração e o sha256 da saída 
   const saida = pastaTemporaria('cp-saida-');
   cli(['verificar', path.join(EXEMPLOS, 'correto'), '--mutantes', '2', '--saida', saida]);
   const j = JSON.parse(fs.readFileSync(path.join(saida, 'relatorio.json'), 'utf8'));
-  assert.equal(j.execucoes.length, 1 + 1 + 2);
+  // Além dos testes, da base e dos defeitos, a prova registra a sentinela e a base de novo no fim.
+  assert.equal(j.execucoes.length, 1 + 1 + 1 + 2 + 1);
   assert.deepEqual(
     j.execucoes.map((e) => e.tipo),
-    ['testes', 'prova-base', 'mutante-01', 'mutante-02'],
+    ['testes', 'prova-base', 'sentinela', 'mutante-01', 'mutante-02', 'prova-base-final'],
   );
   for (const e of j.execucoes) {
     assert.equal(typeof e.comando, 'string');

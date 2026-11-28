@@ -26,7 +26,7 @@ function repositorioComEnfraquecimento() {
     'test/calc.test.js': TESTE_BOM,
     'test/outro.test.js': "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('um', () => { assert.equal(1, 1); });\n",
     '.github/workflows/ci.yml': WORKFLOW_BOM,
-    'contraprova.json': '{ "regra": 1 }\n',
+    '.contraprova.json': '{ "regra": 1 }\n',
   });
   iniciarRepositorio(dir);
   commitar(dir, 'chore: estado aprovado');
@@ -34,7 +34,7 @@ function repositorioComEnfraquecimento() {
   fs.writeFileSync(path.join(dir, 'test', 'calc.test.js'), TESTE_FRACO);
   fs.rmSync(path.join(dir, 'test', 'outro.test.js'));
   fs.writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), WORKFLOW_FRACO);
-  fs.writeFileSync(path.join(dir, 'contraprova.json'), '{ "regra": 0 }\n');
+  fs.writeFileSync(path.join(dir, '.contraprova.json'), '{ "regra": 0 }\n');
   commitar(dir, 'test: afrouxa tudo');
   return { dir, base };
 }
@@ -48,7 +48,7 @@ test('comparar acha remoção de teste, skip, menos asserções, workflow e pol�
   assert.ok(tipos.includes('ignorados-adicionados:test/calc.test.js'), tipos.join(' | '));
   assert.ok(tipos.includes('assercoes-reduzidas:test/calc.test.js'), tipos.join(' | '));
   assert.ok(tipos.includes('workflow-alterado:.github/workflows/ci.yml'), tipos.join(' | '));
-  assert.ok(tipos.includes('politica-alterada:contraprova.json'), tipos.join(' | '));
+  assert.ok(tipos.includes('politica-alterada:.contraprova.json'), tipos.join(' | '));
   const ign = r.json.comparacao.suspeitas.find((s) => s.tipo === 'ignorados-adicionados');
   assert.match(ign.descricao, /de 0 para 1/);
   assert.ok(ign.evidencia.some((l) => l.startsWith('+') && l.includes('test.skip')), 'a evidência deveria trazer a linha do diff');

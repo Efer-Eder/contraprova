@@ -1,20 +1,29 @@
-import { resumirMutantes } from './provar.js';
+import { ehMutanteValido, resumirMutantes } from './provar.js';
 
 export const NIVEL_DE_AUTORIDADE = 'consultivo local';
 export const FRASE_DE_AUTORIDADE = 'Nível de autoridade: consultivo local. Este resultado recomenda, não impede.';
+export const FRASE_DE_APROVADO =
+  'Aprovado significa que, no que foi executado, nenhuma evidência contrária foi encontrada. Não é garantia de ausência de bugs.';
 
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
-  versao: 1,
-  natureza: 'fixa no código do motor, sem arquivo de configuração e sem nota subjetiva ou meta numérica',
+  versao: 2,
+  natureza:
+    'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste, tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
   regras: [
-    'bloqueado: os testes executaram e falharam.',
+    'bloqueado: os testes executaram e falharam por comportamento (asserção ou erro do código).',
     'inconclusivo: não há testes detectados; o comando de teste não pôde ser executado; o tempo limite estourou; ' +
-      'o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia rodou e nenhum defeito introduzido foi detectado; ' +
-      'a prova de eficácia não pôde rodar e não foi desligada; a comparação com a base achou suspeita de enfraquecimento; ' +
+      'os testes não chegaram a rodar por falha de ambiente (dependência ou módulo ausente); ' +
+      'o ecossistema não foi reconhecido e não houve --comando; a prova de eficácia foi desligada com --sem-prova (verificação parcial); ' +
+      'a prova não pôde rodar, ou foi invalidada (a suíte reage ao ambiente da prova, ou a execução base mudou de resultado no fim); ' +
+      'nenhum defeito introduzido foi válido (não foi possível medir a eficácia); ' +
+      'algum defeito válido não foi detectado (sobreviveu, ou terminou por tempo esgotado, que não é detecção comprovada); ' +
+      'o critério foi reduzido (menos defeitos que o padrão, pela configuração ou pela linha de comando); ' +
+      'um arquivo alterado em relação à base ficou sem defeito válido; a comparação com a base achou suspeita de enfraquecimento; ' +
       'ou o motor teve um erro interno.',
-    'aprovado: os testes passaram e pelo menos um defeito introduzido foi detectado (ou a prova foi desligada com --sem-prova, ' +
-      'caso em que a eficácia dos testes não foi verificada). Defeitos não detectados são listados como lacunas, sem porcentagem-alvo.',
+    'aprovado: os testes passaram, a prova rodou com o critério padrão, a sentinela e a base final passaram, houve pelo menos um defeito válido ' +
+      'e todos os defeitos válidos foram detectados. Defeitos inválidos (o código mutado nem carregou) não contam a favor nem contra. ' +
+      `${FRASE_DE_APROVADO}`,
     'exceção autorizada: não implementada nesta versão.',
     'Os achados da esteira não alteram a decisão nesta versão: são informados à parte.',
   ],
@@ -28,14 +37,20 @@ export const SEMPRE_NAO_VERIFICADO = [
   'Exceção autorizada: não está implementada.',
 ];
 
+const TEXTO_DA_ORIGEM = {
+  'linha de comando': 'pela linha de comando, com --mutantes',
+  'contraprova.json': 'pelo contraprova.json, na chave mutantes',
+};
+
 /**
- * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos e o que não foi verificado.
- * Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
+ * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
+ * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, prova, comparacao, base }) {
+export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
+  let escopo = { tipo: 'projeto-inteiro-amostra', descricao: 'o projeto inteiro, por amostra (defeitos simples escolhidos por regra fixa, não todo o código)' };
 
   if (!comandoUsado) {
     inconclusivos.push(
@@ -59,6 +74,12 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
       if (execucao.pytestAusente) {
         inconclusivos.push('O pytest não está instalado neste ambiente: os testes não puderam ser executados.');
         naoVerificado.push('Resultado dos testes: pytest ausente.');
+      } else if (execucao.falhaDeAmbiente) {
+        inconclusivos.push(
+          `Os testes não chegaram a rodar por uma falha de ambiente, não de comportamento. Trecho da saída: "${execucao.falhaDeAmbiente}". ` +
+            'Instale as dependências do projeto (ou corrija o caminho do módulo) e rode de novo.',
+        );
+        naoVerificado.push('Resultado dos testes: falha de ambiente antes de qualquer asserção.');
       } else {
         falhou = true;
         motivos.push(`Os testes executaram e falharam (código de saída ${execucao.codigo}).`);
@@ -85,30 +106,25 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
   }
   if (passou) {
     if (provaDesligada) {
-      motivos.push('Os testes passaram, mas a prova de eficácia foi desligada (--sem-prova): NÃO foi verificado se os testes conseguem falhar.');
+      inconclusivos.push(
+        'Os testes passaram, mas a prova de eficácia foi desligada (--sem-prova): NÃO foi verificado se os testes conseguem falhar. ' +
+          'Os testes passaram; a eficácia não foi verificada (verificação parcial). Sem a prova a decisão nunca é aprovada.',
+      );
       naoVerificado.push('Eficácia dos testes (prova de eficácia desligada com --sem-prova).');
     } else if (!prova || !prova.executada) {
-      inconclusivos.push(
-        `A prova de eficácia não pôde rodar: ${prova?.motivoInconclusivo ?? 'motivo não registrado'}`,
-      );
+      inconclusivos.push(`A prova de eficácia não pôde rodar: ${prova?.motivoInconclusivo ?? 'motivo não registrado'}`);
       naoVerificado.push('Eficácia dos testes: a prova de eficácia não rodou.');
     } else {
-      const r = resumirMutantes(prova.mutantes);
-      if (r.detectadosNoTotal === 0) {
-        inconclusivos.push(
-          `A prova de eficácia rodou e nenhum dos ${r.total} defeitos introduzidos foi detectado: os testes não provaram que conseguem falhar.`,
-        );
-      } else {
-        motivos.push(
-          `Os testes passaram e ${r.detectadosNoTotal} de ${r.total} defeitos introduzidos foram detectados` +
-            (r.tempoEsgotado > 0 ? ` (${r.tempoEsgotado} por tempo esgotado)` : '') +
-            '.',
-        );
-        if (r.naoDetectados > 0) motivos.push(`${r.naoDetectados} defeito(s) introduzido(s) NÃO foram detectados: veja as lacunas no relatório.`);
+      avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOrcamento });
+      if (prova.escopo?.regra === 'arquivos-alterados') {
+        escopo = {
+          tipo: 'alteracao',
+          descricao: `a alteração em relação à base "${base}" (${prova.escopo.arquivos.length} arquivo(s) alterado(s) com pontos de mutação)`,
+          arquivos: prova.escopo.arquivos,
+        };
+      } else if (base && prova.escopo?.observacao) {
+        escopo.descricao += `. ${prova.escopo.observacao}`;
       }
-      naoVerificado.push(
-        `Eficácia dos testes além de ${r.total} defeitos simples escolhidos por regra fixa (amostra, não o projeto inteiro).`,
-      );
     }
   }
 
@@ -134,11 +150,80 @@ export function decidir({ investigacao, execucao, comandoUsado, provaDesligada, 
     motivos.unshift(...inconclusivos);
   } else if (passou) {
     decisao = 'aprovado';
+    motivos.push(FRASE_DE_APROVADO);
   } else {
     decisao = 'inconclusivo';
     motivos.unshift('Estado não previsto: por falha segura, a decisão é inconclusivo.');
   }
-  return { decisao, motivos, naoVerificado };
+  return { decisao, motivos, naoVerificado, escopo };
+}
+
+/** Avalia a prova que rodou. Acrescenta os motivos de inconclusivo e as observações; nunca aprova por conta própria. */
+function avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOrcamento }) {
+  const r = resumirMutantes(prova.mutantes);
+
+  if (prova.invalidaPor) inconclusivos.push(`A prova foi invalidada: ${prova.invalidaPor}`);
+  if (prova.sentinela?.passou !== true) {
+    inconclusivos.push('A prova não registrou uma sentinela aprovada (cópia sem nenhuma mudança): por falha segura, os resultados dos defeitos não valem.');
+  }
+  if (prova.baseFinal?.passou !== true && !prova.invalidaPor) {
+    inconclusivos.push('A prova não registrou a execução base de novo no fim: por falha segura, os resultados dos defeitos não valem.');
+  }
+
+  if (r.validos === 0) {
+    inconclusivos.push(
+      `A prova não mediu nada: não foi possível medir a eficácia dos testes, porque nenhum dos ${r.total} defeitos introduzidos virou um defeito válido ` +
+        `(${r.invalidos} inválido(s), porque o código alterado nem carregou; ${r.erros} com erro do motor). Isso é falta de medição, não falta de qualidade.`,
+    );
+  } else {
+    motivos.push(
+      `Os testes passaram e ${r.detectados} de ${r.validos} defeitos válidos foram detectados` +
+        (r.invalidos > 0 ? ` (${r.invalidos} inválido(s) não contam: o código alterado nem carregou)` : '') +
+        '.',
+    );
+    if (r.detectados === 0) {
+      inconclusivos.push(
+        `A prova de eficácia rodou e nenhum dos ${r.validos} defeitos válidos foi detectado: os testes não provaram que conseguem falhar.`,
+      );
+    }
+    if (r.naoDetectados > 0) {
+      inconclusivos.push(
+        `${r.naoDetectados} defeito(s) introduzido(s) sobreviveram: os testes continuaram passando com o código alterado. ` +
+          'É evidência concreta de uma lacuna (pode ser um defeito equivalente ao código original, e só uma pessoa decide). Veja as lacunas no relatório.',
+      );
+    }
+    if (r.tempoEsgotado > 0) {
+      inconclusivos.push(
+        `${r.tempoEsgotado} defeito(s) introduzido(s) terminaram por tempo esgotado: possível defeito detectado por travamento, não comprovado ` +
+          '(pode ser um laço infinito real ou apenas lentidão). Tempo esgotado não conta como detectado.',
+      );
+    }
+  }
+
+  const o = prova.orcamento;
+  if (o?.reduzido) {
+    const origem = TEXTO_DA_ORIGEM[origemDoOrcamento] ?? 'pela configuração';
+    inconclusivos.push(
+      `A decisão não pode ser aprovada com o critério reduzido pela configuração (${origem}): foram usados ${o.utilizados} defeito(s), ` +
+        `e o padrão usaria ${Math.min(o.padrao, o.candidatos)}. Rode com o padrão para poder aprovar.`,
+    );
+  }
+
+  if (prova.escopo?.regra === 'arquivos-alterados') {
+    const comValido = new Set(prova.mutantes.filter(ehMutanteValido).map((m) => m.arquivo));
+    for (const arquivo of prova.escopo.arquivos) {
+      if (!comValido.has(arquivo)) {
+        inconclusivos.push(
+          `O arquivo alterado "${arquivo}" tem pontos de mutação, mas nenhum defeito válido foi medido nele: a alteração não foi coberta pela prova.`,
+        );
+      }
+    }
+  }
+
+  naoVerificado.push(
+    `Eficácia dos testes além de ${r.total} defeitos simples escolhidos por regra fixa (amostra, não o projeto inteiro).`,
+  );
+  if (r.invalidos > 0) naoVerificado.push(`${r.invalidos} defeito(s) inválido(s) (o código alterado nem carregou): não medem nada sobre os testes.`);
 }
 
 export const CODIGO_DE_SAIDA = { aprovado: 0, bloqueado: 1, inconclusivo: 2 };

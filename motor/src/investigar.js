@@ -9,6 +9,7 @@ import {
   mascararCodigo,
 } from './util.js';
 import { infoGit } from './git.js';
+import { procurarSinais } from './sinais.js';
 
 const PLACEHOLDER_NPM = /no test specified/i;
 
@@ -127,6 +128,7 @@ export function investigar(dir) {
     comandoDeTeste,
     inventario,
     totais,
+    sinais: procurarSinais(dir, arquivos),
     workflows,
     git: infoGit(dir),
     observacoes,

@@ -1,0 +1,109 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256 } from './util.js';
+
+export const NOME_DO_ARQUIVO = 'contraprova.json';
+export const ESQUEMA_ATUAL = 1;
+export const PADROES = { tempoLimiteSegundos: 600, mutantes: 10 };
+
+export const AVISO_DE_EDICAO =
+  'O contraprova.json é editável por quem edita o projeto, inclusive o agente de IA. Ele ajusta o motor, não é política protegida e não impede nada.';
+
+const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente'];
+
+export class ErroDeConfiguracao extends Error {}
+
+/**
+ * Valida o texto do contraprova.json. Nada é ignorado em silêncio: chave desconhecida,
+ * esquema desconhecido e valor fora do tipo são erros.
+ */
+export function validarConfiguracao(texto) {
+  let dados;
+  try {
+    dados = JSON.parse(texto.charCodeAt(0) === 0xfeff ? texto.slice(1) : texto);
+  } catch (e) {
+    return { ok: false, erro: `não é um JSON válido (${e.message})` };
+  }
+  if (dados === null || typeof dados !== 'object' || Array.isArray(dados)) {
+    return { ok: false, erro: 'o conteúdo precisa ser um objeto JSON' };
+  }
+  for (const chave of Object.keys(dados)) {
+    if (!CHAVES_CONHECIDAS.includes(chave)) {
+      return { ok: false, erro: `chave desconhecida "${chave}" (as conhecidas são: ${CHAVES_CONHECIDAS.join(', ')})` };
+    }
+  }
+  if (dados.esquema === undefined) return { ok: false, erro: 'falta a chave "esquema"' };
+  if (dados.esquema !== ESQUEMA_ATUAL) {
+    return { ok: false, erro: `esquema ${JSON.stringify(dados.esquema)} desconhecido (esta versão entende só o esquema ${ESQUEMA_ATUAL})` };
+  }
+  const saida = { comandoDeTeste: null };
+  if (dados.comandoDeTeste !== undefined && dados.comandoDeTeste !== null) {
+    if (typeof dados.comandoDeTeste !== 'string' || dados.comandoDeTeste.trim() === '') {
+      return { ok: false, erro: '"comandoDeTeste" precisa ser um texto não vazio ou null' };
+    }
+    saida.comandoDeTeste = dados.comandoDeTeste;
+  }
+  if (dados.tempoLimiteSegundos !== undefined) {
+    const t = dados.tempoLimiteSegundos;
+    if (typeof t !== 'number' || !Number.isFinite(t) || t <= 0) return { ok: false, erro: '"tempoLimiteSegundos" precisa ser um número maior que zero' };
+    saida.tempoLimiteSegundos = t;
+  }
+  if (dados.mutantes !== undefined) {
+    const m = dados.mutantes;
+    if (typeof m !== 'number' || !Number.isInteger(m) || m <= 0) return { ok: false, erro: '"mutantes" precisa ser um inteiro maior que zero' };
+    saida.mutantes = m;
+  }
+  if (dados.ambiente !== undefined) {
+    const a = dados.ambiente;
+    if (!Array.isArray(a) || a.some((n) => typeof n !== 'string' || !/^[A-Za-z_][A-Za-z0-9_()]*$/.test(n))) {
+      return { ok: false, erro: '"ambiente" precisa ser uma lista de nomes de variáveis (só os nomes, nunca os valores), por exemplo ["MINHA_VARIAVEL"]' };
+    }
+    saida.ambiente = [...new Set(a)];
+  }
+  return { ok: true, dados: saida };
+}
+
+/** Lê <dir>/contraprova.json. Arquivo inexistente: { existe: false }. Arquivo inválido: lança ErroDeConfiguracao. */
+export function lerConfiguracao(dir) {
+  const abs = path.join(dir, NOME_DO_ARQUIVO);
+  let texto;
+  try {
+    texto = fs.readFileSync(abs, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return { existe: false };
+    throw new ErroDeConfiguracao(`${NOME_DO_ARQUIVO} não pôde ser lido: ${e.message}`);
+  }
+  const r = validarConfiguracao(texto);
+  if (!r.ok) throw new ErroDeConfiguracao(`${NOME_DO_ARQUIVO} inválido: ${r.erro}.`);
+  return { existe: true, arquivo: NOME_DO_ARQUIVO, sha256: sha256(texto), dados: r.dados };
+}
+
+export function montarConfiguracao({ comandoDeTeste = null, tempoLimiteSegundos = PADROES.tempoLimiteSegundos, mutantes = PADROES.mutantes } = {}) {
+  return { esquema: ESQUEMA_ATUAL, comandoDeTeste, tempoLimiteSegundos, mutantes };
+}
+
+/**
+ * Compara duas versões do arquivo (null = ausente) e devolve em que ponto a nova enfraquece a
+ * fiscalização. "detectado" é o comando que a investigação estática acha hoje, usado quando o
+ * arquivo não fixa o comando. Tempo limite "muito menor" = menos da metade.
+ */
+export function enfraquecimentos(antes, depois, detectado) {
+  if (antes && !depois) {
+    return [`O ${NOME_DO_ARQUIVO} foi removido: voltam os valores padrão e some o que estava fixado.`];
+  }
+  if (!depois) return [];
+  const efetivo = (d) => ({
+    comando: d?.comandoDeTeste ?? detectado ?? null,
+    tempo: d?.tempoLimiteSegundos ?? PADROES.tempoLimiteSegundos,
+    mutantes: d?.mutantes ?? PADROES.mutantes,
+  });
+  const a = efetivo(antes);
+  const n = efetivo(depois);
+  const achados = [];
+  if (n.comando !== a.comando) {
+    achados.push(`O comando de teste mudou de ${a.comando ? `"${a.comando}"` : 'nenhum'} para ${n.comando ? `"${n.comando}"` : 'nenhum'}.`);
+  }
+  if (n.mutantes < a.mutantes) achados.push(`A quantidade de defeitos introduzidos caiu de ${a.mutantes} para ${n.mutantes}.`);
+  if (n.tempo < a.tempo / 2) achados.push(`O tempo limite caiu de ${a.tempo} para ${n.tempo} segundos (menos da metade).`);
+  return achados;
+}

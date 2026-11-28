@@ -12,10 +12,41 @@ export const DIRS_IGNORADOS = new Set([
   'build',
   'coverage',
   '.contraprova',
+  // Saídas de build de frameworks e pastas de dependências embutidas, tratadas como dist.
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.output',
+  '.parcel-cache',
+  'target',
+  'vendor',
 ]);
 
 // Pastas que costumam guardar exemplos e dados de apoio, não o projeto em si.
 export const DIRS_FORA_DO_INVENTARIO = new Set([...DIRS_IGNORADOS, 'fixtures', 'exemplos', 'examples']);
+
+/**
+ * Pastas de saída de build: as listadas em DIRS_IGNORADOS e também qualquer pasta cujo nome
+ * começa com "dist" ou "build" sem letra em seguida (dist-server, build-tmp, dist2; não "distribuicao").
+ */
+export function ehDirIgnorado(nome, ignorados = DIRS_IGNORADOS) {
+  return ignorados.has(nome) || /^(?:dist|build)(?![a-z])/i.test(nome);
+}
+
+/** Arquivos gerados ou empacotados: *.min.js, *.bundle.js e *.map. */
+export function ehArquivoGerado(rel) {
+  return /\.(?:min|bundle)\.[cm]?js$|\.map$/i.test(rel);
+}
+
+/**
+ * Arquivos de ambiente que costumam guardar segredos: .env e .env.* (por exemplo .env.local).
+ * Os modelos sem segredo (.env.example, .env.sample, .env.template) não entram.
+ */
+export function ehArquivoDeAmbiente(nome) {
+  if (!/^\.env(?:\..+)?$/i.test(nome)) return false;
+  return !/^\.env\.(?:example|sample|template)$/i.test(nome);
+}
 
 export const EXT_CODIGO = /\.(?:js|mjs|cjs|ts|jsx|tsx|py)$/;
 
@@ -42,8 +73,8 @@ export function listarArquivos(raiz, ignorados = DIRS_IGNORADOS) {
       if (e.isSymbolicLink()) continue;
       const rel = relDir ? `${relDir}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (!ignorados.has(e.name)) visitar(rel);
-      } else if (e.isFile()) {
+        if (!ehDirIgnorado(e.name, ignorados)) visitar(rel);
+      } else if (e.isFile() && !ehArquivoGerado(rel)) {
         achados.push(rel);
       }
     }

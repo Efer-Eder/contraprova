@@ -19,22 +19,16 @@ I am a vibe coder: I use agents to build software and I do not master every area
 
 **It is a CLI in an early version (alpha), experimental and at the local advisory level.** It recommends and prevents nothing. There is no npm package yet. It works today for Node.js and Python projects (others via `--comando`), and the analysis of tests and workflows is heuristic, so it can be wrong in both directions. Nothing here should be read as protection, a mature product, a deadline or a delivery promise.
 
-The `iniciar` command (also accepted as `init`) and the `check` synonym of `verificar` are being implemented. Until they are merged, the CLI that exists is the one described in the section below.
-
 ## How to use it now
 
-Requirement: Node.js 22 or newer. There is nothing to install. From a clone of this repository:
+Requirement: Node.js 22 or newer. There is nothing to install. In the project folder, straight from GitHub:
 
 ```sh
-node motor/bin/contraprova.js verificar <project-folder>
-node motor/bin/contraprova.js --ajuda
+npx --yes github:Efer-Eder/contraprova init
+npx --yes github:Efer-Eder/contraprova check
 ```
 
-Or straight from GitHub, without cloning:
-
-```sh
-npx --yes github:Efer-Eder/contraprova verificar .
-```
+`init` (or `iniciar`) investigates the project without running anything from it and writes `contraprova.json` with the test command and limits. Keep developing with your agent and, after each change, run `check` (or `verificar`). From a clone of this repository the equivalent is `node motor/bin/contraprova.js check <project-folder>`, and `--ajuda` lists every option.
 
 There is no package on npm: this command downloads the code of this repository and runs it on your machine. Read it before running. There is also no isolation: the code of the analyzed project runs with your permissions. Do not run it on a project you do not trust. The program, its messages and its report are in Brazilian Portuguese.
 
@@ -47,17 +41,21 @@ Full commands, exit codes, reports and limits are in [motor/README.md](motor/REA
 - runs the project tests for real and uses the result, instead of believing whoever says they passed;
 - introduces simple defects into a temporary copy of the project, to see whether the tests notice (the original project is not changed);
 - audits, heuristically, GitHub Actions workflows that may let failures pass;
-- compares against an earlier version (`--base`) to find weakened tests;
+- compares against an earlier version (`--base`) to find weakened tests and a weakened `contraprova.json`;
+- points out signs of incomplete or simulated implementation ("not implemented" errors, empty functions, TODO, placeholder, mock and stub outside tests), always as a hypothesis to investigate;
+- prepares the project with `init` and, with `--com-skill` or `--skill-claude`, installs the skill so the agent knows how to run the CLI;
 - writes `relatorio.md` and `relatorio.json` to `.contraprova/` with the decision: approved, blocked or inconclusive. An internal engine error always results in inconclusive (fail safe).
+
+The "approved" decision applies to what was executed: it means that, in what ran, no contrary evidence was found, and it is not a guarantee that there are no bugs. The approval rule is being tightened in this version (for example, the effectiveness of the tests is not yet required rigorously), so do not treat an "approved" from this version as reliable without reading the report. The order of work is in [ROADMAP.md](ROADMAP.md).
 
 ## What it does not do yet
 
 - generation of independent tests;
-- detection of empty implementations, placeholders and hard-coded data that only look like they work;
+- detection of hard-coded data that only looks like it works (the placeholder signs above are text only);
 - detection of references to functions, libraries and APIs that do not exist;
 - detection of inconsistencies between documentation and code;
 - auditing of mocks that hide integration problems;
-- per-project configuration, authorized exception, isolation and protected mode;
+- authorized exception, isolation and protected mode;
 - integration through MCP and hooks.
 
 [ROADMAP.md](ROADMAP.md) orders these deliveries, and the status of each of the 25 responsibilities of the tool is in [docs/produto.md](docs/produto.md). Contraprova does not promise to eliminate all bugs or prevent all hallucinations: it reduces reliance on blind trust in agents, and approval rests on real evidence, not on a model's opinion. The current engine uses no AI model.

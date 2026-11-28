@@ -4,40 +4,84 @@ Este roadmap ordena as entregas da CLI do Contraprova. Não tem datas nem númer
 
 Os números entre parênteses (R1 a R25) são as 25 responsabilidades listadas em [docs/produto.md](docs/produto.md). Um item só passa a "existe" nesse documento quando há código, teste e verificação reais, e a ferramenta continua dizendo que é alpha, de nível consultivo local.
 
-## Agora: 0.1 utilizável
+## Já feito no 0.1
 
-Objetivo: uma CLI que dê para usar em projetos reais de ponta a ponta.
+- [x] Comandos `iniciar` (sinônimo `init`) e `verificar` com o sinônimo `check`: o primeiro investiga estrutura, tecnologias e configuração e prepara a fiscalização; o segundo executa as verificações (R1, R24).
+- [x] Configuração por projeto em `contraprova.json` (comando de teste e limites), com enfraquecimento dela tratado como suspeita (R1, R19).
+- [x] Sinais textuais de implementação vazia, não implementada ou simulada (R4, R5), como hipótese.
 
-- [ ] Comandos `iniciar` (sinônimo `init`) e `verificar` com o sinônimo `check`: o primeiro investiga estrutura, tecnologias e configuração e prepara a fiscalização; o segundo executa as verificações (R1, R24). Em implementação.
-- [ ] Configuração por projeto, para comandos de teste, pastas ignoradas e limites (R1).
-- [ ] Detecção de implementações vazias, placeholders e dados fixados artificialmente (R4, R5).
-- [ ] Relatório mais claro para quem não é especialista: o que foi investigado, o que foi executado, o que funciona, o que não, o que é só hipótese e o que não pôde rodar (R21, R22).
-- [ ] Skill instalável no projeto, para o agente rodar a CLI e explicar o resultado (R23, R24).
-- [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
-- [ ] Uso em projetos reais do mantenedor, com correção do que falhar.
+Já existe, de forma parcial e heurística (veja [motor/README.md](motor/README.md)): execução real dos testes (R15), prova de eficácia por mutação simples (R16), inventário de testes e de testes ignorados (R9, R10, R11), auditoria de workflows (R19), comparação com `--base` (R11, R20), relatório JSON e Markdown (R21, R22) e decisões com falha segura. Uma investigação com execução real, em 2026-11-28, mostrou que a regra de aprovação desse motor tinha furos (veja [PROGRESS.md](PROGRESS.md)). Por isso a integridade da decisão vem primeiro.
 
-Já existe, de forma parcial e heurística (veja [motor/README.md](motor/README.md)): execução real dos testes (R15), prova de eficácia por mutação simples (R16), inventário de testes e de testes ignorados (R9, R10, R11), auditoria de workflows (R19), comparação com `--base` (R11, R20), relatório JSON e Markdown (R21, R22) e decisões com falha segura.
+## Agora
+
+Prática contínua em todas as etapas: rodar a CLI nos projetos reais do mantenedor e transformar cada defeito encontrado em projeto de referência com teste de regressão.
+
+### 1. Integridade da decisão (em andamento nesta branch, PR 10)
+
+Objetivo: uma aprovação que não possa ser obtida por falha de medição. Os projetos de referência que reproduziram os furos ficam como testes permanentes de regressão. Itens (R15, R16, R17, R21):
+
+- [ ] Só mutante válido e detectado conta como detecção. Tempo esgotado e mutante inválido (que não compila ou não importa) ficam em categorias à parte.
+- [ ] Para aprovar, nenhum mutante válido pode sobreviver no escopo avaliado. Um sobrevivente resulta em inconclusivo, com ele listado, porque só uma pessoa decide se é equivalente.
+- [ ] Sem nenhum mutante válido, o resultado é inconclusivo: é falta de medição, não falta de qualidade.
+- [ ] `--sem-prova` nunca aprova.
+- [ ] Orçamento de mutantes reduzido (por linha de comando ou por `contraprova.json`) nunca aprova, e o relatório diz de onde veio a redução.
+- [ ] Falha de ambiente na execução principal (dependência ausente, erro de importação ou de coleta) é inconclusivo, não bloqueado.
+- [ ] Mutante sentinela (cópia sem mudança) e reexecução da base ao fim da prova: se a suíte reage ao ambiente da prova e não ao código, ou deixa de passar, a prova é inválida.
+- [ ] O relatório diz se a decisão vale para "a alteração" ou para "o projeto inteiro (amostra)".
+- [ ] Toda aprovação traz a frase de que aprovado vale para o que foi executado e não é garantia de ausência de bugs.
+
+### 2. Segurança básica da execução e, em seguida, isolamento de verdade
+
+Objetivo: proteger arquivos, credenciais, processos, rede, bancos e serviços externos. Uma cópia temporária ou um contêiner não são automaticamente seguros: o relatório diz o que cada modo protege e o que não protege (apoia R25).
+
+- [ ] Ambiente filtrado por padrão, repassando só uma lista permitida e o que o projeto declarar.
+- [ ] `.env` e variantes fora da cópia temporária.
+- [ ] Pastas de build de frameworks (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.output`, `.parcel-cache`, `target`, `vendor`) ignoradas.
+- [ ] Isolamento de verdade da execução do código analisado, medido pelo que protege (arquivos, credenciais, processos, rede, bancos, serviços) e declarado no relatório.
+
+Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver isolamento, o código analisado roda com as permissões do usuário, e a ferramenta não chama isso de isolamento.
+
+## Próximo
+
+### 3. Arquitetura de adaptadores por ecossistema (R1, R9, R15, R16)
+
+- [ ] Núcleo independente de linguagem. Cada adaptador declara: detecção, execução, leitura do resultado, padrões de teste, de asserção e de teste ignorado, operadores de mutação validados e checagem estática da toolchain.
+- [ ] Adaptador genérico que roda o comando informado e declara o que não consegue verificar, sem mutação em linguagem que não saiba validar.
+- [ ] Unidades de monorepo e projetos com várias linguagens.
+- [ ] Os primeiros adaptadores além de Node.js e Python serão definidos pelo uso real.
+
+### 4. Foco na alteração (R11, R17, R20)
+
+- [ ] Escolha automática da base git, transparente e verificável: o relatório diz qual base, por quê e como trocar.
+- [ ] Mutantes nas linhas alteradas.
+- [ ] Aprovação da alteração separada da avaliação do projeto inteiro.
+
+### 5. Verificações independentes (R13, R14, R6, R7, R8, R5)
+
+- [ ] Testes gerados a partir de critérios de aceitação quando existirem. Em projetos legados sem critérios, a partir de contratos, tipos, especificações, documentação, invariantes, comportamento observável e informações do usuário, sempre separando evidência de hipótese e declarando incerteza em vez de inventar requisito.
+- [ ] O gerador não lê o corpo da implementação como fonte do comportamento esperado.
+- [ ] IA opcional, sem fornecedor obrigatório, nunca como base única de aprovação.
+- [ ] Checagem de imports, APIs e dependências pela toolchain e pelo registro de pacotes, não pela memória de um modelo (R6, R7).
+- [ ] Documentação contra implementação (R8).
+- [ ] Placeholders cruzando sinal, alegação e prova, incluindo dados fixados artificialmente (R5).
 
 ## Depois
 
-- [ ] Alucinação técnica: referências a imports, funções, parâmetros e APIs inexistentes (R6, R7).
-- [ ] Inconsistência entre documentação e código (R8).
+- [ ] Classificação da esteira em comprovado, suspeito, informativo, legítimo e inconclusivo. Um problema comprovado e introduzido pela alteração bloqueia (R19, R20).
+- [ ] Redução do ruído dos sinais textuais.
+- [ ] Relatório mais claro para quem não é especialista: o que foi investigado, o que foi executado, o que funciona, o que não, o que é só hipótese e o que não pôde rodar (R21, R22).
 - [ ] Auditoria de mocks que escondem problemas reais de integração (R12).
-- [ ] Geração de testes independentes a partir de requisitos e contratos, com IA opcional e sem fornecedor obrigatório; se o comportamento correto não for conhecido, declarar a incerteza (R13).
-- [ ] Casos extremos e entradas inválidas (R14).
 - [ ] Detecção mais ampla de bugs, regressões e problemas de segurança e integridade (R17, R18).
 - [ ] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo, com limite de ciclos e proteção contra laço infinito (R23, R24).
 - [ ] Histórico entre execuções (apoia R21).
-- [ ] Mais ecossistemas além de Node.js e Python.
+- [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
+- [ ] Servidor MCP, integrações com IDEs e executáveis por sistema operacional.
 
 ## Mais adiante
 
 - [ ] Nível consultivo na esteira, com GitHub Actions (R19, R20).
-- [ ] Nível protegido, com GitHub App ou ruleset, para bloqueio efetivo de publicação (R25), conforme os níveis de autoridade da [RFC 0001](docs/rfcs/0001-formato-do-produto.md).
-- [ ] Isolamento da execução do código analisado.
+- [ ] Nível protegido, com verificador, política e referência fora do alcance do agente, via GitHub App ou ruleset (R25), conforme os níveis de autoridade da [RFC 0001](docs/rfcs/0001-formato-do-produto.md). Hashes guardados no projeto detectam alteração, mas não protegem nada quando o agente pode reescrever o arquivo e o hash. Proteção independente exige uma referência fora do alcance dele.
 - [ ] Exceção autorizada, com pessoa autorizada, justificativa, escopo e validade.
-- [ ] Servidor MCP e integrações com IDEs.
-- [ ] Executáveis por sistema operacional.
 
 ## Fora de escopo agora
 

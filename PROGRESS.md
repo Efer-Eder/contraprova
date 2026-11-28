@@ -11,9 +11,8 @@
 
 ### Estado real
 
-- Existe e funciona, em versão 0.0.1 alpha: a CLI em `motor/` com `investigar`, `verificar`, `provar`, `esteira` e `comparar`, e a skill em `skills/contraprova/`. Nível consultivo local, sem pacote no npm, Node.js 22 ou mais novo, sem dependências.
-- Em implementação, ainda não mesclados: `iniciar`/`init` e o sinônimo `check`.
-- Não existe: geração de testes independentes, detecção de alucinação e de placeholders, inconsistência entre documentação e código, auditoria de mocks, configuração por projeto, exceção autorizada, isolamento, modo protegido, MCP e hooks.
+- Existe e funciona, em versão 0.0.1 alpha: a CLI em `motor/` com `iniciar` (`init`), `investigar`, `verificar` (`check`), `provar`, `esteira` e `comparar`, o `contraprova.json` por projeto, os sinais textuais de implementação incompleta, e a skill em `skills/contraprova/`. Nível consultivo local, sem pacote no npm, Node.js 22 ou mais novo, sem dependências.
+- Não existe: geração de testes independentes, detecção de alucinação, de dados fixados e de inconsistência entre documentação e código, auditoria de mocks, exceção autorizada, isolamento, modo protegido, MCP e hooks.
 
 ### Verificado
 
@@ -29,7 +28,26 @@
 
 ### Próximo passo
 
-Entregar o 0.1 utilizável (veja o [ROADMAP.md](ROADMAP.md)): `iniciar` e `check`, configuração por projeto, detecção de placeholders, relatório mais claro e publicação no npm.
+Fechar o 0.1 utilizável (veja o [ROADMAP.md](ROADMAP.md)): corrigir o que o uso em projetos reais mostrar, relatório mais claro e publicação no npm.
+
+## 2026-11-28: investigação da regra de decisão
+
+Antes de seguir para novas funcionalidades, rodei o motor de verdade em 18 cenários, sem alterar nenhum projeto analisado. Confirmei estes furos:
+
+- aprovação com 1 de 4 defeitos introduzidos detectados;
+- defeito que trava por tempo esgotado contado como detectado;
+- erro de compilação ou de importação do mutante contado como detectado;
+- `--sem-prova` aprovando um projeto com bug;
+- `contraprova.json` permitindo baixar o número de mutantes para 1 e ainda aprovar;
+- falha de ambiente (dependência ausente) virando "bloqueado";
+- a execução herdando todo o ambiente do usuário e copiando `.env` para a cópia temporária;
+- pastas de build como `.next` não ignoradas;
+- sinais de "mock" e "placeholder" muito ruidosos;
+- inventário e mutação só para JS/TS e Python, com código específico de linguagem espalhado no núcleo.
+
+Decisão do mantenedor: corrigir a integridade da decisão e a segurança básica da execução antes de qualquer funcionalidade nova, e reordenar o [ROADMAP.md](ROADMAP.md). A correção está em andamento no PR 10, que não será mesclado antes disso. Nada disso está corrigido ainda: até a correção entrar, um "aprovado" do motor não deve ser tomado como confiável.
+
+Não verificado: a correção em si (ainda não existe) e se há outros furos além dos 18 cenários.
 
 ## Histórico resumido
 

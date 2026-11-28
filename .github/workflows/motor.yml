@@ -32,4 +32,4 @@ jobs:
       - name: Testes do motor
         run: npm test
       - name: Motor sobre o exemplo correto
-        run: node motor/bin/contraprova.js verificar motor/exemplos/correto --mutantes 4 --saida "${{ runner.temp }}/contraprova-saida"
+        run: node motor/bin/contraprova.js verificar motor/exemplos/correto --saida "${{ runner.temp }}/contraprova-saida"

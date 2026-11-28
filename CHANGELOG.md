@@ -10,6 +10,10 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Adicionado
 
+- Comando `iniciar` (sinônimo `init`): investiga o projeto sem executar nada dele, grava `contraprova.json` (esquema 1: comando de teste, tempo limite e mutantes) e, com `--com-skill` ou `--skill-claude`, copia a skill para o projeto. `check` passa a ser sinônimo de `verificar`.
+- `verificar` e `provar` leem o `contraprova.json` (a linha de comando tem prioridade). Arquivo inválido é erro de uso (saída 3), nunca é ignorado. O relatório registra a origem de cada valor e o sha256 do arquivo, e avisa que ele não é política protegida.
+- `comparar --base` trata como suspeita o enfraquecimento do `contraprova.json` (arquivo removido, comando trocado, menos mutantes, tempo limite abaixo da metade).
+- Sinais de implementação incompleta ou simulada no código que não é de teste (erro de "não implementado", funções vazias exportadas, corpo só com `pass`, TODO, placeholder, mock, stub), como hipótese e sem efeito na decisão.
 - Metodologia de mantenedor único (ADR 0010): sem períodos de espera nem aprovação comunitária, RFC opcional e ADR só para decisões relevantes e difíceis de reverter. Substitui o ADR 0003 e retira o ciclo obrigatório de RFC.
 - Definição do produto como CLI independente de agentes de IA, com integrações como complemento (ADR 0011, que substitui o ADR 0009), e `docs/produto.md` como fonte de verdade.
 - RFC 0001 (formato do produto) aceita com mudança: a CLI é o produto principal e a ordem é CLI utilizável primeiro. PA-01 a PA-08 e PA-13 a PA-15 decididas.
@@ -40,6 +44,7 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Alterado
 
+- Roadmap reordenado: a integridade da decisão (regra de aprovação) e a segurança básica da execução passam à frente de novas funcionalidades, seguidas da arquitetura de adaptadores por ecossistema. O endurecimento da decisão está em andamento no PR 10 e ainda não foi mesclado.
 - Documentação consolidada em torno de `docs/produto.md`: `README.md`, `README.en.md`, `ROADMAP.md` (agora por entregas da CLI), `PROGRESS.md` e o mapa de `docs/README.md` reescritos, e a especificação ajustada para deixar de falar em fase de especificação e em RFC obrigatória.
 - O projeto passa a se descrever como uma CLI em versão inicial (alpha), experimental e de nível consultivo local, e não mais como proposta em fase de especificação.
 - Página pública (`site/index.html`) deixa de dizer que não há código, comando ou instalação: passa a dizer fase de especificação com um protótipo experimental do motor, consultivo, sem pacote publicado e não pronto. Nova seção "Experimente o protótipo" (requisito, comando `npx` com o aviso de que ele executa código do repositório na máquina de quem roda, o que faz e os limites).

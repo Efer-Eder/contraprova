@@ -67,7 +67,7 @@ test('o node_modules do projeto original é ligado à cópia e continua intacto'
   const antes = hashDaArvore(projeto);
   const r = cliJson(['provar', projeto], { env });
   assert.equal(r.codigo, 0, r.stdout + r.stderr);
-  assert.equal(r.json.prova.resumo.detectadosNoTotal >= 1, true);
+  assert.equal(r.json.prova.resumo.detectados >= 1, true);
   assert.equal(hashDaArvore(projeto), antes, 'o node_modules ou o código original mudou');
   assert.ok(fs.existsSync(path.join(projeto, 'node_modules', 'dep', 'index.js')));
   assert.deepEqual(sobras(tmp), []);

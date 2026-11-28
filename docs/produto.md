@@ -39,23 +39,25 @@ A experiência que desejo, como referência:
 
 Os próprios agentes podem rodar a CLI dentro do fluxo deles. Os nomes `init` e `check` são referência da experiência, não obrigação de interface.
 
-Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` serão aceitos como sinônimos de `iniciar` e `verificar`. Hoje existem `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O comando `iniciar`, com os sinônimos `init` e `check`, está em implementação e ainda não existe. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
+Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`. Existem hoje `iniciar`, `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O `iniciar` grava `contraprova.json` (comando de teste e limites) e pode instalar a skill no projeto. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
 
 ## As 25 responsabilidades
 
 Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
 
-O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes; relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
+O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
 
-Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de placeholders, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, configuração por projeto, integração MCP e hooks.
+Em andamento: o endurecimento da regra de aprovação (integridade da decisão e segurança básica da execução) está sendo feito no PR 10 e ainda não está mesclado, então nada disso é descrito aqui como existente. A ordem das próximas entregas está no [ROADMAP.md](../ROADMAP.md).
+
+Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de dados fixados artificialmente, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, integração MCP e hooks.
 
 | # | Responsabilidade | Hoje |
 |---|---|---|
-| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes) |
+| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes, `iniciar`) |
 | 2 | Identificar funcionalidades implementadas e comportamentos esperados | não existe |
 | 3 | Diferenciar funcionalidades comprovadas de apenas declaradas | não existe |
-| 4 | Detectar implementações incompletas, simuladas ou fictícias | não existe |
-| 5 | Identificar funções vazias, placeholders, dados fixados artificialmente e comportamentos que só aparentam funcionar | não existe |
+| 4 | Detectar implementações incompletas, simuladas ou fictícias | parcial (sinais textuais: erro de "não implementado", TODO, placeholder, mock e stub fora dos testes) |
+| 5 | Identificar funções vazias, placeholders, dados fixados artificialmente e comportamentos que só aparentam funcionar | parcial (funções vazias exportadas e corpos só com `pass`; dados fixados não) |
 | 6 | Investigar possíveis alucinações técnicas | não existe |
 | 7 | Identificar referências a funções, métodos, bibliotecas, parâmetros e APIs inexistentes | não existe |
 | 8 | Detectar inconsistências entre documentação e implementação | não existe |
@@ -78,6 +80,17 @@ Não existe: geração de testes independentes, detecção de alucinação (APIs
 | 25 | Integrar-se futuramente a mecanismos protegidos de bloqueio de deploy | não existe |
 
 A classificação das linhas parciais é minha leitura do que o código faz hoje, conferida contra `motor/README.md`. Não a validei com medição, e a eficácia da própria CLI sobre projetos reais não foi medida.
+
+## Princípios de arquitetura
+
+São permanentes: não são funcionalidades e não mudam conforme o que já foi implementado.
+
+- **Independência de stack.** O núcleo não depende de linguagem, framework, arquitetura nem agente. Cada ecossistema entra por um adaptador. O que é desconhecido nunca é aprovado, e o relatório diz o que não pôde ser verificado. A ausência de mutantes válidos é falta de medição, não falta de qualidade.
+- **A decisão vale para um escopo declarado.** O relatório diz se a decisão cobre a alteração ou o projeto inteiro.
+- **Aprovado não é garantia de ausência de bugs.** Significa que, no que foi executado, nenhuma evidência contrária foi encontrada.
+- **Configuração local não reduz o critério em silêncio.** Se o `contraprova.json` ou uma opção da linha de comando afrouxa o critério de aprovação, isso aparece no relatório e a aprovação não é concedida por esse caminho.
+- **Isolamento se mede pelo que protege.** Arquivos, credenciais, processos, rede, bancos e serviços externos são tratados um a um, e o relatório diz o que cada modo protege e o que não protege. Uma cópia temporária ou um contêiner não são presumidos seguros.
+- **Hash não é proteção quando o agente controla o arquivo.** Um hash guardado no projeto detecta alteração, mas o agente que pode reescrever o arquivo pode reescrever o hash. Proteção independente exige uma referência fora do alcance dele.
 
 ## Independência dos testes
 
