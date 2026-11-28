@@ -218,5 +218,5 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 - O motor não inspeciona as regras de proteção do repositório (branch protegida, checks obrigatórios, quem pode contornar).
 - A comparação com `--base` não vê arquivos novos ainda não rastreados pelo git, e uma mudança legítima pode gerar suspeita.
 - Pastas chamadas `exemplos`, `examples` e `fixtures` ficam fora do inventário e da prova.
-- Verificado só no Windows 11 com Node 24 (201 testes, 0 falhas, 0 pulados, em 2026-11-28, depois dos adaptadores por ecossistema; Python 3.12 com pytest e Go 1.27 estavam instalados). Linux e macOS não foram verificados à mão: a esteira `.github/workflows/motor.yml` os cobre quando rodar num PR.
+- Verificado à mão no Windows 11 com Node 24 (202 testes, 0 falhas, 0 pulados, em 2026-11-28, depois dos adaptadores por ecossistema; Python 3.12 com pytest e Go 1.27 estavam instalados). A esteira `.github/workflows/motor.yml` rodou os mesmos testes em Ubuntu e Windows com Node 22 e 24 no PR 11, com Go instalado. macOS não foi verificado.
 - O motor não envia nada pela rede.
