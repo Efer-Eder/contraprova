@@ -17,7 +17,7 @@ I am a vibe coder: I use agents to build software and I do not master every area
 
 ## Project status
 
-**It is a CLI in an early version (alpha), experimental and at the local advisory level.** It recommends and prevents nothing. There is no npm package yet. It works today for Node.js and Python projects (others via `--comando`), and the analysis of tests and workflows is heuristic, so it can be wrong in both directions. Nothing here should be read as protection, a mature product, a deadline or a delivery promise.
+**It is a CLI in an early version (alpha), experimental and at the local advisory level.** It recommends and prevents nothing. There is no npm package yet. It works today for Node.js, Python and Go projects (others via `--comando`, without measuring the effectiveness of the tests), and the analysis of tests and workflows is heuristic, so it can be wrong in both directions. Nothing here should be read as protection, a mature product, a deadline or a delivery promise.
 
 ## How to use it now
 
@@ -36,7 +36,7 @@ Full commands, exit codes, reports and limits are in [motor/README.md](motor/REA
 
 ## What it does today
 
-- detects the ecosystem (Node.js or Python) and the test command;
+- detects the ecosystem (Node.js, Python or Go, each through an adapter) and the test command;
 - inventories tests, skipped tests and test files with no recognizable assertion;
 - runs the project tests for real and uses the result, instead of believing whoever says they passed;
 - introduces simple defects into a temporary copy of the project, to see whether the tests notice (the original project is not changed);

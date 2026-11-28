@@ -10,6 +10,11 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Adicionado
 
+- Arquitetura de adaptadores por ecossistema (`motor/src/ecossistemas/`): interface documentada, mascarador genérico de comentários e textos guiado pelo léxico de cada adaptador, registro e teste de contrato. Node.js e Python foram migrados sem mudar o comportamento, e entra o adaptador Go (`go test -v ./...`, inventário, trocas de operadores validadas, validação de sintaxe com `gofmt`, sinais de implementação incompleta). Incluir um ecossistema novo passa a ser criar um arquivo e registrá-lo.
+- Adaptador genérico: com `--comando` num ecossistema sem adaptador, o motor executa o comando e usa o código de saída. Testes que falham bloqueiam; testes que passam dão inconclusivo, porque não há como medir a eficácia (nunca aprovado). Ecossistemas como Rust, Java, .NET, PHP, Ruby, Dart, Swift, Elixir, Scala e C/C++ são reconhecidos só pelo nome do arquivo marcador.
+- Vários ecossistemas na mesma raiz e descoberta de unidades de monorepo (`workspaces`, `pnpm-workspace.yaml`, `go.work` e subpastas com `package.json`, `pyproject.toml` ou `go.mod` próprios): o relatório lista as unidades e diz quais ecossistemas reconhecidos não tiveram os testes executados. Execução separada por unidade ainda não existe.
+- Validação barata de sintaxe do defeito introduzido (`node --check`, compilação do Python sem gravar nada, `gofmt -e -l`): o defeito que nem compila é inválido sem rodar a suíte. Contagem de testes executados também para pytest, unittest, Go, jest e vitest, e o Python do `.venv` ou `venv` do projeto é usado no comando padrão.
+- Exemplos `go-correto`, `go-teste-fraco`, `multi-node-python`, `monorepo-simples` e `rust-desconhecido`, e o Go instalado nos testes da CI (`actions/setup-go` fixado por SHA).
 - Comando `iniciar` (sinônimo `init`): investiga o projeto sem executar nada dele, grava `contraprova.json` (esquema 1: comando de teste, tempo limite e mutantes) e, com `--com-skill` ou `--skill-claude`, copia a skill para o projeto. `check` passa a ser sinônimo de `verificar`.
 - `verificar` e `provar` leem o `contraprova.json` (a linha de comando tem prioridade). Arquivo inválido é erro de uso (saída 3), nunca é ignorado. O relatório registra a origem de cada valor e o sha256 do arquivo, e avisa que ele não é política protegida.
 - `comparar --base` trata como suspeita o enfraquecimento do `contraprova.json` (arquivo removido, comando trocado, menos mutantes, tempo limite abaixo da metade).
@@ -44,6 +49,7 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Alterado
 
+- A mensagem do `iniciar` para ecossistema não reconhecido passa a listar os adaptadores existentes (Node.js, Python e Go) e a citar o que foi reconhecido só pelo nome.
 - Roadmap reordenado: a integridade da decisão (regra de aprovação) e a segurança básica da execução passam à frente de novas funcionalidades, seguidas da arquitetura de adaptadores por ecossistema. O endurecimento da decisão está em andamento no PR 10 e ainda não foi mesclado.
 - Documentação consolidada em torno de `docs/produto.md`: `README.md`, `README.en.md`, `ROADMAP.md` (agora por entregas da CLI), `PROGRESS.md` e o mapa de `docs/README.md` reescritos, e a especificação ajustada para deixar de falar em fase de especificação e em RFC obrigatória.
 - O projeto passa a se descrever como uma CLI em versão inicial (alpha), experimental e de nível consultivo local, e não mais como proposta em fase de especificação.

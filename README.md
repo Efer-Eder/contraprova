@@ -15,7 +15,7 @@ Eu sou vibe coder: uso agentes para desenvolver e não domino todas as áreas pa
 
 ## Estado do projeto
 
-**É uma CLI em versão inicial (alpha), experimental e de nível consultivo local.** Ela recomenda, não impede nada. Ainda não há pacote no npm. Funciona hoje para projetos Node.js e Python (outros, via `--comando`), e a análise de testes e de workflows é heurística, podendo errar para os dois lados. Nada aqui deve ser lido como proteção, produto maduro, prazo ou promessa de entrega.
+**É uma CLI em versão inicial (alpha), experimental e de nível consultivo local.** Ela recomenda, não impede nada. Ainda não há pacote no npm. Funciona hoje para projetos Node.js, Python e Go (outros, via `--comando`, sem medir a eficácia dos testes), e a análise de testes e de workflows é heurística, podendo errar para os dois lados. Nada aqui deve ser lido como proteção, produto maduro, prazo ou promessa de entrega.
 
 ## Como usar agora
 
@@ -34,7 +34,7 @@ Comandos, códigos de saída, relatórios e limites completos em [motor/README.m
 
 ## O que faz hoje
 
-- detecta o ecossistema (Node.js ou Python) e o comando de teste;
+- detecta o ecossistema (Node.js, Python ou Go, cada um por um adaptador) e o comando de teste;
 - faz o inventário dos testes, dos testes ignorados e dos arquivos de teste sem asserção reconhecível;
 - executa os testes do projeto de verdade e usa o resultado, em vez de acreditar em quem diz que passaram;
 - introduz defeitos simples numa cópia temporária do projeto, para ver se os testes percebem (o projeto original não é alterado);

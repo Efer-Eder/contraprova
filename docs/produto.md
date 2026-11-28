@@ -45,7 +45,7 @@ Implementação adotada: os comandos canônicos continuam em português (`inicia
 
 Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
 
-O que existe hoje no motor: detecção de ecossistema Node.js e Python e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
+O que existe hoje no motor: detecção de ecossistema (Node.js, Python e Go, cada um por um adaptador) e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
 
 Em andamento: o endurecimento da regra de aprovação (integridade da decisão e segurança básica da execução) está sendo feito no PR 10 e ainda não está mesclado, então nada disso é descrito aqui como existente. A ordem das próximas entregas está no [ROADMAP.md](../ROADMAP.md).
 
@@ -53,7 +53,7 @@ Não existe: geração de testes independentes, detecção de alucinação (APIs
 
 | # | Responsabilidade | Hoje |
 |---|---|---|
-| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js e Python, comando de teste, inventário de testes, `iniciar`) |
+| 1 | Investigar projetos existentes e compreender sua estrutura | parcial (ecossistema Node.js, Python e Go, comando de teste, inventário de testes, `iniciar`) |
 | 2 | Identificar funcionalidades implementadas e comportamentos esperados | não existe |
 | 3 | Diferenciar funcionalidades comprovadas de apenas declaradas | não existe |
 | 4 | Detectar implementações incompletas, simuladas ou fictícias | parcial (sinais textuais: erro de "não implementado", TODO, placeholder, mock e stub fora dos testes) |
