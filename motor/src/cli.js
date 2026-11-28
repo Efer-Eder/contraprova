@@ -5,7 +5,8 @@ import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfi
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
 import { compararComBase as compararPadrao } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir } from './decidir.js';
-import { criarRegistrador, executar as executarPadrao, pythonDisponivel, testesExecutados } from './executar.js';
+import { criarRegistrador, executar as executarPadrao, montarAmbiente, pythonDisponivel, testesExecutados } from './executar.js';
+import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
@@ -40,9 +41,14 @@ Comandos:
 Opções:
   --comando "<cmd>"        Usa este comando de teste em vez do detectado.
   --tempo-limite <seg>     Tempo máximo de cada execução, em segundos (padrão 600).
-  --mutantes <n>           Quantidade de defeitos introduzidos na prova (padrão 10).
-  --sem-prova              Em "verificar", não faz a prova de eficácia (o relatório avisa).
-  --base <ref>             Referência git para a comparação.
+  --mutantes <n>           Quantidade de defeitos introduzidos na prova (padrão 10). Menos que o padrão
+                           reduz o critério e a decisão nunca é aprovada.
+  --sem-prova              Em "verificar", não faz a prova de eficácia. A decisão nunca é aprovada nesse caso
+                           (inconclusivo: verificação parcial).
+  --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem
+                           nos arquivos alterados em relação a ela.
+  --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
+                           lista permitida, mais as declaradas em "ambiente" no contraprova.json).
   --saida <dir>            Onde gravar o relatório (padrão: <projeto>/.contraprova).
   --json                   Imprime o relatório JSON no stdout.
   --forcar                 Em "iniciar", sobrescreve o contraprova.json e a skill que já existirem.
@@ -55,12 +61,16 @@ Opções:
 
 Decisões e códigos de saída (comando "verificar"):
   0 aprovado   1 bloqueado   2 inconclusivo   3 erro de uso
+  Aprovado exige: testes passaram, prova com critério padrão, todos os defeitos válidos detectados
+  (sobrevivente, tempo esgotado ou --sem-prova deixam inconclusivo) e nenhuma suspeita.
+  Falha de ambiente (dependência ausente) é inconclusivo, não bloqueado.
   "exceção autorizada" NÃO está implementada nesta versão.
   Qualquer erro interno do motor resulta em inconclusivo (2), nunca em aprovado.
   "investigar" e "esteira" saem com 0 e não emitem decisão.
 
-Limites: o código do projeto roda na sua máquina com as suas permissões, sem isolamento.
-Nada é enviado pela rede. A saída dos testes é gravada localmente em .contraprova/execucoes/.
+Limites: o código do projeto roda na sua máquina com as suas permissões, sem isolamento: tem acesso
+à rede, ao disco e a serviços. Filtrar o ambiente e não copiar .env reduz o risco, não o elimina.
+Nada é enviado pela rede pelo motor. A saída dos testes é gravada localmente em .contraprova/execucoes/.
 ${FRASE_DE_AUTORIDADE}
 `;
 
@@ -69,6 +79,7 @@ const OPCOES = {
   'tempo-limite': { type: 'string' },
   mutantes: { type: 'string' },
   'sem-prova': { type: 'boolean' },
+  'herdar-ambiente': { type: 'boolean' },
   base: { type: 'string' },
   saida: { type: 'string' },
   json: { type: 'boolean' },
@@ -197,7 +208,7 @@ function resolverPython(comando) {
 }
 
 async function executarTestes(d, ctx, comando, tempoLimiteMs) {
-  const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs });
+  const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs, ambiente: ctx.ambiente });
   const registro = ctx.registrador.registrar('testes', r);
   const pytestAusente = /No module named ['"]?pytest/i.test(r.saida) && /pytest/.test(comando);
   return {
@@ -210,6 +221,7 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs) {
     erroDeExecucao: r.erroDeExecucao,
     testesExecutados: testesExecutados(r.saida),
     pytestAusente,
+    falhaDeAmbiente: r.codigo !== 0 && !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao && !pytestAusente ? trechoDeFalhaDeAmbiente(r.saida) : null,
   };
 }
 
@@ -223,6 +235,7 @@ async function rodar(comando, v, dir, saida, d, io) {
   const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
   const base = v.base;
+  const ambiente = { herdar: Boolean(v['herdar-ambiente']), extras: doArquivo.ambiente ?? [] };
   if (comando === 'comparar' && !base) throw new ErroDeUso('O comando "comparar" exige --base <ref>.');
 
   const origemDe = (cli, arquivo) => (cli !== undefined ? 'linha de comando' : arquivo !== undefined ? NOME_DO_ARQUIVO : 'padrão do motor');
@@ -231,7 +244,8 @@ async function rodar(comando, v, dir, saida, d, io) {
     dir,
     nomeDoProjeto: path.basename(dir),
     versaoDoMotor: VERSAO,
-    opcoes: { comandoInformado: v.comando ?? null, tempoLimiteSegundos: tempoLimiteMs / 1000, mutantes: limite, semProva: provaDesligada, base: base ?? null },
+    opcoes: { comandoInformado: v.comando ?? null, tempoLimiteSegundos: tempoLimiteMs / 1000, mutantes: limite, semProva: provaDesligada, base: base ?? null, herdarAmbiente: ambiente.herdar },
+    ambiente,
     registros: [],
     provaDesligada,
     avisos: [],
@@ -244,11 +258,13 @@ async function rodar(comando, v, dir, saida, d, io) {
         tempoLimiteSegundos: { valor: tempoLimiteSegundos, origem: origemDe(v['tempo-limite'], doArquivo.tempoLimiteSegundos) },
         mutantes: { valor: limite, origem: origemDe(v.mutantes, doArquivo.mutantes) },
         comandoDeTeste: { valor: null, origem: 'nenhum' },
+        ambiente: { valor: doArquivo.ambiente ?? [], origem: doArquivo.ambiente ? NOME_DO_ARQUIVO : 'padrão do motor' },
       },
       aviso: arquivoDeConfig.existe ? AVISO_DE_EDICAO : null,
     };
   }
   if (executa) {
+    ctx.ambienteDoFilho = montarAmbiente(ambiente).descricao;
     ctx.registrador = criarRegistrador(saida);
     ctx.registros = ctx.registrador.registros;
   }
@@ -293,6 +309,8 @@ async function rodar(comando, v, dir, saida, d, io) {
       ctx.execucao = execucao;
     }
     const testesRodaram = execucao && !execucao.tempoEsgotado && !execucao.naoExecutavel && !execucao.erroDeExecucao && execucao.codigo === 0;
+    // A comparação vem antes da prova: com base, os defeitos caem nos arquivos alterados.
+    if (base) ctx.comparacao = d.compararComBase(dir, base);
     if (testesRodaram && !provaDesligada) {
       ctx.prova = await d.provar(dir, {
         comando: ctx.comandoUsado,
@@ -300,9 +318,11 @@ async function rodar(comando, v, dir, saida, d, io) {
         tempoLimiteMs,
         registrar: (tipo, r) => ctx.registrador.registrar(tipo, r),
         progresso,
+        ambiente,
+        arquivosAlterados: ctx.comparacao?.ok ? ctx.comparacao.arquivosDaAlteracao : null,
+        execucaoPrincipalPassou: true,
       });
     }
-    if (base) ctx.comparacao = d.compararComBase(dir, base);
     const r = decidir({
       investigacao: inv,
       execucao,
@@ -311,6 +331,7 @@ async function rodar(comando, v, dir, saida, d, io) {
       prova: ctx.prova,
       comparacao: ctx.comparacao,
       base,
+      origemDoOrcamento: origemDe(v.mutantes, doArquivo.mutantes),
     });
     Object.assign(ctx, r);
     codigo = CODIGO_DE_SAIDA[ctx.decisao];
@@ -326,6 +347,7 @@ async function rodar(comando, v, dir, saida, d, io) {
         tempoLimiteMs,
         registrar: (tipo, r) => ctx.registrador.registrar(tipo, r),
         progresso,
+        ambiente,
       });
       if (!ctx.prova.executada) {
         ctx.avisos.push(`A prova não pôde rodar: ${ctx.prova.motivoInconclusivo}`);
@@ -372,9 +394,15 @@ function linhasDeResumo(json, saida) {
   }
   if (json.prova?.executada) {
     const s = json.prova.resumo;
-    L.push(`Prova de eficácia: ${s.detectadosNoTotal} de ${s.total} defeitos introduzidos detectados, ${s.naoDetectados} não detectados, ${s.erros} com erro.`);
+    L.push(
+      `Prova de eficácia: ${s.detectados} de ${s.validos} defeitos válidos detectados, ${s.naoDetectados} não detectados, ` +
+        `${s.tempoEsgotado} por tempo esgotado (não comprovado), ${s.invalidos} inválidos (o código nem carregou), ${s.erros} com erro.`,
+    );
     for (const m of json.prova.mutantes.filter((x) => x.resultado === 'não detectado')) {
       L.push(`  - lacuna: ${m.arquivo}:${m.linha} (${m.troca})`);
+    }
+    for (const m of json.prova.mutantes.filter((x) => x.resultado === 'tempo esgotado')) {
+      L.push(`  - possível defeito detectado por travamento, não comprovado: ${m.arquivo}:${m.linha} (${m.troca})`);
     }
   } else if (json.prova?.motivoInconclusivo) {
     L.push(`Prova de eficácia não rodou: ${json.prova.motivoInconclusivo}`);
@@ -395,6 +423,7 @@ function linhasDeResumo(json, saida) {
   if (json.decisao) {
     L.push('', `Decisão: ${json.decisao.toUpperCase()}`);
     for (const m of json.motivos) L.push(`  - ${m}`);
+    L.push(`Escopo da decisão: ${json.escopo.descricao}.`);
     L.push(`O que não foi verificado: ${json.naoVerificado.length} item(ns), listados no relatório.`);
     if (json.prova && !json.prova.executada && json.prova.desligada) L.push('ATENÇÃO: a prova de eficácia foi desligada; a eficácia dos testes NÃO foi verificada.');
   }

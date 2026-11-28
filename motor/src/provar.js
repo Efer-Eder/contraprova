@@ -6,12 +6,15 @@ import {
   DIRS_IGNORADOS,
   EXT_CODIGO,
   ehArquivoDeTeste,
+  ehArquivoDeAmbiente,
   ehArquivoGerado,
   lerTexto,
   listarArquivos,
   mascararCodigo,
 } from './util.js';
 import { executar } from './executar.js';
+import { trechoDeDefeitoInvalido } from './classificar.js';
+import { PADROES } from './configuracao.js';
 
 const REGRAS_COMUNS = [
   { re: /===/g, para: '!==' },
@@ -103,6 +106,8 @@ export function selecionar(porArquivo, limite) {
   return escolhidos;
 }
 
+const NOTA_SEM_PONTOS = 'Os arquivos alterados em relação à base não têm pontos de mutação: a amostra vale para o projeto todo.';
+
 // Pastas de código-fonte reconhecidas na raiz do projeto.
 const PASTAS_DE_FONTE = ['src', 'lib', 'app'];
 // Pastas de utilitários: só recebem defeitos se faltar onde mais escolher.
@@ -127,7 +132,7 @@ function pacotePython(dir) {
  * - "projeto-inteiro": caso contrário, vale o projeto todo, mas scripts/, tools/ e bin/ só
  *   entram se faltar onde mais escolher.
  */
-export function coletarCandidatos(dir) {
+export function coletarCandidatos(dir, { arquivosAlterados = null } = {}) {
   const todos = new Map();
   for (const rel of listarArquivos(dir, DIRS_FORA_DO_INVENTARIO)) {
     if (!ehCodigoMutavel(rel)) continue;
@@ -135,6 +140,25 @@ export function coletarCandidatos(dir) {
     if (texto === null) continue;
     const lista = candidatosDoTexto(texto, rel.endsWith('.py'));
     if (lista.length > 0) todos.set(rel, lista);
+  }
+  let alteracaoSemPontos = false;
+  if (arquivosAlterados) {
+    const alterados = new Set(arquivosAlterados);
+    const noAlterado = new Map([...todos].filter(([rel]) => alterados.has(rel)));
+    if (noAlterado.size > 0) {
+      return {
+        porArquivo: noAlterado,
+        prioritarios: noAlterado,
+        escopo: {
+          regra: 'arquivos-alterados',
+          descricao: 'Defeitos só nos arquivos alterados em relação à base que têm pontos de mutação.',
+          pastas: [...new Set([...noAlterado.keys()].map(pastaDeCima))].sort(),
+          arquivos: [...noAlterado.keys()].sort(),
+          arquivosAlterados: alterados.size,
+        },
+      };
+    }
+    alteracaoSemPontos = true;
   }
   const reconhecidas = [...PASTAS_DE_FONTE.filter((p) => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isDirectory())];
   const pacote = pacotePython(dir);
@@ -151,6 +175,7 @@ export function coletarCandidatos(dir) {
         pastas,
         reconhecidas: [...reconhecidas].sort(),
         ignoradas: [...new Set([...todos.keys()].filter((r) => !dentro.has(r)).map(pastaDeCima))].sort(),
+        ...(alteracaoSemPontos ? { observacao: NOTA_SEM_PONTOS } : {}),
       },
     };
   }
@@ -168,6 +193,7 @@ export function coletarCandidatos(dir) {
       pastas: [...new Set([...todos.keys()].map(pastaDeCima))].sort(),
       reconhecidas: [...reconhecidas].sort(),
       despriorizadas: [...new Set([...todos.keys()].filter(apoio).map(pastaDeCima))].sort(),
+      ...(alteracaoSemPontos ? { observacao: NOTA_SEM_PONTOS } : {}),
     },
   };
 }
@@ -180,13 +206,25 @@ export function selecionarNoEscopo({ porArquivo, prioritarios }, limite) {
   return [...escolhidos, ...selecionar(resto, limite - escolhidos.length)];
 }
 
+/** Copia o projeto sem arquivos de ambiente (.env e .env.*); devolve o caminho relativo dos que ficaram de fora. */
 function copiarProjeto(origem, destino) {
+  const omitidos = [];
   fs.cpSync(origem, destino, {
     recursive: true,
     dereference: false,
     filter: (src) => {
       const base = path.basename(src);
       if (src !== origem && DIRS_IGNORADOS.has(base)) return false;
+      if (src !== origem && ehArquivoDeAmbiente(base)) {
+        try {
+          if (fs.lstatSync(src).isFile()) {
+            omitidos.push(path.relative(origem, src).split(path.sep).join('/'));
+            return false;
+          }
+        } catch {
+          return false;
+        }
+      }
       try {
         if (fs.lstatSync(src).isSymbolicLink()) return false;
       } catch {
@@ -195,6 +233,7 @@ function copiarProjeto(origem, destino) {
       return true;
     },
   });
+  return omitidos.sort();
 }
 
 function removerPasta(dir) {
@@ -227,24 +266,59 @@ function instalarGanchos() {
   }
 }
 
+const MENSAGEM_BASE_NA_COPIA =
+  'Os testes não passaram na cópia intacta do projeto, então não dá para atribuir uma falha a um defeito introduzido.';
+const MENSAGEM_REAGE_AO_AMBIENTE =
+  `Os testes passaram no projeto original, mas não passaram na cópia intacta usada pela prova: a suíte reage ao ambiente da prova, não ao código (por exemplo, ao caminho da pasta, a arquivos que não foram copiados ou a estado de execuções anteriores). ${MENSAGEM_BASE_NA_COPIA}`;
+const MENSAGEM_SENTINELA =
+  'O defeito sentinela (a cópia sem nenhuma mudança, regravada pelo mesmo caminho dos defeitos) não passou nos testes: a suíte reage ao ambiente da prova, não ao código. Nenhum resultado de defeito é confiável.';
+const MENSAGEM_BASE_NO_FIM =
+  'A execução base não passou mais no fim da prova (instabilidade dos testes ou efeito colateral de uma execução anterior): os resultados dos defeitos não são confiáveis.';
+
+const passou = (r) => !r.tempoEsgotado && !r.naoExecutavel && !r.erroDeExecucao && r.codigo === 0;
+
+/**
+ * Classifica a execução de um defeito introduzido. "detectado" só vale quando os testes falharam por
+ * comportamento; falha por não conseguir carregar o código é "inválido" (veja classificar.js).
+ */
+export function classificarExecucao(r, saidaDaBase, arquivo) {
+  if (r.tempoEsgotado) return { resultado: 'tempo esgotado' };
+  if (r.naoExecutavel || r.erroDeExecucao) return { resultado: 'erro' };
+  if (r.codigo === 0) return { resultado: 'não detectado' };
+  const trecho = trechoDeDefeitoInvalido(r.saida, saidaDaBase, arquivo);
+  if (trecho) return { resultado: 'inválido', motivoInvalido: trecho };
+  return { resultado: 'detectado' };
+}
+
 /**
  * Prova de eficácia: introduz defeitos simples, um por vez, numa CÓPIA do projeto
  * e vê se os testes falham. O projeto original nunca é alterado.
+ * Ordem das execuções: base (cópia intacta), sentinela (cópia regravada sem mudança), um defeito por vez
+ * e, no fim, a base de novo (se ela mudou de resultado, a prova é inválida).
  */
-export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, progresso }) {
+export async function provar(
+  dir,
+  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false },
+) {
   const resultado = {
     executada: false,
     motivoInconclusivo: null,
+    invalidaPor: null,
     candidatosEncontrados: 0,
     limiteSolicitado: limite,
+    orcamento: null,
     baseline: null,
+    sentinela: null,
+    baseFinal: null,
     mutantes: [],
     escopo: null,
+    arquivosDeAmbienteOmitidos: { total: 0, nomes: [] },
     diretorioTemporario: null,
     diretorioTemporarioRemovido: null,
   };
+  const exec = (cwd, tempo) => executar(comando, { cwd, tempoLimiteMs: tempo, ambiente });
 
-  const coleta = coletarCandidatos(dir);
+  const coleta = coletarCandidatos(dir, { arquivosAlterados });
   const porArquivo = coleta.porArquivo;
   resultado.escopo = coleta.escopo;
   resultado.candidatosEncontrados = [...porArquivo.values()].reduce((s, l) => s + l.length, 0);
@@ -253,6 +327,14 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
     return resultado;
   }
   const selecionados = selecionarNoEscopo(coleta, limite);
+  resultado.orcamento = {
+    solicitado: limite,
+    padrao: PADROES.mutantes,
+    candidatos: resultado.candidatosEncontrados,
+    utilizados: selecionados.length,
+    // Reduzido = menos defeitos do que o padrão usaria neste projeto. Se há menos pontos que o orçamento, usar todos não é redução.
+    reduzido: selecionados.length < Math.min(PADROES.mutantes, resultado.candidatosEncontrados),
+  };
 
   instalarGanchos();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contraprova-'));
@@ -261,7 +343,8 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
   resultado.diretorioTemporario = path.basename(tmp);
   try {
     const copia = path.join(tmp, 'projeto');
-    copiarProjeto(dir, copia);
+    const omitidos = copiarProjeto(dir, copia);
+    resultado.arquivosDeAmbienteOmitidos = { total: omitidos.length, nomes: omitidos };
     const nmOriginal = path.join(dir, 'node_modules');
     if (fs.existsSync(nmOriginal)) {
       fs.symlinkSync(
@@ -271,25 +354,47 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
       );
     }
 
-    const base = await executar(comando, { cwd: copia, tempoLimiteMs });
+    const base = await exec(copia, tempoLimiteMs);
     resultado.baseline = registrar('prova-base', base);
-    if (base.tempoEsgotado || base.naoExecutavel || base.erroDeExecucao || base.codigo !== 0) {
-      resultado.motivoInconclusivo =
-        'Os testes não passaram na cópia intacta do projeto, então não dá para atribuir uma falha a um defeito introduzido.';
+    if (!passou(base)) {
+      resultado.motivoInconclusivo = execucaoPrincipalPassou ? MENSAGEM_REAGE_AO_AMBIENTE : MENSAGEM_BASE_NA_COPIA;
       return resultado;
     }
-    resultado.executada = true;
 
     const tempoPorMutante = Math.min(tempoLimiteMs, base.duracaoMs * 3 + 10000);
     const textosOriginais = new Map();
     const raizReal = fs.realpathSync(copia);
+    const caminhoReal = (arquivo) => {
+      const real = fs.realpathSync(path.join(copia, ...arquivo.split('/')));
+      if (!real.startsWith(raizReal + path.sep)) throw new Error('Alvo de mutação fora da cópia.');
+      if (!textosOriginais.has(arquivo)) textosOriginais.set(arquivo, fs.readFileSync(real, 'utf8'));
+      return real;
+    };
+
+    // Sentinela: o mesmo caminho dos defeitos (regravar um arquivo e rodar), mas sem mudar nada.
+    progresso?.('Sentinela: regravando um arquivo sem mudar nada');
+    const arquivoSentinela = selecionados[0].arquivo;
+    const realSentinela = caminhoReal(arquivoSentinela);
+    let rs;
+    try {
+      fs.writeFileSync(realSentinela, textosOriginais.get(arquivoSentinela), 'utf8');
+      rs = await exec(copia, tempoPorMutante);
+    } finally {
+      fs.writeFileSync(realSentinela, textosOriginais.get(arquivoSentinela), 'utf8');
+    }
+    const regSentinela = registrar('sentinela', rs);
+    resultado.sentinela = { execucao: regSentinela.id, passou: passou(rs) };
+    if (!passou(rs)) {
+      resultado.motivoInconclusivo = MENSAGEM_SENTINELA;
+      return resultado;
+    }
+    resultado.executada = true;
+
     let n = 0;
     for (const c of selecionados) {
       n += 1;
       progresso?.(`Mutante ${n} de ${selecionados.length}: ${c.arquivo}:${c.linha}`);
-      const real = fs.realpathSync(path.join(copia, ...c.arquivo.split('/')));
-      if (!real.startsWith(raizReal + path.sep)) throw new Error('Alvo de mutação fora da cópia.');
-      if (!textosOriginais.has(c.arquivo)) textosOriginais.set(c.arquivo, fs.readFileSync(real, 'utf8'));
+      const real = caminhoReal(c.arquivo);
       const original = textosOriginais.get(c.arquivo);
       const mutado = aplicarMutacao(original, c);
       const m = {
@@ -307,17 +412,23 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
       m.linhaMutada = mutado.split('\n')[c.linha - 1].replace(/\r$/, '').trim();
       try {
         fs.writeFileSync(real, mutado, 'utf8');
-        const r = await executar(comando, { cwd: copia, tempoLimiteMs: tempoPorMutante });
+        const r = await exec(copia, tempoPorMutante);
         const reg = registrar(`mutante-${String(n).padStart(2, '0')}`, r);
         m.execucao = reg.id;
-        if (r.tempoEsgotado) m.resultado = 'tempo esgotado';
-        else if (r.naoExecutavel || r.erroDeExecucao) m.resultado = 'erro';
-        else if (r.codigo === 0) m.resultado = 'não detectado';
-        else m.resultado = 'detectado';
+        const { resultado: veredito, motivoInvalido } = classificarExecucao(r, base.saida, c.arquivo);
+        m.resultado = veredito;
+        if (motivoInvalido) m.motivoInvalido = motivoInvalido;
       } finally {
         fs.writeFileSync(real, original, 'utf8');
       }
     }
+
+    // A base de novo: se ela não passa mais, os resultados acima não são confiáveis.
+    progresso?.('Conferindo a execução base de novo');
+    const fim = await exec(copia, tempoLimiteMs);
+    const regFim = registrar('prova-base-final', fim);
+    resultado.baseFinal = { execucao: regFim.id, passou: passou(fim) };
+    if (!passou(fim)) resultado.invalidaPor = MENSAGEM_BASE_NO_FIM;
     return resultado;
   } finally {
     limpezas.delete(limpar);
@@ -330,16 +441,22 @@ export async function provar(dir, { comando, limite, tempoLimiteMs, registrar, p
   }
 }
 
+const RESULTADOS_VALIDOS = new Set(['detectado', 'não detectado', 'tempo esgotado']);
+
+/** Um defeito é válido quando o código chegou a rodar com ele (detectado, não detectado ou tempo esgotado). */
+export function ehMutanteValido(m) {
+  return RESULTADOS_VALIDOS.has(m.resultado);
+}
+
 export function resumirMutantes(mutantes) {
   const conta = (r) => mutantes.filter((m) => m.resultado === r).length;
-  const detectados = conta('detectado');
-  const esgotados = conta('tempo esgotado');
   return {
     total: mutantes.length,
-    detectados,
-    tempoEsgotado: esgotados,
+    validos: mutantes.filter(ehMutanteValido).length,
+    detectados: conta('detectado'),
+    tempoEsgotado: conta('tempo esgotado'),
     naoDetectados: conta('não detectado'),
+    invalidos: conta('inválido'),
     erros: conta('erro'),
-    detectadosNoTotal: detectados + esgotados,
   };
 }

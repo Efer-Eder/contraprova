@@ -12,6 +12,15 @@ export const DIRS_IGNORADOS = new Set([
   'build',
   'coverage',
   '.contraprova',
+  // Saídas de build de frameworks e pastas de dependências embutidas, tratadas como dist.
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.output',
+  '.parcel-cache',
+  'target',
+  'vendor',
 ]);
 
 // Pastas que costumam guardar exemplos e dados de apoio, não o projeto em si.
@@ -28,6 +37,15 @@ export function ehDirIgnorado(nome, ignorados = DIRS_IGNORADOS) {
 /** Arquivos gerados ou empacotados: *.min.js, *.bundle.js e *.map. */
 export function ehArquivoGerado(rel) {
   return /\.(?:min|bundle)\.[cm]?js$|\.map$/i.test(rel);
+}
+
+/**
+ * Arquivos de ambiente que costumam guardar segredos: .env e .env.* (por exemplo .env.local).
+ * Os modelos sem segredo (.env.example, .env.sample, .env.template) não entram.
+ */
+export function ehArquivoDeAmbiente(nome) {
+  if (!/^\.env(?:\..+)?$/i.test(nome)) return false;
+  return !/^\.env\.(?:example|sample|template)$/i.test(nome);
 }
 
 export const EXT_CODIGO = /\.(?:js|mjs|cjs|ts|jsx|tsx|py)$/;

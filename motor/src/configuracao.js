@@ -9,7 +9,7 @@ export const PADROES = { tempoLimiteSegundos: 600, mutantes: 10 };
 export const AVISO_DE_EDICAO =
   'O contraprova.json é editável por quem edita o projeto, inclusive o agente de IA. Ele ajusta o motor, não é política protegida e não impede nada.';
 
-const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes'];
+const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente'];
 
 export class ErroDeConfiguracao extends Error {}
 
@@ -52,6 +52,13 @@ export function validarConfiguracao(texto) {
     const m = dados.mutantes;
     if (typeof m !== 'number' || !Number.isInteger(m) || m <= 0) return { ok: false, erro: '"mutantes" precisa ser um inteiro maior que zero' };
     saida.mutantes = m;
+  }
+  if (dados.ambiente !== undefined) {
+    const a = dados.ambiente;
+    if (!Array.isArray(a) || a.some((n) => typeof n !== 'string' || !/^[A-Za-z_][A-Za-z0-9_()]*$/.test(n))) {
+      return { ok: false, erro: '"ambiente" precisa ser uma lista de nomes de variáveis (só os nomes, nunca os valores), por exemplo ["MINHA_VARIAVEL"]' };
+    }
+    saida.ambiente = [...new Set(a)];
   }
   return { ok: true, dados: saida };
 }

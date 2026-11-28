@@ -7,6 +7,10 @@ import { formatarDuracao } from './util.js';
 
 export const VERSAO_DO_ESQUEMA = 1;
 
+export const AVISO_DE_ISOLAMENTO =
+  'O código analisado continua rodando com as permissões do usuário, com acesso à rede, ao disco e a serviços. ' +
+  'Filtrar o ambiente e não copiar arquivos .env reduz o risco, não o elimina. Isto não é isolamento.';
+
 export function montarJson(c) {
   return {
     versaoDoEsquema: VERSAO_DO_ESQUEMA,
@@ -39,6 +43,15 @@ export function montarJson(c) {
       : { executada: false, desligada: Boolean(c.provaDesligada) },
     esteira: c.esteira ?? null,
     comparacao: c.comparacao ?? null,
+    escopo: c.escopo ?? null,
+    seguranca: c.ambienteDoFilho
+      ? {
+          isolamento: false,
+          aviso: AVISO_DE_ISOLAMENTO,
+          ambiente: c.ambienteDoFilho,
+          arquivosDeAmbienteOmitidos: c.prova?.arquivosDeAmbienteOmitidos ?? { total: 0, nomes: [] },
+        }
+      : null,
     decisao: c.decisao ?? null,
     motivos: c.motivos ?? [],
     naoVerificado: c.naoVerificado ?? [],
@@ -56,7 +69,7 @@ const ROTULO_DECISAO = {
 
 const EXPLICACAO_DECISAO = {
   aprovado:
-    'Os testes passaram e o motor conseguiu mostrar que eles são capazes de falhar. Isso vale só para o que foi executado, descrito abaixo.',
+    'Os testes passaram e todos os defeitos válidos introduzidos foram detectados. Isso vale só para o que foi executado, descrito abaixo.',
   bloqueado: 'Os testes do projeto rodaram e falharam. Enquanto isso não for corrigido, não há como dizer que o projeto funciona.',
   inconclusivo:
     'O motor não tem evidência suficiente para dizer que o projeto funciona. Inconclusivo não é aprovação: é falta de prova.',
@@ -70,7 +83,8 @@ export function montarMarkdown(r) {
   const L = [];
   L.push('# Relatório do Contraprova', '');
   if (r.decisao) {
-    L.push(`## Decisão: ${ROTULO_DECISAO[r.decisao]}`, '',EXPLICACAO_DECISAO[r.decisao], '');
+    L.push(`## Decisão: ${ROTULO_DECISAO[r.decisao]}`, '', EXPLICACAO_DECISAO[r.decisao], '');
+    if (r.escopo) L.push(`Escopo da decisão: ${r.escopo.descricao}.`, '');
   } else {
     L.push(`Comando executado: \`${r.comando}\`. Este comando não emite decisão.`, '');
   }
@@ -99,7 +113,7 @@ export function montarMarkdown(r) {
   if (r.prova?.executada) {
     const s = r.prova.resumo;
     verificado.push(
-      `Prova de eficácia: ${s.total} defeito(s) simples introduzido(s) numa cópia do projeto, um por vez. Detectados: ${s.detectados}; tempo esgotado (conta como detectado): ${s.tempoEsgotado}; não detectados: ${s.naoDetectados}; erros: ${s.erros}.`,
+      `Prova de eficácia: ${s.total} defeito(s) simples introduzido(s) numa cópia do projeto, um por vez. Válidos: ${s.validos}; detectados: ${s.detectados}; não detectados: ${s.naoDetectados}; tempo esgotado (não conta como detectado): ${s.tempoEsgotado}; inválidos (o código alterado nem carregou): ${s.invalidos}; erros: ${s.erros}.`,
     );
   }
   if (r.esteira) verificado.push(`Leitura dos workflows de publicação (heurística de texto): ${r.esteira.workflows.length} arquivo(s).`);
@@ -117,6 +131,15 @@ export function montarMarkdown(r) {
   }
   if (r.decisao === 'inconclusivo') {
     fazer.push('Resolva cada motivo listado acima e rode de novo. Não trate este resultado como aprovação.');
+  }
+  if (r.decisao === 'inconclusivo' && r.prova?.desligada) {
+    fazer.push('Rode sem --sem-prova: com a prova desligada a decisão nunca é aprovada.');
+  }
+  if (r.prova?.orcamento?.reduzido) {
+    fazer.push('Volte ao número padrão de defeitos (--mutantes 10 ou mais): com o critério reduzido a decisão nunca é aprovada.');
+  }
+  if (r.prova?.mutantes?.some((m) => m.resultado === 'tempo esgotado')) {
+    fazer.push('Para cada defeito que terminou por tempo esgotado, veja se é um laço infinito real que os testes deveriam pegar (por exemplo com um limite de tempo por teste).');
   }
   if (r.prova?.mutantes?.some((m) => m.resultado === 'não detectado')) {
     fazer.push('Para cada lacuna da prova de eficácia, decida se falta um teste ou se a alteração não muda o comportamento (equivalente).');
@@ -144,7 +167,8 @@ export function montarMarkdown(r) {
     const v = c.valores;
     L.push(`| comando de teste | ${v.comandoDeTeste.valor ? `\`${v.comandoDeTeste.valor}\`` : 'nenhum'} | ${v.comandoDeTeste.origem} |`);
     L.push(`| tempo limite (segundos) | ${v.tempoLimiteSegundos.valor} | ${v.tempoLimiteSegundos.origem} |`);
-    L.push(`| defeitos introduzidos | ${v.mutantes.valor} | ${v.mutantes.origem} |`, '');
+    L.push(`| defeitos introduzidos | ${v.mutantes.valor} | ${v.mutantes.origem} |`);
+    L.push(`| variáveis de ambiente extras | ${v.ambiente.valor.length ? v.ambiente.valor.map((n) => `\`${n}\``).join(', ') : 'nenhuma'} | ${v.ambiente.origem} |`, '');
     if (c.aviso) L.push(`**${c.aviso}**`, '');
   }
 
@@ -199,7 +223,24 @@ export function montarMarkdown(r) {
       L.push('| # | Arquivo e linha | Troca | Resultado |', '|---|---|---|---|');
       for (const m of r.prova.mutantes) L.push(`| ${m.id} | \`${m.arquivo}:${m.linha}\` | \`${m.troca.replace(/\|/g, '\\|')}\` | ${m.resultado} |`);
       L.push('');
+      const o = r.prova.orcamento;
+      if (o) {
+        L.push(
+          `Defeitos usados: ${o.utilizados} de ${o.candidatos} pontos possíveis (pedido: ${o.solicitado}; padrão: ${o.padrao}).${o.reduzido ? ' **Critério reduzido: a decisão nunca é aprovada.**' : ''}`,
+          '',
+        );
+      }
+      if (r.prova.sentinela) {
+        L.push(
+          `Sentinela (a cópia regravada sem nenhuma mudança): ${r.prova.sentinela.passou ? 'passou' : 'NÃO passou'}. ` +
+            `Execução base de novo no fim: ${r.prova.baseFinal ? (r.prova.baseFinal.passou ? 'passou' : 'NÃO passou') : 'não rodou'}.`,
+          '',
+        );
+      }
+      if (r.prova.invalidaPor) L.push(`**Prova invalidada:** ${r.prova.invalidaPor}`, '');
       const lacunas = r.prova.mutantes.filter((m) => m.resultado === 'não detectado');
+      const esgotados = r.prova.mutantes.filter((m) => m.resultado === 'tempo esgotado');
+      const invalidos = r.prova.mutantes.filter((m) => m.resultado === 'inválido');
       L.push('### Lacunas (defeitos que os testes não detectaram)', '');
       L.push(
         ...lista(
@@ -208,6 +249,26 @@ export function montarMarkdown(r) {
           ),
         ),
       );
+      if (esgotados.length > 0) {
+        L.push('### Tempo esgotado (possível defeito detectado por travamento, não comprovado)', '');
+        L.push(
+          ...lista(
+            esgotados.map(
+              (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.linhaOriginal}\` virou \`${m.linhaMutada}\` e a execução não terminou. Pode ser um laço infinito real, mas isso não conta como detectado.`,
+            ),
+          ),
+        );
+      }
+      if (invalidos.length > 0) {
+        L.push('### Inválidos (o código alterado nem carregou)', '');
+        L.push(
+          ...lista(
+            invalidos.map(
+              (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.troca}\`. Sinal na saída: \`${(m.motivoInvalido ?? '').replace(/\`/g, "'")}\`. Não conta a favor nem contra os testes.`,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -231,6 +292,26 @@ export function montarMarkdown(r) {
       }
       L.push('', ...r.comparacao.limites.map((l) => `- Limite: ${l}`), '');
     }
+  }
+
+  if (r.seguranca) {
+    const x = r.seguranca;
+    L.push('## Segurança desta execução', '', `**${x.aviso}**`, '');
+    L.push(
+      x.ambiente.modo === 'herdado'
+        ? '- Ambiente: o código do projeto herdou todo o ambiente do usuário (--herdar-ambiente), inclusive variáveis com chaves e tokens.'
+        : '- Ambiente: o código do projeto recebeu só a lista permitida de variáveis (caminhos, pastas temporárias, idioma) e as declaradas em "ambiente" no contraprova.json.',
+    );
+    if (x.ambiente.repassadosAlemDoPadrao.length > 0) {
+      L.push(`- Variáveis repassadas fora da lista padrão (só os nomes): ${x.ambiente.repassadosAlemDoPadrao.map((n) => `\`${n}\``).join(', ')}.`);
+    }
+    const o = x.arquivosDeAmbienteOmitidos;
+    L.push(
+      o.total > 0
+        ? `- Arquivos de ambiente não copiados para a pasta temporária da prova (${o.total}): ${o.nomes.map((n) => `\`${n}\``).join(', ')}. A execução principal dos testes roda no projeto original e enxerga esses arquivos.`
+        : '- Arquivos .env: nenhum foi omitido da cópia da prova (ou a prova não rodou).',
+      '',
+    );
   }
 
   if (r.execucoes.length > 0) {

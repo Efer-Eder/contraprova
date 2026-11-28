@@ -134,6 +134,8 @@ export function compararComBase(dir, base) {
     base,
     natureza: 'suspeitas por heurística textual sobre git diff, não condenações',
     arquivosAlterados: mudancas.length,
+    // Caminhos (relativos ao projeto) que existem na árvore de trabalho e mudaram em relação à base; a prova usa para escolher onde introduzir defeitos.
+    arquivosDaAlteracao: [...new Set(mudancas.filter((m) => m.status !== 'D').map((m) => m.novo))].sort(),
     suspeitas,
     limites: [
       'Arquivos novos ainda não rastreados pelo git não aparecem no diff.',

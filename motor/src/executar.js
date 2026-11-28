@@ -5,13 +5,64 @@ import { sha256 } from './util.js';
 
 const LIMITE_DE_SAIDA = 20 * 1024 * 1024;
 
-function ambienteDoFilho() {
-  const env = { ...process.env };
+/**
+ * Variáveis de ambiente repassadas por padrão ao código do projeto (nomes em maiúsculas; no Windows os
+ * nomes não diferenciam maiúsculas). Cada grupo existe porque as ferramentas de teste não funcionam sem ele:
+ * - achar programas e a pasta do sistema: PATH, PATHEXT, SYSTEMROOT, WINDIR, COMSPEC, SYSTEMDRIVE, OS;
+ * - pastas temporárias e do usuário (cache do npm, do Python e do git): TEMP, TMP, TMPDIR, HOME, USERPROFILE,
+ *   APPDATA, LOCALAPPDATA, HOMEDRIVE, HOMEPATH, PROGRAMDATA, PROGRAMFILES (e variantes), ALLUSERSPROFILE, PUBLIC;
+ * - arquitetura e CPUs (o Node e o Python consultam no Windows): PROCESSOR_ARCHITECTURE, NUMBER_OF_PROCESSORS;
+ * - idioma, fuso e terminal: LANG, LANGUAGE, LC_*, TZ, TERM, SHELL;
+ * - ambiente virtual do Python: VIRTUAL_ENV, CONDA_PREFIX (o PATH já aponta para ele; algumas ferramentas conferem);
+ * - CI: muda o comportamento de várias ferramentas (cores, modo interativo) e não é segredo.
+ * Ficam de fora de propósito: NODE_OPTIONS (pode injetar código com --require), PYTHONPATH, NODE_PATH,
+ * npm_config_* (pode guardar token de registro), proxies (podem ter usuário e senha) e tudo que o usuário
+ * guardou para outros fins (chaves, tokens, senhas, AWS_*, GITHUB_*). Para repassar algo, declare o nome em
+ * "ambiente" no contraprova.json ou use --herdar-ambiente.
+ */
+export const AMBIENTE_PADRAO = [
+  'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'SYSTEMDRIVE', 'OS',
+  'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOMEDRIVE', 'HOMEPATH',
+  'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMMONPROGRAMFILES',
+  'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'ALLUSERSPROFILE', 'PUBLIC',
+  'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS',
+  'LANG', 'LANGUAGE', 'TZ', 'TERM', 'SHELL',
+  'VIRTUAL_ENV', 'CONDA_PREFIX',
+  'CI',
+];
+const PADRAO = new Set(AMBIENTE_PADRAO);
+
+function ehDoPadrao(nome) {
+  const n = nome.toUpperCase();
+  return PADRAO.has(n) || n.startsWith('LC_');
+}
+
+/**
+ * Monta o ambiente do processo filho. Por padrão só passa a lista permitida mais os nomes declarados em
+ * "extras" (nomes, nunca valores). Com herdar, passa tudo. Devolve também a descrição para o relatório.
+ */
+export function montarAmbiente({ herdar = false, extras = [] } = {}) {
+  const fonte = process.env;
+  const env = {};
+  const extrasMaiusculos = new Set(extras.map((e) => e.toUpperCase()));
+  for (const [nome, valor] of Object.entries(fonte)) {
+    if (herdar || ehDoPadrao(nome)) {
+      env[nome] = valor;
+    } else if (extrasMaiusculos.has(nome.toUpperCase())) {
+      env[nome] = valor;
+    }
+  }
   // Sem isso, um "node --test" aninhado se confunde com o executor de testes que chamou o motor.
   delete env.NODE_TEST_CONTEXT;
   env.PYTHONDONTWRITEBYTECODE = '1';
   env.NPM_CONFIG_UPDATE_NOTIFIER = 'false';
-  return env;
+  return {
+    env,
+    descricao: {
+      modo: herdar ? 'herdado' : 'filtrado',
+      repassadosAlemDoPadrao: herdar ? [] : [...new Set(extras.filter((e) => !ehDoPadrao(e)))].sort(),
+    },
+  };
 }
 
 function encerrarArvore(filho) {
@@ -39,7 +90,7 @@ function pareceComandoInexistente(codigo, saida) {
  * Executa um comando de shell com tempo limite. Nunca lança: falhas viram campos do resultado.
  * Esse é o único ponto em que o motor roda código do projeto.
  */
-export function executar(comando, { cwd, tempoLimiteMs }) {
+export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
   return new Promise((resolver) => {
     const inicio = Date.now();
     const pedacos = [];
@@ -84,7 +135,7 @@ export function executar(comando, { cwd, tempoLimiteMs }) {
       filho = spawn(comando, {
         cwd,
         shell: true,
-        env: ambienteDoFilho(),
+        env: montarAmbiente(ambiente).env,
         windowsHide: true,
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
