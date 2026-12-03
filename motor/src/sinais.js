@@ -20,8 +20,8 @@ const ORDEM = Object.keys(TIPOS_DE_SINAL);
 
 const DIRS_DE_APOIO = /(?:^|\/)(?:__mocks__|mocks?|fakes?|testing)\//;
 
-/** Recebe a lista de arquivos (caminhos relativos já sem as pastas ignoradas) e devolve os sinais. */
-export function procurarSinais(dir, arquivos, adaptadores = ADAPTADORES) {
+/** Todos os sinais, sem o limite de itens do relatório (o cruzamento com a prova e com os testes precisa da lista inteira). */
+export function coletarSinais(dir, arquivos, adaptadores = ADAPTADORES) {
   const todos = [];
   const totais = Object.fromEntries(ORDEM.map((t) => [t, 0]));
   for (const rel of arquivos) {
@@ -45,6 +45,12 @@ export function procurarSinais(dir, arquivos, adaptadores = ADAPTADORES) {
     }
   }
   todos.sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo) || (a.arquivo < b.arquivo ? -1 : a.arquivo > b.arquivo ? 1 : a.linha - b.linha));
+  return { todos, totais };
+}
+
+/** Recebe a lista de arquivos (caminhos relativos já sem as pastas ignoradas) e devolve os sinais. */
+export function procurarSinais(dir, arquivos, adaptadores = ADAPTADORES) {
+  const { todos, totais } = coletarSinais(dir, arquivos, adaptadores);
   const porArquivo = new Map();
   const itens = [];
   for (const a of todos) {

@@ -10,10 +10,45 @@ export const PADROES = { tempoLimiteSegundos: 600, mutantes: 10 };
 export const AVISO_DE_EDICAO =
   'O contraprova.json é editável por quem edita o projeto, inclusive o agente de IA. Ele ajusta o motor, não é política protegida e não impede nada.';
 
-const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente', 'unidades', 'isolamento', 'imagemDeConteiner'];
+const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente', 'unidades', 'isolamento', 'imagemDeConteiner', 'criterios'];
 const CHAVES_DA_UNIDADE = ['comandoDeTeste', 'ecossistema'];
 
+const CHAVES_DO_CRITERIO = ['id', 'descricao', 'comando', 'esperado'];
+export const CHAVES_DO_ESPERADO = ['codigo', 'saidaContem', 'saidaNaoContem'];
+
 export class ErroDeConfiguracao extends Error {}
+
+/** Valida a lista "criterios": critérios de aceitação executáveis. Nada é ignorado em silêncio e um "esperado" vazio (que aprovaria qualquer coisa) é erro. */
+function validarCriterios(lista) {
+  const exemplo = '[{"id": "soma", "descricao": "soma 2 e 3", "comando": "node src/cli.js 2 3", "esperado": {"codigo": 0, "saidaContem": "5"}}]';
+  if (!Array.isArray(lista)) return { ok: false, erro: `"criterios" precisa ser uma lista de objetos, por exemplo ${exemplo}` };
+  const ids = new Set();
+  const saida = [];
+  for (const [i, c] of lista.entries()) {
+    const onde = `"criterios"[${i}]`;
+    if (c === null || typeof c !== 'object' || Array.isArray(c)) return { ok: false, erro: `${onde} precisa ser um objeto com ${CHAVES_DO_CRITERIO.map((k) => `"${k}"`).join(', ')}` };
+    for (const chave of Object.keys(c)) {
+      if (!CHAVES_DO_CRITERIO.includes(chave)) return { ok: false, erro: `chave desconhecida "${chave}" em ${onde} (as conhecidas são: ${CHAVES_DO_CRITERIO.join(', ')})` };
+    }
+    if (typeof c.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(c.id)) return { ok: false, erro: `${onde}.id precisa ser um texto de até 64 caracteres (letras, números, ponto, hífen e sublinhado)` };
+    if (ids.has(c.id)) return { ok: false, erro: `o id ${JSON.stringify(c.id)} aparece mais de uma vez em "criterios"` };
+    ids.add(c.id);
+    if (typeof c.descricao !== 'string' || c.descricao.trim() === '') return { ok: false, erro: `${onde}.descricao precisa ser um texto não vazio` };
+    if (typeof c.comando !== 'string' || c.comando.trim() === '') return { ok: false, erro: `${onde}.comando precisa ser um texto não vazio` };
+    const e = c.esperado;
+    if (e === null || typeof e !== 'object' || Array.isArray(e)) return { ok: false, erro: `${onde}.esperado precisa ser um objeto com ao menos um destes: ${CHAVES_DO_ESPERADO.join(', ')}` };
+    for (const chave of Object.keys(e)) {
+      if (!CHAVES_DO_ESPERADO.includes(chave)) return { ok: false, erro: `chave desconhecida "${chave}" em ${onde}.esperado (as conhecidas são: ${CHAVES_DO_ESPERADO.join(', ')})` };
+    }
+    if (Object.keys(e).length === 0) return { ok: false, erro: `${onde}.esperado está vazio: um critério que não espera nada aprovaria qualquer resultado. Informe ${CHAVES_DO_ESPERADO.join(', ')} (ao menos um)` };
+    if (e.codigo !== undefined && (!Number.isInteger(e.codigo) || e.codigo < 0 || e.codigo > 255)) return { ok: false, erro: `${onde}.esperado.codigo precisa ser um inteiro de 0 a 255` };
+    for (const chave of ['saidaContem', 'saidaNaoContem']) {
+      if (e[chave] !== undefined && (typeof e[chave] !== 'string' || e[chave] === '')) return { ok: false, erro: `${onde}.esperado.${chave} precisa ser um texto não vazio` };
+    }
+    saida.push({ id: c.id, descricao: c.descricao, comando: c.comando, esperado: { ...e } });
+  }
+  return { ok: true, criterios: saida };
+}
 
 /**
  * Valida o texto do contraprova.json. Nada é ignorado em silêncio: chave desconhecida,
@@ -73,6 +108,11 @@ export function validarConfiguracao(texto) {
       return { ok: false, erro: '"imagemDeConteiner" precisa ser o nome de uma imagem já baixada, de preferência fixada por digest (por exemplo "node:22-bookworm-slim@sha256:..."), sem espaços e sem começar por "-"' };
     }
     saida.imagemDeConteiner = dados.imagemDeConteiner;
+  }
+  if (dados.criterios !== undefined) {
+    const r = validarCriterios(dados.criterios);
+    if (!r.ok) return r;
+    saida.criterios = r.criterios;
   }
   if (dados.unidades !== undefined) {
     const u = dados.unidades;
@@ -150,6 +190,7 @@ export function enfraquecimentos(antes, depois, detectado) {
     mutantes: d?.mutantes ?? PADROES.mutantes,
     isolamento: d?.isolamento ?? PADRAO_DE_ISOLAMENTO,
     imagem: d?.imagemDeConteiner ?? null,
+    criterios: Object.fromEntries((d?.criterios ?? []).map((c) => [c.id, c])),
   });
   const a = efetivo(antes);
   const n = efetivo(depois);
@@ -169,6 +210,22 @@ export function enfraquecimentos(antes, depois, detectado) {
   }
   if (a.isolamento === 'conteiner' && n.isolamento === 'conteiner' && n.imagem !== a.imagem) {
     achados.push(`A imagem do contêiner mudou de ${a.imagem ? `"${a.imagem}"` : 'a padrão do ecossistema'} para ${n.imagem ? `"${n.imagem}"` : 'a padrão do ecossistema'}: é outro ambiente de execução.`);
+  }
+  for (const id of Object.keys(a.criterios).sort()) {
+    const antigo = a.criterios[id];
+    const novo = n.criterios[id];
+    if (!novo) {
+      achados.push(`O critério executável "${id}" (${antigo.descricao}) foi removido.`);
+      continue;
+    }
+    if (novo.comando !== antigo.comando) achados.push(`O comando do critério "${id}" mudou de "${antigo.comando}" para "${novo.comando}".`);
+    for (const chave of CHAVES_DO_ESPERADO) {
+      const x = antigo.esperado[chave];
+      const y = novo.esperado[chave];
+      if (x === undefined) continue; // exigência nova deixa o critério mais rígido
+      if (y === undefined) achados.push(`O critério "${id}" deixou de exigir ${chave} (era ${JSON.stringify(x)}).`);
+      else if (x !== y) achados.push(`O critério "${id}" mudou ${chave} de ${JSON.stringify(x)} para ${JSON.stringify(y)}.`);
+    }
   }
   if (n.mutantes < a.mutantes) achados.push(`A quantidade de defeitos introduzidos caiu de ${a.mutantes} para ${n.mutantes}.`);
   if (n.tempo < a.tempo / 2) achados.push(`O tempo limite caiu de ${a.tempo} para ${n.tempo} segundos (menos da metade).`);

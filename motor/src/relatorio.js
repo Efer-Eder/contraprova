@@ -52,6 +52,7 @@ export function montarJson(c) {
     comparacao: c.comparacao ?? null,
     linhaDeBase: c.linhaDeBase ?? null,
     baseEscolhida: c.baseEscolhida ?? null,
+    independentes: c.independentes ?? null,
     projetoInteiro: c.projetoInteiro ?? null,
     escopo: c.escopo ?? null,
     isolamento: c.isolamentoRelatorio ?? null,
@@ -129,6 +130,59 @@ function secaoDeIsolamento(i) {
   L.push('### O que o modo protege e o que não protege', '', '| Item | Protegido? | Como | Medição |', '|---|---|---|---|');
   for (const t of i.tabela) L.push(`| ${t.item} | ${t.protegido} | ${t.como} | ${t.medicao} |`);
   L.push('', 'A coluna "Medição" diz o que foi medido por teste do motor (a sonda em `motor/exemplos/isolamento-sonda`, rodada por `motor/testes/isolamento.test.js`) e o que vale só pelo desenho do modo. Medido num ambiente de teste não é medido neste computador.', '');
+  return L;
+}
+
+const ROTULO_DO_NIVEL = { suspeita: 'suspeita', observacao: 'observação' };
+
+/** Seção "Verificações independentes": achados, critérios executáveis e testes gerados (hipótese), cada um com a evidência. */
+function secaoDeIndependentes(ind) {
+  const L = ['## Verificações independentes', '', `Natureza: ${ind.natureza}`, ''];
+  if (ind.foco) L.push(`Foco: ${ind.foco.motivo} (${ind.foco.arquivos.length} arquivo(s)).`, '');
+  L.push(`Achados: ${ind.suspeitas} suspeita(s) e ${ind.observacoes} observação(ões). Suspeita deixa a decisão inconclusiva; observação não muda a decisão.`, '');
+  if (ind.achados.length === 0) L.push('Nenhum achado pelas regras desta versão. Isso não prova que as dependências, a documentação e o código estejam certos.', '');
+  for (const a of ind.achados) {
+    L.push(`- **${ROTULO_DO_NIVEL[a.nivel]}, ${a.tipo}** em \`${a.arquivo}${a.linha ? `:${a.linha}` : ''}\`: ${a.descricao}`);
+    for (const e of a.evidencia ?? []) L.push(`  - \`${String(e).replace(/`/g, "'")}\``);
+  }
+  if (ind.achados.length > 0) L.push('');
+  if (ind.dependencias.go.length > 0) {
+    L.push('### Go', '', '| Módulo | Ferramenta | Código de saída | Resultado |', '|---|---|---|---|');
+    for (const g of ind.dependencias.go) L.push(`| \`${g.modulo}\` | \`${g.comando}\` | ${g.codigoDeSaida ?? '-'} | ${g.situacao} |`);
+    L.push('');
+  }
+  if (ind.dependencias.registro) {
+    const reg = ind.dependencias.registro;
+    L.push('### Registro do npm (--consultar-registro)', '');
+    if (reg.respostas.length === 0) L.push(reg.observacao ?? 'Nenhuma consulta feita.', '');
+    else {
+      L.push('| Pacote | Existe | Código | Resposta |', '|---|---|---|---|');
+      for (const r of reg.respostas) L.push(`| \`${r.pacote}\` | ${r.existe === true ? 'sim' : r.existe === false ? 'não (404)' : 'sem resposta conclusiva'} | ${r.codigoDeSaida ?? '-'} | \`${r.resposta.replace(/\s+/g, ' ').replace(/[`|]/g, "'").slice(0, 120)}\` |`);
+      L.push('');
+    }
+  }
+  const c = ind.criterios;
+  if (c.total > 0) {
+    L.push('### Critérios de aceitação executáveis', '', `**${c.aviso}**`, '');
+    L.push('| Critério | Comando | Esperado | Resultado | Execução |', '|---|---|---|---|---|');
+    const rotulo = { passou: 'passou', falhou: 'FALHOU', 'nao-rodou': 'não rodou' };
+    for (const r of c.resultados) {
+      const e = Object.entries(r.esperado).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ');
+      L.push(`| \`${r.id}\`: ${r.descricao.replace(/\|/g, '/')} | \`${r.comando.replace(/\|/g, '/')}\` | ${e.replace(/\|/g, '/')} | ${rotulo[r.situacao]}: ${r.motivo.replace(/\|/g, '/')} | ${r.execucao ?? '-'} |`);
+    }
+    L.push('');
+  }
+  const g = ind.gerador;
+  if (g) {
+    L.push('### Testes gerados por IA (hipótese, não evidência)', '', `**${g.aviso}**`, '');
+    L.push(`- Comando do gerador: \`${g.comando}\`.`, `- Resultado: ${g.situacao}. ${g.motivo}.`);
+    if (g.entrada) L.push(`- Entrada enviada por stdin (${g.entrada.bytes} bytes): ${g.entrada.criterios} critério(s), ${g.entrada.documentos.length} documento(s) (${g.entrada.documentos.join(', ') || 'nenhum'}), assinaturas públicas de ${g.entrada.arquivosComAssinaturas} arquivo(s). O corpo das funções não é enviado.`);
+    if (g.arquivos.length > 0) L.push(`- Arquivos recebidos: ${g.arquivos.map((a) => `\`${a}\``).join(', ')}.`);
+    if (g.rejeitados.length > 0) L.push(`- Rejeitados: ${g.rejeitados.join('; ')}.`);
+    if (g.comandoDosTestes) L.push(`- Comando que rodou os testes gerados, numa cópia do projeto: \`${g.comandoDosTestes}\`.`);
+    L.push('');
+  }
+  L.push(...ind.limites.map((l) => `- Limite: ${l}`), '');
   return L;
 }
 
@@ -376,6 +430,12 @@ export function montarMarkdown(r) {
   if (r.comparacao?.ok && r.comparacao.suspeitas.length > 0) {
     fazer.push('Revise cada suspeita de enfraquecimento de testes: algumas podem ser mudanças legítimas, e quem decide é uma pessoa.');
   }
+  if (r.independentes?.suspeitas > 0) {
+    fazer.push('Revise cada suspeita das verificações independentes: dependência importada e não declarada, import para arquivo inexistente, implementação simulada sem prova e dado fixado podem ser trabalho que só parece pronto.');
+  }
+  if (r.independentes?.criterios.resultados.some((x) => x.situacao === 'falhou')) {
+    fazer.push('Um critério de aceitação executável falhou: o comportamento exigido pela especificação não foi entregue. Corrija o código; não afrouxe o critério.');
+  }
   if (inv?.sinais?.total > 0) {
     fazer.push('Olhe os sinais de implementação incompleta ou simulada: funções vazias, "não implementado", marcadores e dados de mentira em código de produção podem ser trabalho que só parece pronto.');
   }
@@ -401,6 +461,7 @@ export function montarMarkdown(r) {
       const porUnidade = Object.entries(v.unidades.valor).map(([c, x]) => `\`${c}\`: \`${x.comandoDeTeste}\``).join('; ');
       L.push(`| comando por unidade | ${porUnidade} | ${v.unidades.origem} |`);
     }
+    if (v.criterios) L.push(`| critérios de aceitação executáveis | ${v.criterios.valor.map((n) => `\`${n}\``).join(', ')} | ${v.criterios.origem} |`);
     L.push(`| variáveis de ambiente extras | ${v.ambiente.valor.length ? v.ambiente.valor.map((n) => `\`${n}\``).join(', ') : 'nenhuma'} | ${v.ambiente.origem} |`, '');
     if (c.aviso) L.push(`**${c.aviso}**`, '');
   }
@@ -473,6 +534,8 @@ export function montarMarkdown(r) {
       L.push('', ...r.comparacao.limites.map((l) => `- Limite: ${l}`), '');
     }
   }
+
+  if (r.independentes) L.push(...secaoDeIndependentes(r.independentes));
 
   if (r.seguranca) {
     const x = r.seguranca;
