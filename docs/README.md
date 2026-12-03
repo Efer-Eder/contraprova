@@ -11,7 +11,7 @@ Segue o [Diátaxis](https://diataxis.fr/), que separa a documentação em tutori
 | Quadrante | Para quê | Estado hoje | Onde |
 |---|---|---|---|
 | Tutoriais | Aprender fazendo, por um percurso guiado | Vazio: a CLI ainda é alpha e está mudando | Nenhum |
-| Guias práticos | Resolver uma tarefa concreta | Parcial | [README da raiz](../README.md), [agentes](agentes/README.md), [publicar a página](publicar-pagina.md) |
+| Guias práticos | Resolver uma tarefa concreta | Parcial | [README da raiz](../README.md), [testes escritos por agente](guias/testes-escritos-por-agente.md), [agentes](agentes/README.md), [publicar a página](publicar-pagina.md) |
 | Referência | Consultar fatos | Preenchido | [motor/README.md](../motor/README.md), [especificacao](especificacao/README.md), [perguntas em aberto](perguntas-em-aberto.md) |
 | Explicação | Entender o porquê | Preenchido | [produto](produto.md), [manifesto](manifesto.md), [pesquisa](pesquisa/README.md), [ADRs](adr/README.md) |
 
@@ -34,6 +34,10 @@ Segue o [Diátaxis](https://diataxis.fr/), que separa a documentação em tutori
 - [especificacao/fluxo-de-uso.md](especificacao/fluxo-de-uso.md): os 14 passos do fluxo, com diagrama.
 - [especificacao/nao-objetivos.md](especificacao/nao-objetivos.md): o que o projeto não é.
 - [especificacao/glossario.md](especificacao/glossario.md): termos do manifesto.
+
+### Guias
+
+- [guias/testes-escritos-por-agente.md](guias/testes-escritos-por-agente.md): deixar o agente escrever testes novos sem afrouxar os existentes (linha de base, regras do Claude Code, instruções, `aceitar`).
 
 ### Página do projeto
 

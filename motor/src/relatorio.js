@@ -46,6 +46,7 @@ export function montarJson(c) {
       : { executada: false, desligada: Boolean(c.provaDesligada) },
     esteira: c.esteira ?? null,
     comparacao: c.comparacao ?? null,
+    linhaDeBase: c.linhaDeBase ?? null,
     escopo: c.escopo ?? null,
     seguranca: c.ambienteDoFilho
       ? {
@@ -408,6 +409,7 @@ export function montarMarkdown(r) {
       L.push(`Não foi possível: ${r.comparacao.erro}`, '');
     } else {
       L.push(`Natureza: ${r.comparacao.natureza}.`, '');
+      if (r.linhaDeBase) L.push(`Base: ${r.linhaDeBase.explicacao}.`, '');
       if (r.comparacao.suspeitas.length === 0) L.push('Nenhuma suspeita encontrada pelas regras desta versão.', '');
       for (const s of r.comparacao.suspeitas) {
         L.push(`- \`${s.arquivo}\`: ${s.descricao}`);

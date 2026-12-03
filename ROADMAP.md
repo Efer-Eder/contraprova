@@ -54,7 +54,8 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver iso
 
 ### 4. Foco na alteração (R11, R17, R20)
 
-- [ ] Escolha automática da base git, transparente e verificável: o relatório diz qual base, por quê e como trocar.
+- [x] Linha de base local gravada pelo `iniciar` (`refs/contraprova/base`), usada pelo `verificar` sem `--base`, com o relatório dizendo a base, o motivo e como trocar; mais regras de permissão do Claude Code e instruções no `AGENTS.md` contra afrouxar testes existentes, e o comando `aceitar` (passo da pessoa). Consultivo: veja o [guia](docs/guias/testes-escritos-por-agente.md).
+- [ ] Escolha automática da base git para projetos que não passaram pelo `iniciar` (hoje só a linha de base gravada pelo `iniciar` é usada sozinha).
 - [ ] Mutantes nas linhas alteradas.
 - [ ] Aprovação da alteração separada da avaliação do projeto inteiro.
 

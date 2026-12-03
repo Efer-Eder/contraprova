@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfiguracao, montarConfiguracao } from './configuracao.js';
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
@@ -14,21 +15,27 @@ import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resum
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
 import { formatarDuracao, lerTexto } from './util.js';
+import { REF_BASE, aplicarInstrucoes, aplicarTravaClaude, descreverBaseAutomatica, efetivarAceite, gravarLinhaDeBase, lerLinhaDeBase, lerTrava, prepararAceite, registrarBaseNaTrava } from './trava.js';
 
 const VERSAO = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
-const COMANDOS = ['iniciar', 'investigar', 'verificar', 'provar', 'esteira', 'comparar'];
+const COMANDOS = ['iniciar', 'aceitar', 'investigar', 'verificar', 'provar', 'esteira', 'comparar'];
 const SINONIMOS = { init: 'iniciar', check: 'verificar' };
 const ORIGEM_DA_SKILL = new URL('../../skills/contraprova/SKILL.md', import.meta.url);
 const DESTINOS_DA_SKILL = { agentes: '.agents/skills/contraprova/SKILL.md', claude: '.claude/skills/contraprova/SKILL.md' };
 
-export const AJUDA = `contraprova ${VERSAO} (protótipo experimental, nível consultivo local)
+export const AJUDA = `contraprova ${VERSAO} (alpha, nível consultivo local)
 
 Uso: contraprova <comando> [diretório] [opções]
 
 Comandos:
   iniciar      (sinônimo: init) Investiga o projeto sem executar nada, mostra um resumo e grava
                o contraprova.json com o comando de teste detectado. Não sobrescreve sem --forcar.
+               Num repositório git grava também a linha de base local (refs/contraprova/base) e acrescenta
+               ao AGENTS.md (e ao CLAUDE.md) as regras para agentes de IA. Veja "Trava de testes" abaixo.
+  aceitar      Passo da pessoa, NÃO do agente: mostra o diff dos testes desde a linha de base, pede
+               confirmação e move refs/contraprova/base para o HEAD. Exige árvore limpa e terminal
+               interativo (ou --sim).
   investigar   Lê o projeto sem executar nada dele: ecossistema, comando de teste,
                inventário de testes, testes ignorados, testes sem asserção, workflows e sinais de
                implementação incompleta ou simulada (hipóteses, não mudam a decisão).
@@ -51,7 +58,9 @@ Opções:
   --sem-prova              Em "verificar", não faz a prova de eficácia. A decisão nunca é aprovada nesse caso
                            (inconclusivo: verificação parcial).
   --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem
-                           nos arquivos alterados em relação a ela.
+                           nos arquivos alterados em relação a ela. Sem --base, "verificar" usa a linha de
+                           base gravada pelo "iniciar" (refs/contraprova/base), se existir.
+  --sem-base               Em "verificar", não usa a linha de base gravada pelo "iniciar".
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
                            lista permitida, mais as declaradas em "ambiente" no contraprova.json).
   --saida <dir>            Onde gravar o relatório (padrão: <projeto>/.contraprova).
@@ -60,7 +69,11 @@ Opções:
   --com-skill              Em "iniciar", copia a skill para .agents/skills/contraprova/ no projeto
                            (padrão aberto Agent Skills: Codex, Cursor, Copilot e outros).
   --skill-claude           Em "iniciar", copia a skill para .claude/skills/contraprova/ (o Claude
-                           Code não lê .agents/). Pode ser combinada com --com-skill.
+                           Code não lê .agents/) e cria ou mescla .claude/settings.json com regras de
+                           permissão que impedem o Claude Code de editar os testes existentes.
+                           Pode ser combinada com --com-skill.
+  --sem-instrucoes         Em "iniciar", não acrescenta o bloco de regras ao AGENTS.md nem mexe no CLAUDE.md.
+  --sim                    Em "aceitar", confirma sem perguntar (obrigatório sem terminal interativo).
   --ajuda                  Mostra esta ajuda.
   --versao                 Mostra a versão.
 
@@ -75,6 +88,10 @@ Decisões e códigos de saída (comando "verificar"):
   "exceção autorizada" NÃO está implementada nesta versão.
   Qualquer erro interno do motor resulta em inconclusivo (2), nunca em aprovado.
   "investigar" e "esteira" saem com 0 e não emitem decisão.
+
+Trava de testes: a linha de base e o "verificar" que a usa dão proteção consultiva (a comparação aponta
+enfraquecimento, não impede). As regras de permissão só valem para o Claude Code, e uma regra de Bash é fácil
+de contornar. Nenhuma camada impede quem controla a máquina.
 
 Limites: o código do projeto roda na sua máquina com as suas permissões, sem isolamento: tem acesso
 à rede, ao disco e a serviços. Filtrar o ambiente e não copiar .env reduz o risco, não o elimina.
@@ -94,6 +111,9 @@ const OPCOES = {
   forcar: { type: 'boolean' },
   'com-skill': { type: 'boolean' },
   'skill-claude': { type: 'boolean' },
+  'sem-instrucoes': { type: 'boolean' },
+  'sem-base': { type: 'boolean' },
+  sim: { type: 'boolean' },
   ajuda: { type: 'boolean' },
   versao: { type: 'boolean' },
 };
@@ -145,6 +165,9 @@ function iniciar(v, dir, d) {
   const origem = v.comando ? 'informado com --comando' : (porUnidade ? null : (inv.comandoDeTeste?.origem ?? null));
   const forcar = Boolean(v.forcar);
 
+  // A linha de base é gravada antes de o iniciar escrever qualquer arquivo, para refletir o que a pessoa já tinha.
+  const linhaDeBase = gravarLinhaDeBase(dir);
+
   const conteudo = `${JSON.stringify(montarConfiguracao({ comandoDeTeste: comando, tempoLimiteSegundos, mutantes }), null, 2)}\n`;
   const config = { arquivo: NOME_DO_ARQUIVO, ...gravarSeguro(path.join(dir, NOME_DO_ARQUIVO), conteudo, forcar) };
   if (config.situacao.startsWith('mantido')) {
@@ -166,9 +189,16 @@ function iniciar(v, dir, d) {
     for (const rel of destinos) skills.push({ arquivo: rel, ...gravarSeguro(path.join(dir, ...rel.split('/')), texto, forcar) });
   }
 
+  const arquivosDeTeste = inv.inventario.map((a) => a.arquivo);
+  const trava = {
+    linhaDeBase,
+    permissoes: v['skill-claude'] ? aplicarTravaClaude(dir, arquivosDeTeste) : null,
+    instrucoes: v['sem-instrucoes'] ? null : aplicarInstrucoes(dir, forcar),
+  };
+
   const gitignore = lerTexto(path.join(dir, '.gitignore')) ?? '';
   const ignoraSaida = /^\/?\.contraprova\/?\s*$/m.test(gitignore);
-  return { inv, comando, origem, porUnidade, config, skills, ignoraSaida };
+  return { inv, comando, origem, porUnidade, config, skills, trava, ignoraSaida };
 }
 
 function listaDeNomes(adaptadores) {
@@ -181,6 +211,28 @@ function linhasDeSinais(sinais, limite = 10) {
   const L = [`Sinais de implementação incompleta ou simulada: ${sinais.total} (hipóteses a investigar, não verificadas; não mudam a decisão).`];
   for (const s of sinais.itens.slice(0, limite)) L.push(`  - ${s.arquivo}:${s.linha} (${TIPOS_DE_SINAL[s.tipo]}): ${s.trecho}`);
   if (sinais.total > limite) L.push(`  - ... e mais ${sinais.total - limite}; a lista completa (até ${sinais.itens.length}) está no relatório.`);
+  return L;
+}
+
+function linhasDeTrava(t) {
+  const L = [];
+  const b = t.linhaDeBase;
+  if (b.situacao === 'gravada') L.push(`Linha de base: ${REF_BASE} gravada no commit ${b.commit.slice(0, 12)} (local: não cria commit, não faz push e não usa tag). O "verificar" a usa sozinho; "--base <ref>" vence e "--sem-base" desliga.`);
+  else if (b.situacao === 'ja-existia') L.push(`Linha de base: ${REF_BASE} já existia (commit ${b.commit.slice(0, 12)}) e não foi movida. Só o comando "aceitar", passo da pessoa, a move.`);
+  else L.push(`Aviso: a linha de base NÃO foi gravada: ${b.motivo}.`);
+  const p = t.permissoes;
+  if (p) {
+    if (p.situacao === 'nao-alterado') L.push(`Aviso: ${p.arquivo} não foi alterado: ${p.motivo}.`);
+    else L.push(`Trava no Claude Code: ${p.arquivo} ${p.situacao} (${p.regras} regras de deny, ${p.arquivosTravados} arquivo(s) de teste existente(s); ${p.adicionadas} adicionada(s), ${p.removidas} removida(s)). Testes novos em arquivos novos continuam permitidos. Regra de Bash é fácil de contornar e as outras ferramentas não têm regra equivalente: para elas vale a linha de base com o "verificar".`);
+  } else {
+    L.push('Trava no Claude Code: não instalada (use --skill-claude para criar as regras de permissão em .claude/settings.json).');
+  }
+  const i = t.instrucoes;
+  if (i) {
+    L.push(`Instruções para agentes: ${i.agentes.arquivo} ${i.agentes.situacao}${i.agentes.situacao === 'mantido' ? ' (o bloco existente é diferente; use --forcar para atualizá-lo)' : ''}; ${i.claude.arquivo} ${i.claude.situacao}.`);
+  } else {
+    L.push('Instruções para agentes: não acrescentadas (--sem-instrucoes).');
+  }
   return L;
 }
 
@@ -227,6 +279,7 @@ function linhasDeIniciar(r, dir) {
   L.push(`${r.config.arquivo}: ${r.config.situacao}.`);
   if (r.config.valido === false) L.push(`Aviso: o ${NOME_DO_ARQUIVO} existente é inválido e o "verificar" vai recusá-lo: ${r.config.erro}`);
   for (const s of r.skills) L.push(`Skill ${s.arquivo}: ${s.situacao}.`);
+  L.push(...linhasDeTrava(r.trava));
   L.push('', 'Próximo passo: rode "contraprova verificar" (ou "contraprova check") nesta pasta.');
   L.push(`Recomendações: versione o ${NOME_DO_ARQUIVO} junto com o projeto${r.ignoraSaida ? '' : ' e coloque .contraprova/ no .gitignore (os relatórios e a saída dos testes ficam lá)'}. Eu não altero o seu .gitignore.`);
   L.push(AVISO_DE_EDICAO, FRASE_DE_AUTORIDADE);
@@ -332,6 +385,11 @@ function motivoSemProva(executados, execucao) {
   return `o adaptador de ${executados.map((a) => a.nome).join(', ')} não tem operadores de mutação: ${resultado}, mas a eficácia deles não pode ser medida. Isso é falta de medição, não falta de qualidade.`;
 }
 
+function anexarSuspeitasDaBase(ctx) {
+  if (!ctx.linhaDeBase || !ctx.comparacao?.ok) return;
+  for (const s of ctx.linhaDeBase.suspeitas) ctx.comparacao.suspeitas.push({ arquivo: ctx.linhaDeBase.ref, ...s });
+}
+
 async function rodar(comando, v, dir, saida, d, io) {
   const executa = comando === 'verificar' || comando === 'provar';
   let arquivoDeConfig = { existe: false };
@@ -341,7 +399,12 @@ async function rodar(comando, v, dir, saida, d, io) {
   const tempoLimiteMs = tempoLimiteSegundos * 1000;
   const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
-  const base = v.base;
+  let base = v.base;
+  let linhaDeBase = null;
+  if (comando === 'verificar' && !base && !v['sem-base']) {
+    linhaDeBase = lerLinhaDeBase(dir);
+    if (linhaDeBase) base = linhaDeBase.ref;
+  }
   const ambiente = { herdar: Boolean(v['herdar-ambiente']), extras: doArquivo.ambiente ?? [] };
   if (comando === 'comparar' && !base) throw new ErroDeUso('O comando "comparar" exige --base <ref>.');
 
@@ -351,6 +414,7 @@ async function rodar(comando, v, dir, saida, d, io) {
     dir,
     nomeDoProjeto: path.basename(dir),
     versaoDoMotor: VERSAO,
+    linhaDeBase: linhaDeBase ? { ...linhaDeBase, explicacao: descreverBaseAutomatica(linhaDeBase) } : null,
     opcoes: { comandoInformado: v.comando ?? null, tempoLimiteSegundos: tempoLimiteMs / 1000, mutantes: limite, semProva: provaDesligada, base: base ?? null, herdarAmbiente: ambiente.herdar },
     ambiente,
     registros: [],
@@ -448,7 +512,10 @@ async function rodar(comando, v, dir, saida, d, io) {
 
   if (porUnidade && (comando === 'verificar' || comando === 'provar')) {
     // A comparação vem antes da prova: com base, os defeitos de cada unidade caem nos arquivos alterados dela.
-    if (comando === 'verificar' && base) ctx.comparacao = d.compararComBase(dir, base);
+    if (comando === 'verificar' && base) {
+      ctx.comparacao = d.compararComBase(dir, base);
+      anexarSuspeitasDaBase(ctx);
+    }
     const feito = await executarPorUnidade(ctx, d, { comando, dir, plano, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso }, { ajustarComando, executarTestes, motivoSemProva });
     ctx.prova = feito.prova;
     let porDecisao = new Map();
@@ -492,7 +559,10 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
     const testesRodaram = execucao && !execucao.tempoEsgotado && !execucao.naoExecutavel && !execucao.erroDeExecucao && execucao.codigo === 0;
     // A comparação vem antes da prova: com base, os defeitos caem nos arquivos alterados.
-    if (base) ctx.comparacao = d.compararComBase(dir, base);
+    if (base) {
+      ctx.comparacao = d.compararComBase(dir, base);
+      anexarSuspeitasDaBase(ctx);
+    }
     const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
     if (testesRodaram && !provaDesligada && comProva.length === 0) {
       ctx.prova = { executada: false, desligada: false, mutantes: [], motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, execucao) };
@@ -622,6 +692,7 @@ function linhasDeResumo(json, saida) {
   if (json.comparacao) {
     if (!json.comparacao.ok) L.push(`Comparação não feita: ${json.comparacao.erro}`);
     else {
+      if (json.linhaDeBase) L.push(`Base: ${json.linhaDeBase.explicacao}.`);
       L.push(`Comparação com "${json.comparacao.base}": ${json.comparacao.suspeitas.length} suspeita(s) (suspeita não é condenação).`);
       for (const s of json.comparacao.suspeitas) L.push(`  - ${s.arquivo}: ${s.descricao}`);
     }
@@ -640,7 +711,60 @@ function linhasDeResumo(json, saida) {
   return L;
 }
 
-export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, deps = {}) {
+const LIMITE_DE_LINHAS_DO_DIFF = 2000;
+
+/** "aceitar": passo da pessoa. Move refs/contraprova/base para o HEAD depois de mostrar o diff dos testes e de confirmar. */
+async function aceitar(v, dir, io, d) {
+  if (!v.sim && !io.stdin?.isTTY) {
+    io.stderr.write('Erro de uso: o "aceitar" é um passo da pessoa e precisa de um terminal interativo para confirmar. Sem terminal, recusado (use --sim só se a própria pessoa estiver rodando o comando e já tiver revisado o diff dos testes).\n');
+    return 3;
+  }
+  const p = prepararAceite(dir);
+  if (!p.ok) {
+    io.stderr.write(`Erro de uso: ${p.erro}\n`);
+    return 3;
+  }
+  const L = [`Linha de base atual: ${p.anterior}`, `HEAD (nova linha de base): ${p.novo}`, ''];
+  if (p.deTeste.length === 0) {
+    L.push('Nenhum arquivo de teste nem o contraprova.json mudou desde a linha de base.');
+  } else {
+    L.push(`Arquivos de teste (e contraprova.json) alterados desde a linha de base: ${p.deTeste.length}`, ...p.deTeste.map((f) => `  - ${f}`), '', 'Diff dos testes:');
+    const linhas = p.diff.split('\n');
+    L.push(...linhas.slice(0, LIMITE_DE_LINHAS_DO_DIFF));
+    if (linhas.length > LIMITE_DE_LINHAS_DO_DIFF) L.push(`... diff cortado em ${LIMITE_DE_LINHAS_DO_DIFF} linhas; veja o resto com: git diff ${REF_BASE} HEAD`);
+  }
+  io.stdout.write(`${L.join('\n')}\n`);
+  if (!v.sim) {
+    const rl = readline.createInterface({ input: io.stdin, output: io.stdout });
+    const resposta = (await rl.question('Você revisou esse diff e aceita mover a linha de base para o HEAD? [s/N] ')).trim().toLowerCase();
+    rl.close();
+    if (!['s', 'sim', 'y', 'yes'].includes(resposta)) {
+      io.stdout.write('Nada foi alterado.\n');
+      return 1;
+    }
+  }
+  const r = efetivarAceite(dir, p.novo);
+  if (!r.ok) {
+    io.stderr.write(`Erro: o git recusou mover a referência: ${r.erro}\n`);
+    return 2;
+  }
+  io.stdout.write(`${REF_BASE} agora aponta para ${p.novo}.\n`);
+  if (lerTrava(dir)) {
+    const inv = d.investigar(dir);
+    const perm = aplicarTravaClaude(dir, inv.inventario.map((a) => a.arquivo));
+    if (perm.situacao === 'nao-alterado') {
+      registrarBaseNaTrava(dir);
+      io.stdout.write(`Aviso: as regras de permissão não foram atualizadas: ${perm.motivo}.\n`);
+    } else {
+      io.stdout.write(`Regras de permissão do Claude Code atualizadas (${perm.arquivo} ${perm.situacao}; ${perm.arquivosTravados} arquivo(s) de teste travado(s)). Commite essa mudança.\n`);
+    }
+  } else {
+    io.stdout.write('As regras de permissão do Claude Code não estavam instaladas por este projeto; nada foi atualizado nelas (rode "iniciar --skill-claude" para criá-las).\n');
+  }
+  return 0;
+}
+
+export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr, stdin: process.stdin }, deps = {}) {
   const d = {
     investigar: investigarPadrao,
     executar: executarPadrao,
@@ -678,12 +802,22 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
   const saida = v.saida ? path.resolve(v.saida) : path.join(dir, '.contraprova');
 
+  if (comando === 'aceitar') {
+    try {
+      return await aceitar(v, dir, io, d);
+    } catch (e) {
+      io.stderr.write(`Erro interno do motor: ${e?.message ?? e}
+`);
+      return 2;
+    }
+  }
+
   if (comando === 'iniciar') {
     try {
       const r = iniciar(v, dir, d);
       io.stdout.write(
         v.json
-          ? `${JSON.stringify({ comando: 'iniciar', nivelDeAutoridade: 'consultivo local', investigacao: r.inv, comandoDeTeste: r.comando ? { comando: r.comando, origem: r.origem } : null, configuracao: r.config, skills: r.skills, gitignoreJaIgnoraSaida: r.ignoraSaida }, null, 2)}\n`
+          ? `${JSON.stringify({ comando: 'iniciar', nivelDeAutoridade: 'consultivo local', investigacao: r.inv, comandoDeTeste: r.comando ? { comando: r.comando, origem: r.origem } : null, configuracao: r.config, skills: r.skills, trava: r.trava, gitignoreJaIgnoraSaida: r.ignoraSaida }, null, 2)}\n`
           : `${linhasDeIniciar(r, dir).join('\n')}\n`,
       );
       return 0;

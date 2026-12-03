@@ -1,6 +1,6 @@
-# Motor do Contraprova (protótipo)
+# Motor do Contraprova (alpha)
 
-Protótipo experimental do motor de verificação do Contraprova. É um programa de linha de comando em Node.js, sem dependências, que executa os testes de um projeto de verdade, tenta provar que esses testes conseguem falhar e gera um relatório com a decisão.
+Motor alpha, experimental, de verificação do Contraprova. É um programa de linha de comando em Node.js, sem dependências, que executa os testes de um projeto de verdade, tenta provar que esses testes conseguem falhar e gera um relatório com a decisão.
 
 **Nível de autoridade: consultivo local.** O motor recomenda, não impede. Não é proteção: quem controla a máquina ou o repositório pode ignorar o resultado. O modo protegido não existe nesta versão e nunca é afirmado.
 
@@ -27,14 +27,15 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 
 | Comando | O que faz |
 |---|---|
-| `iniciar` (sinônimo `init`) | Faz a investigação estática, sem executar nada do projeto, mostra um resumo em linguagem simples e grava o `contraprova.json` na raiz. Veja a seção "Começando num projeto". |
+| `iniciar` (sinônimo `init`) | Faz a investigação estática, sem executar nada do projeto, mostra um resumo em linguagem simples e grava o `contraprova.json` na raiz. Num repositório git grava também a linha de base local e as instruções para agentes. Veja "Começando num projeto" e "Trava de testes". |
+| `aceitar` | Passo da pessoa, não do agente: mostra o diff dos testes desde a linha de base e move `refs/contraprova/base` para o HEAD. Exige árvore limpa e terminal interativo (ou `--sim`). Veja "Trava de testes". |
 | `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível, os workflows e os sinais de implementação incompleta ou simulada. Tudo isso são observações estáticas, rotuladas como não executadas. |
 | `verificar` (sinônimo `check`) | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
 | `provar` | Só a prova de eficácia. Não emite decisão. |
 | `esteira` | Lê `.github/workflows` como texto e aponta o que pode fazer falhas passarem. Não emite decisão. |
 | `comparar --base <ref>` | Procura enfraquecimento de testes com `git diff` entre `<ref>` e a árvore de trabalho. Não emite decisão. |
 
-Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill` e `--skill-claude`.
+Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude` e `--sem-instrucoes`. Só no `verificar`: `--sem-base`. Só no `aceitar`: `--sim`.
 
 Os nomes canônicos dos comandos são os em português. `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`, e o relatório sempre registra o nome canônico.
 
@@ -51,6 +52,18 @@ O `iniciar` não executa nada do projeto. Ele mostra o ecossistema, o comando de
 - O `iniciar` só recomenda versionar o `contraprova.json` e colocar `.contraprova/` no `.gitignore`. Ele não edita o `.gitignore`.
 - `--com-skill` copia `skills/contraprova/SKILL.md` do pacote para `.agents/skills/contraprova/SKILL.md` no projeto, para que os agentes do projeto saibam rodar o Contraprova. `--skill-claude` copia para `.claude/skills/contraprova/SKILL.md`. As duas podem ser combinadas. Um arquivo de skill existente e diferente não é sobrescrito sem `--forcar`.
 - Por que dois destinos: o padrão aberto Agent Skills usa `.agents/skills/`, lido por Codex, Cursor, Copilot, Antigravity e Kilo Code. O Claude Code lê só `.claude/skills/` (veja `docs/agentes/compatibilidade.md`). Copiar nas duas pastas por padrão faria Cursor, Copilot e Kilo Code, que leem as duas, enxergarem a skill duplicada. Por isso o padrão é `.agents/skills/` e o Claude Code é um pedido explícito.
+
+## Trava de testes
+
+Para o fluxo "o agente escreve testes novos e o Contraprova valida, sem que ele afrouxe os que já existiam", o `iniciar` faz, sem configuração à mão (guia completo, com as fontes: [docs/guias/testes-escritos-por-agente.md](../docs/guias/testes-escritos-por-agente.md)):
+
+- **Linha de base.** Num repositório git, grava `refs/contraprova/base` apontando para o HEAD, com `git update-ref --create-reflog` (mensagem `contraprova iniciar`). Não cria commit, não faz push e não usa tag. Se há mudança não commitada em arquivo de teste ou no `contraprova.json`, avisa e não grava. Se a referência já existe, não a move: só o `aceitar` move.
+- **`verificar` sem `--base`** usa essa referência automaticamente (comparação de enfraquecimento e defeitos nos arquivos alterados, como com `--base`). O relatório diz qual base, o commit, a data do reflog, por que foi usada e como trocar. `--base <ref>` vence e `--sem-base` desliga. É suspeita (e leva a inconclusivo) a referência que não é ancestral do HEAD, que foi movida por algo que não é o `iniciar` nem o `aceitar` (conferido pelo reflog) ou que difere do commit registrado em `.contraprova/trava.json`. O JSON traz `linhaDeBase` com o reflog.
+- **Instrução para todos os agentes.** Acrescenta ao `AGENTS.md` (cria se não existir) um bloco entre `<!-- contraprova:inicio -->` e `<!-- contraprova:fim -->`, e garante um `CLAUDE.md` que importa o `AGENTS.md` (cria com `@AGENTS.md`; num `CLAUDE.md` existente acrescenta a linha de importação entre marcadores). Idempotente: o bloco existente só é atualizado com `--forcar`. `--sem-instrucoes` desliga. Não cria arquivos próprios de outras ferramentas, porque elas leem o `AGENTS.md` ([compatibilidade](../docs/agentes/compatibilidade.md)).
+- **Regras de permissão do Claude Code** (só com `--skill-claude`). Cria ou mescla `.claude/settings.json` com `permissions.deny` para `Edit` em cada arquivo de teste existente, no `contraprova.json`, em `.contraprova/` e no próprio settings, mais regras de `Bash` e `PowerShell` contra o `aceitar` e contra mexer na referência. Nunca apaga regra da pessoa; JSON inválido não é tocado. Testes novos em arquivos novos continuam permitidos. As regras gravadas ficam listadas em `.contraprova/trava.json` para o `aceitar` atualizá-las sem mexer nas suas.
+- **`aceitar`.** Mostra o diff dos testes desde a linha de base, pede confirmação e move a referência para o HEAD (mensagem `contraprova aceitar`); atualiza a lista de arquivos travados. Sem terminal interativo e sem `--sim`, recusa (saída 3).
+
+Limites, ditos sem exagero: a linha de base e o `verificar` apontam, não impedem. As regras de permissão valem só para o Claude Code e a regra de `Bash` é fácil de contornar (a documentação do Claude Code diz que não é fronteira de segurança). As outras ferramentas dependem da linha de base e do `verificar`. Quem controla a máquina pode apagar a referência ou reescrevê-la. Proteção real exige verificação fora do alcance do agente, que não existe (ROADMAP, "Mais adiante").
 
 ## O arquivo contraprova.json
 

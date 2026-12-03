@@ -39,7 +39,7 @@ A experiência que desejo, como referência:
 
 Os próprios agentes podem rodar a CLI dentro do fluxo deles. Os nomes `init` e `check` são referência da experiência, não obrigação de interface.
 
-Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`. Existem hoje `iniciar`, `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O `iniciar` grava `contraprova.json` (comando de teste e limites) e pode instalar a skill no projeto. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
+Implementação adotada: os comandos canônicos continuam em português (`iniciar`, `verificar`, `investigar`, `provar`, `esteira`, `comparar`), e `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`. Existem hoje `iniciar`, `aceitar`, `investigar`, `verificar`, `provar`, `esteira` e `comparar`. O `iniciar` grava `contraprova.json` (comando de teste e limites), pode instalar a skill no projeto e, num repositório git, grava a linha de base local `refs/contraprova/base` e as instruções para agentes no `AGENTS.md` (com `--skill-claude`, também regras de permissão do Claude Code que travam os testes existentes). O `aceitar` é o passo da pessoa que move a linha de base. A lista completa de comandos e a ajuda do programa ficam em `motor/README.md` e em `node motor/bin/contraprova.js --ajuda`.
 
 ## As 25 responsabilidades
 
@@ -63,7 +63,7 @@ Não existe: geração de testes independentes, detecção de alucinação (APIs
 | 8 | Detectar inconsistências entre documentação e implementação | não existe |
 | 9 | Auditar os testes existentes sem presumir que sejam confiáveis | parcial (inventário, testes ignorados, arquivos sem asserção reconhecível, prova por mutação) |
 | 10 | Identificar testes superficiais, redundantes, manipulados ou ineficazes | parcial (arquivos sem asserção reconhecível e prova de eficácia por mutação simples) |
-| 11 | Detectar assertions enfraquecidas, testes ignorados e verificações removidas | parcial (testes ignorados e comparação com `--base`) |
+| 11 | Detectar assertions enfraquecidas, testes ignorados e verificações removidas | parcial (testes ignorados, comparação com `--base` e com a linha de base gravada pelo `iniciar`) |
 | 12 | Identificar mocks que escondem problemas reais de integração | não existe |
 | 13 | Gerar testes independentes a partir dos requisitos e comportamentos esperados | não existe |
 | 14 | Investigar casos extremos, entradas inválidas e condições inesperadas | não existe |
@@ -72,7 +72,7 @@ Não existe: geração de testes independentes, detecção de alucinação (APIs
 | 17 | Identificar bugs e regressões | parcial (falhas na execução real e comparação com `--base`) |
 | 18 | Investigar problemas de segurança e integridade | não existe |
 | 19 | Detectar alterações suspeitas em configurações de validação e CI/CD | parcial (auditoria heurística de workflows) |
-| 20 | Identificar tentativas de contornar mecanismos de fiscalização | parcial (comparação com `--base` e auditoria de workflows) |
+| 20 | Identificar tentativas de contornar mecanismos de fiscalização | parcial (comparação com `--base` ou com a linha de base, regras de permissão do Claude Code contra edição de testes existentes e auditoria de workflows; só consultivo, a regra de Bash é contornável) |
 | 21 | Produzir evidências verificáveis | parcial (relatório com o que foi executado, em `.contraprova/`) |
 | 22 | Relatórios em linguagem compreensível para não especialistas | parcial (`relatorio.md` e `relatorio.json`) |
 | 23 | Orientar os agentes sobre os problemas encontrados | parcial (relatório e skill de integração) |
