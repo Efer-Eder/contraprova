@@ -51,6 +51,8 @@ export function montarJson(c) {
     esteira: c.esteira ?? null,
     comparacao: c.comparacao ?? null,
     linhaDeBase: c.linhaDeBase ?? null,
+    baseEscolhida: c.baseEscolhida ?? null,
+    projetoInteiro: c.projetoInteiro ?? null,
     escopo: c.escopo ?? null,
     isolamento: c.isolamentoRelatorio ?? null,
     seguranca: c.ambienteDoFilho
@@ -313,6 +315,17 @@ export function montarMarkdown(r) {
     L.push('## Por que esta decisão', '', ...lista(r.motivos));
   }
 
+  if (r.projetoInteiro) {
+    const pi = r.projetoInteiro;
+    L.push('## Avaliação do projeto inteiro (por amostra)', '', `**${pi.rotulo}**`, '', `Decisão desta avaliação: **${ROTULO_DECISAO[pi.decisao]}**. Escopo: ${pi.escopo.descricao}.`, '', ...lista(pi.motivos));
+    if (pi.prova?.resumo) {
+      const x = pi.prova.resumo;
+      L.push(`Defeitos válidos: ${x.validos}; detectados: ${x.detectados}; não detectados: ${x.naoDetectados}; tempo esgotado: ${x.tempoEsgotado}; inválidos: ${x.invalidos}.`, '');
+      for (const m of pi.prova.mutantes.filter((y) => y.resultado === 'não detectado')) L.push(`- Lacuna: \`${m.arquivo}:${m.linha}\` (\`${m.troca.replace(/\|/g, '\\|')}\`)`);
+      L.push('');
+    }
+  }
+
   L.push('## O que foi verificado', '');
   const verificado = [];
   const inv = r.investigacao;
@@ -441,13 +454,17 @@ export function montarMarkdown(r) {
     L.push(r.esteira.autoridade, '');
   }
 
+  if (r.baseEscolhida && !r.comparacao) {
+    L.push('## Base da comparação', '', `Base: ${r.baseEscolhida.explicacao}.`, '');
+  }
+
   if (r.comparacao) {
     L.push(`## Comparação com a base${r.comparacao.base ? ` "${r.comparacao.base}"` : ''}`, '');
     if (!r.comparacao.ok) {
       L.push(`Não foi possível: ${r.comparacao.erro}`, '');
     } else {
       L.push(`Natureza: ${r.comparacao.natureza}.`, '');
-      if (r.linhaDeBase) L.push(`Base: ${r.linhaDeBase.explicacao}.`, '');
+      if (r.baseEscolhida) L.push(`Base: ${r.baseEscolhida.explicacao}.`, '');
       if (r.comparacao.suspeitas.length === 0) L.push('Nenhuma suspeita encontrada pelas regras desta versão.', '');
       for (const s of r.comparacao.suspeitas) {
         L.push(`- \`${s.arquivo}\`: ${s.descricao}`);

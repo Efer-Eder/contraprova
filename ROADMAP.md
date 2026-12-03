@@ -56,9 +56,9 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 ### 4. Foco na alteração (R11, R17, R20)
 
 - [x] Linha de base local gravada pelo `iniciar` (`refs/contraprova/base`), usada pelo `verificar` sem `--base`, com o relatório dizendo a base, o motivo e como trocar; mais regras de permissão do Claude Code e instruções no `AGENTS.md` contra afrouxar testes existentes, e o comando `aceitar` (passo da pessoa). Consultivo: veja o [guia](docs/guias/testes-escritos-por-agente.md).
-- [ ] Escolha automática da base git para projetos que não passaram pelo `iniciar` (hoje só a linha de base gravada pelo `iniciar` é usada sozinha).
-- [ ] Mutantes nas linhas alteradas.
-- [ ] Aprovação da alteração separada da avaliação do projeto inteiro.
+- [x] Escolha automática da base git em `verificar` (`--base` explícito, linha de base do `iniciar`, HEAD com árvore suja, merge-base com a branch padrão; `--sem-base` desliga), com o relatório dizendo a base, o commit, a regra e como trocar.
+- [x] Mutantes só nas linhas adicionadas ou modificadas (`git diff -U0`, mais arquivos novos não rastreados), também por unidade e no modo `--isolamento conteiner`. Alteração sem código-fonte ou sem ponto de mutação nas linhas alteradas é inconclusiva (falta de medição).
+- [x] Decisão da alteração separada da avaliação do projeto inteiro (`--projeto-inteiro`, em campo e seção próprios; o código de saída segue a alteração).
 
 ### 5. Verificações independentes (R13, R14, R6, R7, R8, R5)
 

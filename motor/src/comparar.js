@@ -3,6 +3,7 @@ import { git } from './git.js';
 import { NOME_DO_ARQUIVO, enfraquecimentos, validarConfiguracao } from './configuracao.js';
 import { analisarArquivo, investigar } from './investigar.js';
 import { ehArquivoDeTeste, lerTexto } from './util.js';
+import { ehArquivoDoContraprova } from './base.js';
 
 const NOMES_DE_POLITICA = new Set([
   NOME_DO_ARQUIVO,
@@ -28,6 +29,69 @@ function linhasDoDiff(dir, base, rel) {
     .split('\n')
     .filter((l) => /^[+-]/.test(l) && !/^(?:\+\+\+|---) /.test(l))
     .slice(0, 12);
+}
+
+function desfazerAspas(texto) {
+  if (!texto.startsWith('"') || !texto.endsWith('"')) return texto;
+  const bytes = [];
+  const corpo = texto.slice(1, -1);
+  for (let i = 0; i < corpo.length; i += 1) {
+    const c = corpo[i];
+    if (c !== '\\') {
+      bytes.push(...Buffer.from(c, 'utf8'));
+      continue;
+    }
+    const n = corpo[i + 1];
+    const octal = /^[0-7]{3}/.exec(corpo.slice(i + 1));
+    if (octal) {
+      bytes.push(parseInt(octal[0], 8));
+      i += 3;
+    } else {
+      bytes.push({ t: 9, n: 10, r: 13 }[n] ?? n.charCodeAt(0));
+      i += 1;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/** Caminho do lado novo de um cabeçalho "+++ b/caminho" do diff, ou null (arquivo removido). */
+function caminhoDoCabecalho(texto) {
+  const t = desfazerAspas(texto.replace(/\t$/, ''));
+  if (t === '/dev/null') return null;
+  return t.startsWith('b/') ? t.slice(2) : t;
+}
+
+/**
+ * Linhas adicionadas ou modificadas (lado novo) de cada arquivo, em relação à base, pelo diff com -U0.
+ * Devolve { mapa: { caminho: [[ini, fim], ...] }, naoRastreados }, com os intervalos em ordem; null se o git não conseguiu.
+ * Arquivos novos ainda não rastreados (e não ignorados) valem como "todas" as linhas.
+ */
+function linhasAlteradasDesde(dir, base) {
+  const r = git(dir, ['diff', '--relative', '-U0', '--no-color', '--no-renames', base, '--', '.']);
+  if (!r.ok) return null;
+  const mapa = {};
+  let atual = null;
+  let emCabecalho = false;
+  for (const linha of r.saida.split('\n')) {
+    if (linha.startsWith('diff --git ')) {
+      emCabecalho = true;
+      atual = null;
+    } else if (emCabecalho && linha.startsWith('+++ ')) {
+      atual = caminhoDoCabecalho(linha.slice(4));
+    } else if (linha.startsWith('@@ ')) {
+      emCabecalho = false;
+      const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(linha);
+      if (!m || atual === null) continue;
+      const inicio = Number(m[1]);
+      const quantas = m[2] === undefined ? 1 : Number(m[2]);
+      if (quantas === 0) continue;
+      (mapa[atual] ??= []).push([inicio, inicio + quantas - 1]);
+    }
+  }
+  const novos = git(dir, ['ls-files', '--others', '--exclude-standard', '-z']);
+  const naoRastreados = novos.ok ? novos.saida.split('\0').filter(Boolean) : [];
+  for (const rel of naoRastreados) mapa[rel] = 'todas';
+  return { mapa, naoRastreados };
 }
 
 /**
@@ -78,6 +142,7 @@ export function compararComBase(dir, base) {
     }
   }
 
+  const linhas = linhasAlteradasDesde(dir, base);
   const suspeitas = [];
   const add = (tipo, arquivo, descricao, evidencia) => suspeitas.push({ tipo, arquivo, descricao, evidencia });
   let comandoDetectado;
@@ -125,16 +190,25 @@ export function compararComBase(dir, base) {
     }
   }
 
+  const dosArquivos = [...mudancas.filter((m) => m.status !== 'D').map((m) => m.novo), ...(linhas?.naoRastreados ?? [])];
+  const arquivosDaAlteracao = [...new Set(dosArquivos)].filter((rel) => !ehArquivoDoContraprova(rel)).sort();
+  const linhasAlteradas = {};
+  for (const rel of arquivosDaAlteracao) if (linhas?.mapa[rel]) linhasAlteradas[rel] = linhas.mapa[rel];
   return {
     ok: true,
     base,
     natureza: 'suspeitas por heurística textual sobre git diff, não condenações',
     arquivosAlterados: mudancas.length,
-    // Caminhos (relativos ao projeto) que existem na árvore de trabalho e mudaram em relação à base; a prova usa para escolher onde introduzir defeitos.
-    arquivosDaAlteracao: [...new Set(mudancas.filter((m) => m.status !== 'D').map((m) => m.novo))].sort(),
+    arquivosNaoRastreados: linhas?.naoRastreados.length ?? 0,
+    // Caminhos (relativos ao projeto) que existem na árvore de trabalho e mudaram em relação à base, incluindo os novos ainda
+    // não rastreados; a prova usa para escolher onde introduzir defeitos. Os arquivos que o próprio Contraprova grava não entram.
+    arquivosDaAlteracao,
+    // Linhas adicionadas ou modificadas de cada um: { caminho: [[ini, fim], ...] } ou "todas" (arquivo novo não rastreado).
+    // Arquivo sem entrada: o git não informou linha nenhuma dele. null: não foi possível ler as linhas.
+    linhasAlteradas: linhas ? linhasAlteradas : null,
     suspeitas,
     limites: [
-      'Arquivos novos ainda não rastreados pelo git não aparecem no diff.',
+      'Arquivos novos não rastreados entram na alteração (todas as linhas), mas não passam pela análise de enfraquecimento de testes, que compara versões.',
       'Uma alteração legítima de teste pode gerar suspeita; quem decide é uma pessoa.',
     ],
   };

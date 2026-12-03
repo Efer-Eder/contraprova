@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   DIRS_FORA_DO_INVENTARIO,
+  ehArquivoDeTeste,
   DIRS_IGNORADOS,
   ehArquivoDeAmbiente,
   ehArquivoGerado,
@@ -83,7 +84,23 @@ export function selecionar(porArquivo, limite) {
   return escolhidos;
 }
 
-const NOTA_SEM_PONTOS = 'Os arquivos alterados em relação à base não têm pontos de mutação: a amostra vale para o projeto todo.';
+const NOTA_SEM_ALTERACAO = 'Nenhum arquivo foi alterado em relação à base: não há alteração a provar, e a amostra vale para todo o código desta execução (o projeto, ou a unidade).';
+const NOTA_SO_DE_TESTES = 'A alteração em relação à base só mexe em testes, sem código-fonte: a prova usa a amostra do projeto todo, para medir se a suíte (a nova inclusive) consegue falhar.';
+
+/** Regras de escopo em que a alteração não tem o que provar: a prova não roda e a decisão é inconclusiva (falta de medição). */
+export const REGRAS_SEM_PROVA_DA_ALTERACAO = new Set(['alteracao-sem-pontos', 'sem-codigo-alterado']);
+/** Regras de escopo em que a prova está focada na alteração. */
+export const REGRAS_DE_FOCO_NA_ALTERACAO = new Set(['linhas-alteradas', ...REGRAS_SEM_PROVA_DA_ALTERACAO]);
+
+const SO_PONTUACAO = /^[\s{}()[\];,]*$/;
+
+const dentroDe = (linha, intervalos) => intervalos === 'todas' || intervalos.some(([a, b]) => linha >= a && linha <= b);
+
+/** A alteração mexeu em alguma linha de código (não em comentário, importação nem só em chaves e pontuação)? */
+function temLinhaDeCodigoAlterada({ texto, adaptador }, intervalos) {
+  const linhas = mascarar(texto, adaptador.lexico).split('\n');
+  return linhas.some((l, i) => dentroDe(i + 1, intervalos) && !SO_PONTUACAO.test(l) && !/^\s*(?:import|from)\b/.test(l));
+}
 
 // Pastas de utilitários: só recebem defeitos se faltar onde mais escolher.
 const PASTAS_DE_APOIO = new Set(['scripts', 'tools', 'bin']);
@@ -101,37 +118,44 @@ function pastaDeCima(rel) {
  * - "projeto-inteiro": caso contrário, vale o projeto todo, mas scripts/, tools/ e bin/ só
  *   entram se faltar onde mais escolher.
  */
-export function coletarCandidatos(dir, { arquivosAlterados = null, adaptadores = ADAPTADORES, unidade = null } = {}) {
+export function coletarCandidatos(dir, { arquivosAlterados = null, linhasAlteradas = null, adaptadores = ADAPTADORES, unidade = null } = {}) {
   if (!unidade || unidade.caminho === '.') {
-    return coletarNaPasta(dir, { arquivosAlterados, adaptadores, excluir: unidade?.aninhadas ?? [], prefixo: '' });
+    return coletarNaPasta(dir, { arquivosAlterados, linhasAlteradas, adaptadores, excluir: unidade?.aninhadas ?? [], prefixo: '' });
   }
   // Unidade de monorepo: os candidatos são só os arquivos que a unidade possui (não os das unidades
   // aninhadas), as regras de escopo valem relativas à pasta dela e os caminhos devolvidos continuam
   // relativos à raiz do projeto (é por eles que a cópia da prova acha os arquivos).
   const prefixo = `${unidade.caminho}/`;
   const relativo = (lista) => lista.filter((a) => a.startsWith(prefixo)).map((a) => a.slice(prefixo.length));
+  const linhasDaUnidade = linhasAlteradas ? Object.fromEntries(Object.entries(linhasAlteradas).filter(([a]) => a.startsWith(prefixo)).map(([a, v]) => [a.slice(prefixo.length), v])) : null;
   return coletarNaPasta(path.join(dir, ...unidade.caminho.split('/')), {
     arquivosAlterados: arquivosAlterados ? relativo(arquivosAlterados) : null,
+    linhasAlteradas: linhasDaUnidade,
     adaptadores,
     excluir: relativo(unidade.aninhadas ?? []),
     prefixo,
   });
 }
 
-function coletarNaPasta(dir, { arquivosAlterados, adaptadores, excluir, prefixo }) {
-  const c = coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir });
+function coletarNaPasta(dir, { arquivosAlterados, linhasAlteradas, adaptadores, excluir, prefixo }) {
+  const c = coletarRelativo(dir, { arquivosAlterados, linhasAlteradas, adaptadores, excluir });
   if (prefixo === '') return c;
   const com = (m) => new Map([...m].map(([rel, lista]) => [prefixo + rel, lista]));
   return {
     ...c,
     porArquivo: com(c.porArquivo),
     prioritarios: com(c.prioritarios),
-    escopo: { ...c.escopo, ...(c.escopo.arquivos ? { arquivos: c.escopo.arquivos.map((a) => prefixo + a) } : {}), unidade: prefixo.slice(0, -1) },
+    escopo: {
+      ...c.escopo,
+      ...Object.fromEntries(['arquivos', 'semCandidatoNasLinhas', 'alterados'].filter((k) => c.escopo[k]).map((k) => [k, c.escopo[k].map((a) => prefixo + a)])),
+      unidade: prefixo.slice(0, -1),
+    },
   };
 }
 
-function coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir }) {
+function coletarRelativo(dir, { arquivosAlterados, linhasAlteradas, adaptadores, excluir }) {
   const todos = new Map();
+  const mutaveis = new Map();
   const deUnidadeAninhada = (rel) => excluir.some((p) => rel.startsWith(`${p}/`));
   for (const rel of listarArquivos(dir, DIRS_FORA_DO_INVENTARIO)) {
     if (deUnidadeAninhada(rel)) continue;
@@ -139,27 +163,21 @@ function coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir }) {
     if (!ehCodigoMutavel(rel, adaptador)) continue;
     const texto = lerTexto(path.join(dir, rel));
     if (texto === null) continue;
+    mutaveis.set(rel, { texto, adaptador });
     const lista = candidatosDoTexto(texto, adaptador).map((c) => ({ ...c, ecossistema: adaptador.id }));
     if (lista.length > 0) todos.set(rel, lista);
   }
-  let alteracaoSemPontos = false;
+  let observacaoDaAlteracao = null;
   if (arquivosAlterados) {
-    const alterados = new Set(arquivosAlterados);
-    const noAlterado = new Map([...todos].filter(([rel]) => alterados.has(rel)));
-    if (noAlterado.size > 0) {
-      return {
-        porArquivo: noAlterado,
-        prioritarios: noAlterado,
-        escopo: {
-          regra: 'arquivos-alterados',
-          descricao: 'Defeitos só nos arquivos alterados em relação à base que têm pontos de mutação.',
-          pastas: [...new Set([...noAlterado.keys()].map(pastaDeCima))].sort(),
-          arquivos: [...noAlterado.keys()].sort(),
-          arquivosAlterados: alterados.size,
-        },
-      };
-    }
-    alteracaoSemPontos = true;
+    const foco = focarNaAlteracao({
+      alterados: new Set(arquivosAlterados.filter((rel) => !deUnidadeAninhada(rel))),
+      linhasAlteradas,
+      todos,
+      mutaveis,
+      adaptadores,
+    });
+    if (foco.escopo) return foco;
+    observacaoDaAlteracao = foco.observacao;
   }
   // Cada arquivo vale pelas pastas de código-fonte do adaptador dele; "." quer dizer o projeto inteiro.
   const pastasPorAdaptador = new Map(adaptadores.map((a) => [a.id, a.pastasDeFonte(dir)]));
@@ -180,7 +198,7 @@ function coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir }) {
         pastas,
         reconhecidas: [...reconhecidas].sort(),
         ignoradas: [...new Set([...todos.keys()].filter((r) => !dentro.has(r)).map(pastaDeCima))].sort(),
-        ...(alteracaoSemPontos ? { observacao: NOTA_SEM_PONTOS } : {}),
+        ...(observacaoDaAlteracao ? { observacao: observacaoDaAlteracao } : {}),
       },
     };
   }
@@ -198,9 +216,64 @@ function coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir }) {
       pastas: [...new Set([...todos.keys()].map(pastaDeCima))].sort(),
       reconhecidas: [...reconhecidas].sort(),
       despriorizadas: [...new Set([...todos.keys()].filter(apoio).map(pastaDeCima))].sort(),
-      ...(alteracaoSemPontos ? { observacao: NOTA_SEM_PONTOS } : {}),
+      ...(observacaoDaAlteracao ? { observacao: observacaoDaAlteracao } : {}),
     },
   };
+}
+
+/**
+ * Foco na alteração: com base, os candidatos de mutação ficam restritos às linhas adicionadas ou modificadas.
+ * Devolve { porArquivo, prioritarios, escopo } quando a prova tem onde cair (ou quando não há o que provar na
+ * alteração: aí "porArquivo" vem vazio e o escopo explica), ou { observacao } quando vale a amostra do projeto.
+ * Sem "linhasAlteradas" (quem chama só sabe os arquivos), valem todas as linhas dos arquivos alterados.
+ */
+function focarNaAlteracao({ alterados, linhasAlteradas, todos, mutaveis, adaptadores }) {
+  if (alterados.size === 0) return { observacao: NOTA_SEM_ALTERACAO };
+  const intervalosDe = (rel) => (linhasAlteradas ? (linhasAlteradas[rel] ?? []) : 'todas');
+  const noFoco = new Map();
+  const semCandidato = [];
+  for (const rel of [...alterados].sort()) {
+    const m = mutaveis.get(rel);
+    if (!m) continue;
+    const intervalos = intervalosDe(rel);
+    const candidatos = (todos.get(rel) ?? []).filter((c) => dentroDe(c.linha, intervalos));
+    if (candidatos.length > 0) noFoco.set(rel, candidatos);
+    else if (temLinhaDeCodigoAlterada(m, intervalos)) semCandidato.push(rel);
+  }
+  const alteradosOrdenados = [...alterados].sort();
+  if (noFoco.size > 0) {
+    return {
+      porArquivo: noFoco,
+      prioritarios: noFoco,
+      escopo: {
+        regra: 'linhas-alteradas',
+        descricao: 'Defeitos só nas linhas adicionadas ou modificadas em relação à base, nos arquivos alterados que têm pontos de mutação nelas.',
+        pastas: [...new Set([...noFoco.keys()].map(pastaDeCima))].sort(),
+        arquivos: [...noFoco.keys()].sort(),
+        pontosNasLinhasAlteradas: [...noFoco.values()].reduce((n, l) => n + l.length, 0),
+        semCandidatoNasLinhas: semCandidato,
+        arquivosAlterados: alterados.size,
+      },
+    };
+  }
+  const semProva = (regra, motivo, descricao) => ({
+    porArquivo: new Map(),
+    prioritarios: new Map(),
+    escopo: { regra, descricao, motivo, pastas: [], arquivos: [], semCandidatoNasLinhas: regra === 'alteracao-sem-pontos' ? semCandidato : [], alterados: alteradosOrdenados.slice(0, 50), arquivosAlterados: alterados.size },
+  });
+  if (semCandidato.length > 0) {
+    return semProva(
+      'alteracao-sem-pontos',
+      `A alteração mexeu em código-fonte (${semCandidato.slice(0, 5).join(', ')}${semCandidato.length > 5 ? ` e mais ${semCandidato.length - 5}` : ''}), mas nenhuma linha alterada tem um ponto onde o motor sabe introduzir um defeito: a eficácia dos testes sobre a alteração não pôde ser medida. Isso é falta de medição, não falta de qualidade, e a amostra do projeto inteiro não substitui a prova da alteração.`,
+      'A alteração tem código-fonte, mas nenhuma linha alterada tem ponto de mutação: não há onde provar.',
+    );
+  }
+  if ([...alterados].some((rel) => ehArquivoDeTeste(rel, adaptadores))) return { observacao: NOTA_SO_DE_TESTES };
+  return semProva(
+    'sem-codigo-alterado',
+    `A alteração em relação à base não tem código-fonte para provar (mudou só: ${alteradosOrdenados.slice(0, 5).join(', ')}${alteradosOrdenados.length > 5 ? ` e mais ${alteradosOrdenados.length - 5}` : ''}). Nenhuma prova de eficácia foi feita para ela, então não há evidência sobre a alteração. Isso é falta de medição, não falta de qualidade.`,
+    'A alteração não tem código-fonte para provar (documentação, configuração ou código que o motor não sabe mutar).',
+  );
 }
 
 /** Escolhe os defeitos: primeiro nos arquivos prioritários; só completa com os demais se faltar. */
@@ -304,7 +377,7 @@ export function classificarExecucao(r, saidaDaBase, arquivo, adaptadores = ADAPT
  */
 export async function provar(
   dir,
-  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES, unidade = null, isolamento = null, aoCopiar = null },
+  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, linhasAlteradas = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES, unidade = null, isolamento = null, aoCopiar = null },
 ) {
   const resultado = {
     executada: false,
@@ -329,12 +402,12 @@ export async function provar(
   const exec = (cwd, tempo) =>
     executar(comando, { cwd, tempoLimiteMs: tempo, ambiente, ...(isolamento ? { isolamento: { ...isolamento, raiz: raizDaCopia } } : {}) });
 
-  const coleta = coletarCandidatos(dir, { arquivosAlterados, adaptadores, unidade });
+  const coleta = coletarCandidatos(dir, { arquivosAlterados, linhasAlteradas, adaptadores, unidade });
   const porArquivo = coleta.porArquivo;
   resultado.escopo = coleta.escopo;
   resultado.candidatosEncontrados = [...porArquivo.values()].reduce((s, l) => s + l.length, 0);
   if (resultado.candidatosEncontrados === 0) {
-    resultado.motivoInconclusivo = 'Nenhum ponto de mutação encontrado em arquivos de código que não sejam de teste.';
+    resultado.motivoInconclusivo = coleta.escopo.motivo ?? 'Nenhum ponto de mutação encontrado em arquivos de código que não sejam de teste.';
     return resultado;
   }
   const selecionados = selecionarNoEscopo(coleta, limite);

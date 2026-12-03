@@ -33,7 +33,7 @@ Na primeira vez num projeto, rode `iniciar` antes (veja abaixo). `init` e `check
 | `esteira` | Aponta nos workflows o que pode fazer falhas parecerem sucesso. |
 | `comparar --base <ref>` | Procura sinais de testes enfraquecidos, ou do `contraprova.json` enfraquecido, em relação a uma versão anterior do git. |
 
-Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`, `--sem-instrucoes`. No `verificar`: `--sem-base`. No `aceitar`: `--sim`.
+Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`, `--sem-instrucoes`. No `verificar`: `--sem-base` e `--projeto-inteiro`. No `aceitar`: `--sim`.
 
 ## O contraprova.json
 
