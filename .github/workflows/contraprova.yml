@@ -1,0 +1,53 @@
+name: Contraprova (action)
+
+# Teste da action consultiva deste repositório (action.yml, usada com "uses: ./").
+# É um acréscimo de verificação. Não é obrigatório: torná-lo obrigatório é decisão do mantenedor, no ruleset.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    name: action (${{ matrix.caso }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - caso: correto
+            esperado: aprovado
+            falhar-em: inconclusivo
+          - caso: teste-fraco
+            esperado: inconclusivo
+            falhar-em: nunca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Contraprova sobre o exemplo
+        id: cp
+        uses: ./
+        with:
+          diretorio: motor/exemplos/${{ matrix.caso }}
+          base: nenhuma
+          falhar-em: ${{ matrix.falhar-em }}
+      - name: Conferir a decisão esperada
+        env:
+          DECISAO: ${{ steps.cp.outputs.decisao }}
+          ESPERADO: ${{ matrix.esperado }}
+          RELATORIO: ${{ steps.cp.outputs.relatorio-json }}
+        run: |
+          echo "decisão: $DECISAO; esperado: $ESPERADO"
+          test "$DECISAO" = "$ESPERADO"
+          test -f "$RELATORIO"

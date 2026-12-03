@@ -36,6 +36,32 @@ Não existe pacote no npm: esse comando baixa o código deste repositório e o e
 
 Comandos, códigos de saída, relatórios e limites completos em [motor/README.md](motor/README.md).
 
+### Na esteira do GitHub Actions (nível consultivo)
+
+Este repositório tem uma action em `action.yml`. Num workflow de pull request do seu projeto:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  contraprova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha-fixado>
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: cp
+        uses: Efer-Eder/contraprova@<sha-ou-tag>
+        with:
+          falhar-em: bloqueado   # ou inconclusivo, ou nunca
+```
+
+Entradas: `diretorio`, `comando`, `base` (padrão: o commit base do PR; `nenhuma` desliga a comparação), `isolamento`, `mutantes` e `falhar-em`. Saídas: `decisao` e `relatorio`. A action publica o resumo no `$GITHUB_STEP_SUMMARY` e envia a pasta `.contraprova/` como artifact. Fixe a action por SHA, como faz com qualquer outra.
+
+Isto é o nível consultivo na esteira, não o protegido. O código roda num runner do GitHub, fora da máquina onde o agente trabalha, mas um agente com acesso ao repositório ainda pode alterar o workflow, a configuração ou os testes, e o motor só compara o que é visível no diff. Para o resultado impedir o merge, o dono do repositório precisa, nas configurações do GitHub, exigir o check por regra de proteção de branch ou ruleset (checks obrigatórios) e restringir quem altera `.github/workflows/` (por exemplo, com CODEOWNERS e revisão obrigatória). O Contraprova não configura isso e o nível protegido continua não existindo. Detalhes e limites em [motor/README.md](motor/README.md#github-actions).
+
 Quer que o agente escreva testes sem afrouxar os que já existem? Veja o [guia de testes escritos por agente](docs/guias/testes-escritos-por-agente.md).
 
 ## O que faz hoje
@@ -63,7 +89,7 @@ A decisão "aprovado" vale para o que foi executado: significa que, no que rodou
 - detecção de método ou parâmetro que não existe (só pacote e import inexistentes são conferidos);
 - auditoria de mocks além da leitura de texto (o motor não sabe o que o mock devolve na execução);
 - exceção autorizada e modo protegido;
-- integração por hooks, por IDEs e pacote no npm (o servidor MCP existe, mas só foi testado com um cliente mínimo escrito para o teste).
+- integração por hooks, por IDEs e pacote publicado no npm (o pacote já pode ser gerado com `npm pack`, mas a publicação é passo do mantenedor: veja [docs/publicar-no-npm.md](docs/publicar-no-npm.md); o servidor MCP existe, mas só foi testado com um cliente mínimo escrito para o teste).
 
 O [ROADMAP.md](ROADMAP.md) ordena essas entregas, e o estado de cada uma das 25 responsabilidades da ferramenta está em [docs/produto.md](docs/produto.md). O Contraprova não promete eliminar todos os bugs nem impedir todas as alucinações: reduz a dependência da confiança cega nos agentes, e a aprovação se apoia em evidência real, não na opinião de um modelo. O motor atual não usa nenhum modelo de IA.
 
@@ -92,6 +118,7 @@ Uma ferramenta local não tem autoridade sobre um agente com acesso administrati
 | [docs/adr/](docs/adr/README.md) | Decisões relevantes. |
 | [docs/rfcs/](docs/rfcs/README.md) | Propostas, quando ajudam a documentar uma decisão complexa. |
 | [docs/README.md](docs/README.md) | Índice completo. |
+| [docs/publicar-no-npm.md](docs/publicar-no-npm.md) | Passo a passo do mantenedor para publicar o pacote. |
 | [PROGRESS.md](PROGRESS.md) | Estado real e histórico. |
 
 ## Como participar

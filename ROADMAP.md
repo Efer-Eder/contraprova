@@ -82,13 +82,13 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 - [ ] Detecção mais ampla de bugs, regressões e problemas de segurança e integridade (R17, R18).
 - [x] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo (R23, R24): `ciclo --agente "<comando>"`, com limite de ciclos (padrão 3, máximo 10), tempo limite do agente, parada por falta de progresso e por enfraquecimento da verificação (decisão inconclusiva, nunca aprovada). O agente roda sem isolamento. Testado com agentes falsos em Node.js, não com um agente de IA de verdade.
 - [x] Histórico entre execuções (apoia R21): `historico.jsonl` por projeto, com a comparação com a execução anterior. É um arquivo comum, editável pelo agente: não é prova.
-- [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
+- [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele. O pacote já é gerado e testado (`npm pack`, instalação offline do tarball) e o passo a passo está em [docs/publicar-no-npm.md](docs/publicar-no-npm.md); falta remover `"private": true` e publicar.
 - [x] Servidor MCP local por stdio (`contraprova mcp`), conforme a especificação 2025-11-25: `investigar`, `verificar` e `relatorio`, sem ferramenta para aceitar a linha de base. Testado por um cliente mínimo que troca as mensagens reais; nenhum cliente de verdade (Claude Code, Cursor) foi testado, e a revisão 2026-07-28 da especificação não está implementada.
 - [ ] Integrações com IDEs e executáveis por sistema operacional.
 
 ## Mais adiante
 
-- [ ] Nível consultivo na esteira, com GitHub Actions (R19, R20).
+- [ ] Nível consultivo na esteira, com GitHub Actions (R19, R20): `action.yml` e `.github/workflows/contraprova.yml` existem; a caixa só será marcada depois que o workflow de teste da action passar na CI do PR.
 - [ ] Nível protegido, com verificador, política e referência fora do alcance do agente, via GitHub App ou ruleset (R25), conforme os níveis de autoridade da [RFC 0001](docs/rfcs/0001-formato-do-produto.md). Hashes guardados no projeto detectam alteração, mas não protegem nada quando o agente pode reescrever o arquivo e o hash. Proteção independente exige uma referência fora do alcance dele.
 - [ ] Exceção autorizada, com pessoa autorizada, justificativa, escopo e validade.
 
