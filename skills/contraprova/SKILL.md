@@ -32,8 +32,10 @@ Na primeira vez num projeto, rode `iniciar` antes (veja abaixo). `init` e `check
 | `provar` | Só a prova de eficácia, numa cópia temporária. Não emite decisão. |
 | `esteira` | Aponta nos workflows o que pode fazer falhas parecerem sucesso. |
 | `comparar --base <ref>` | Procura sinais de testes enfraquecidos, ou do `contraprova.json` enfraquecido, em relação a uma versão anterior do git. |
+| `ciclo --agente "<cmd>"` | **Passo da pessoa.** Verifica, chama o agente da pessoa com o relatório e verifica de novo (`--max-ciclos`, padrão 3, máximo 10). Para por falta de progresso, tempo ou limite, e, se a rodada do agente enfraqueceu a verificação, a decisão fica inconclusiva. O agente roda sem isolamento. |
+| `mcp` | Servidor MCP local por stdio, com as ferramentas `investigar`, `verificar` e `relatorio`. Não tem ferramenta para aceitar a linha de base e não recebe comando nem caminho. |
 
-Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`, `--sem-instrucoes`. No `verificar`: `--sem-base` e `--projeto-inteiro`. No `aceitar`: `--sim`.
+Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`, `--sem-instrucoes`. No `verificar`: `--sem-base` e `--projeto-inteiro`. No `aceitar`: `--sim`. Só no `ciclo`: `--agente`, `--max-ciclos` e `--tempo-limite-agente`.
 
 ## O contraprova.json
 
@@ -71,6 +73,8 @@ O que isso protege e o que não protege: a comparação com a linha de base func
 4. Rode `verificar` de novo.
 5. **Limite de tentativas: 3 ciclos de correção.** Se a decisão não for `aprovado` depois disso, pare. Não insista nem contorne. Explique à pessoa, em linguagem simples, o que foi tentado, o que ainda falta e o que depende dela.
 6. Se o mesmo motivo se repetir sem progresso em dois ciclos seguidos, pare antes do limite.
+
+Se a pessoa rodar `ciclo`, é o Contraprova que chama você: o relatório chega por stdin e em `CONTRAPROVA_RELATORIO`. Corrija só o código, não rode `ciclo` de dentro dele e não mexa em testes, no `contraprova.json` nem em `.contraprova/`. Se estiver conectado ao servidor MCP (`contraprova mcp`), use `verificar` e `relatorio` como faria na linha de comando: o resultado vale o mesmo e não existe ferramenta para aceitar a linha de base.
 
 ## Como ler o resultado
 

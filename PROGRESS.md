@@ -1,5 +1,33 @@
 # Progresso
 
+## 2026-12-03: auditoria de mocks, comando ciclo e servidor MCP
+
+### O que mudou
+
+- Auditoria de mocks (R12) em `motor/src/mocks.js`, para Node.js, Python e Go, por leitura de texto. Suspeita só quando o teste substitui um módulo do próprio projeto, o importa e confere a resposta dele numa asserção. Observações: mock da camada de integração sem teste de integração, valor do mock igual ao esperado e defeito sobrevivente em arquivo coberto por mock. Mock de rede, relógio, banco, IA e mock parcial só entram na contagem.
+- Comando `ciclo --agente "<comando>"` (`motor/src/ciclo.js`): verifica, chama o agente com o relatório, verifica de novo. Para por aprovação, falta de progresso, limite (padrão 3, máximo 10), tempo do agente e enfraquecimento da verificação (inconclusivo, nunca aprovado). A base é fixada depois da primeira rodada do agente, para pegar enfraquecimento já commitado. O agente roda sem isolamento.
+- Servidor MCP local `contraprova mcp` (`motor/src/mcp.js`), por stdio, especificação 2025-11-25, com `investigar`, `verificar` e `relatorio`. Nenhuma ferramenta recebe caminho ou comando, e não há ferramenta para aceitar a linha de base.
+- Documentação: `motor/README.md`, ajuda da CLI, `docs/produto.md`, `ROADMAP.md`, `CHANGELOG.md`, `README.md` e a skill.
+
+### Verificado
+
+- Medida em três projetos reais de Node.js e TypeScript (somente leitura; os relatórios que a primeira rodada gravou neles foram apagados e `git status` ficou limpo): 0 achados nos três. Contagem de mocks: 16 (10 de relógio, 6 de `Math.random`, classe "outro"), 40 (39 de rede, 1 de relógio) e 16 (todos de rede). Nenhum falso positivo, e nenhum verdadeiro: são os mocks legítimos que a regra deveria deixar passar. Isso não mostra que a regra acha mock ruim em projeto real, só que não acusa mock bom.
+- Cada parte tem teste com defeito introduzido à mão para confirmar que ele falha quando a regra quebra (`mocks.js`).
+- `npm test` no Windows 11 com Node 24, em 2026-12-03: 504 testes, 0 falhas, 0 pulados (23 de mocks, 11 de `ciclo`, 9 de MCP entre eles).
+- `verificar . --sem-prova` na raiz: inconclusivo, pelo `--sem-prova` e pelos 3 testes ignorados que já existiam; testes do projeto com código de saída 0 em 458,6 s; 0 suspeitas na comparação e nas verificações independentes. O código de saída do próprio comando não foi lido (o `tail` do pipe o escondeu).
+- `markdownlint-cli2 "**/*.md"`: 0 problemas. Busca de travessão (só o título antigo do manifesto, que já existia), emoji, CR e BOM nos arquivos alterados: nada.
+- `ciclo` testado com agentes falsos escritos em Node.js (corrige, apaga uma asserção, não muda nada, laço infinito); o MCP, por troca real de mensagens por stdio.
+
+### Não verificado
+
+- O `ciclo` com um agente de IA de verdade e o servidor MCP com um cliente real (Claude Code, Cursor). A revisão 2026-07-28 da especificação MCP não está implementada.
+- Mock em Python e Go em projeto real (só os exemplos e os testes do motor).
+- A CI (Ubuntu e Windows com Node 22 e 24), `lychee` e `gitleaks`.
+
+### Próximo passo
+
+Usar o `ciclo` e o MCP com um agente de verdade e corrigir o que aparecer.
+
 ## 2026-12-03: esteira classificada, resumo para não especialistas e histórico
 
 ### O que mudou

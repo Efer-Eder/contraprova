@@ -51,6 +51,10 @@ Comandos:
                falhar, audita a esteira e (com --base) compara com uma versão anterior. Emite a decisão.
                Lê o contraprova.json, se existir; a linha de comando tem prioridade sobre o arquivo.
                Em monorepos executa cada unidade com o adaptador do ecossistema dela (veja abaixo).
+  ciclo        Fluxo automatizado: roda o "verificar"; se não aprovou, chama o seu agente (--agente "<comando>") com o relatório
+               (JSON por stdin e o caminho em CONTRAPROVA_RELATORIO) e verifica de novo, até aprovar ou parar. Veja "Ciclo" abaixo.
+  mcp          Servidor MCP local por stdio (JSON-RPC 2.0, um projeto: a pasta informada). Ferramentas: investigar, verificar e
+               relatorio. Não aceita opções. Como registrar no Claude Code e em outros clientes: motor/README.md.
   provar       Só a prova de eficácia: introduz defeitos simples numa cópia e vê se os
                testes falham. Nunca altera o projeto original. Não emite decisão.
   esteira      Lê .github/workflows como texto e classifica cada achado (comprovado, suspeito, informativo,
@@ -81,6 +85,11 @@ Opções:
                            numa cópia e entram no relatório como hipótese: nunca aprovam e nunca bloqueiam, e gerador que
                            falha ou não devolve testes deixa a decisão inconclusiva. Roda pelo mesmo executor (ambiente
                            filtrado e, com --isolamento conteiner, sem rede: um gerador que chama uma API não funciona assim).
+  --agente "<comando>"     Em "ciclo": o comando do seu agente (qualquer fornecedor). Roda na pasta do projeto, na sua máquina, SEM isolamento
+                           e com o ambiente filtrado (declare em "ambiente" no contraprova.json, ou use --herdar-ambiente, as variáveis que
+                           ele precisa, como a chave de API).
+  --max-ciclos <n>         Em "ciclo": máximo de chamadas do agente (padrão 3, máximo 10). A verificação inicial não conta.
+  --tempo-limite-agente <seg>  Em "ciclo": tempo máximo de cada chamada do agente (padrão 1800).
   --consultar-registro     Em "verificar", pergunta ao registro do npm ("npm view") se cada pacote importado existe. Usa a rede
                            e roda na máquina; sem esta opção o motor não usa a rede.
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
@@ -125,7 +134,16 @@ Verificações independentes (comando "verificar"): imports e dependências conf
 importado e não declarado, import relativo para arquivo que não existe, go build e go vet), documentação contra implementação
 (README que cita script, arquivo ou link inexistente: observação, não muda a decisão), sinais de implementação simulada
 cruzados com a prova e com os testes e os critérios de aceitação executáveis da chave "criterios" do contraprova.json
-(critério que falha bloqueia; critério que não pôde rodar deixa inconclusivo). Suspeita deixa a decisão inconclusiva.
+(critério que falha bloqueia; critério que não pôde rodar deixa inconclusivo) e auditoria de mocks nos testes (Node.js, Python e Go):
+só vira suspeita o teste que substitui um módulo do próprio projeto e chama esse mesmo módulo numa asserção (mock parcial e mock de
+rede, relógio, banco ou IA nunca); o resto é observação. Suspeita deixa a decisão inconclusiva.
+
+Ciclo (comando "ciclo", só com repositório git): verificação inicial; se não aprovou, chama o agente (no máximo --max-ciclos vezes) e verifica de
+novo. Para quando aprova, quando uma rodada do agente introduz enfraquecimento da verificação em relação à base (a decisão fica inconclusiva,
+nunca aprovada), quando o agente não altera nada ou os mesmos motivos se repetem em duas verificações seguidas (sem progresso), quando o comando
+do agente falha ou passa do tempo, e no limite. A base das rodadas depois do agente é fixada no início (commit), então um agente que comita o
+enfraquecimento também é percebido. Cada verificação entra no relatório (seção "Ciclo automatizado") e no histórico. Não aceita --sem-base nem
+--sem-prova. O agente não é isolado: o Contraprova só compara depois de cada rodada, não impede nada.
 
 Decisões e códigos de saída (comando "verificar"):
   0 aprovado   1 bloqueado   2 inconclusivo   3 erro de uso

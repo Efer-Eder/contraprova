@@ -31,11 +31,13 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 | `aceitar` | Passo da pessoa, não do agente: mostra o diff dos testes desde a linha de base e move `refs/contraprova/base` para o HEAD. Exige árvore limpa e terminal interativo (ou `--sim`). Veja "Trava de testes". |
 | `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível, os workflows e os sinais de implementação incompleta ou simulada. Tudo isso são observações estáticas, rotuladas como não executadas. |
 | `verificar` (sinônimo `check`) | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
+| `ciclo --agente "<cmd>"` | Roda `verificar`; se não aprovou, chama o seu agente com o relatório e verifica de novo, até aprovar ou parar. Veja "Ciclo automatizado". Exige repositório git. |
+| `mcp [pasta]` | Servidor MCP local por stdio, com as ferramentas `investigar`, `verificar` e `relatorio`. Não aceita opções. Veja "Servidor MCP". |
 | `provar` | Só a prova de eficácia. Não emite decisão. |
 | `esteira` | Lê `.github/workflows` como texto e classifica cada achado em comprovado, suspeito, informativo, legítimo ou inconclusivo (com `--base`, diz se foi a alteração que o introduziu). Não emite decisão. |
 | `comparar --base <ref>` | Procura enfraquecimento de testes com `git diff` entre `<ref>` e a árvore de trabalho. Não emite decisão. |
 
-Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--isolamento <nenhum|conteiner>`, `--motor-de-conteiner <docker|podman>`, `--imagem <referência>` (as três últimas só em `verificar` e `provar`; veja "Isolamento por contêiner"), `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude` e `--sem-instrucoes`. Só no `verificar`: `--sem-base`, `--projeto-inteiro`, `--gerador "<comando>"` e `--consultar-registro` (veja "Verificações independentes"). Só no `aceitar`: `--sim`.
+Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--isolamento <nenhum|conteiner>`, `--motor-de-conteiner <docker|podman>`, `--imagem <referência>` (as três últimas só em `verificar` e `provar`; veja "Isolamento por contêiner"), `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude` e `--sem-instrucoes`. Só no `verificar`: `--sem-base`, `--projeto-inteiro`, `--gerador "<comando>"` e `--consultar-registro` (veja "Verificações independentes"). Só no `aceitar`: `--sim`. Só no `ciclo`: `--agente "<comando>"` (obrigatório), `--max-ciclos <n>` (padrão 3, máximo 10) e `--tempo-limite-agente <segundos>` (padrão 1800), além das opções do `verificar`.
 
 Os nomes canônicos dos comandos são os em português. `init` e `check` são aceitos como sinônimos de `iniciar` e `verificar`, e o relatório sempre registra o nome canônico.
 
@@ -208,6 +210,16 @@ No `verificar`, depois dos testes e da prova, o motor faz verificações que nã
 
 **Implementação simulada e dado fixado.** Um sinal forte de `sinais.js` (`nao-implementado` ou `corpo-vazio`) só sobe para suspeita (`implementacao-simulada-sem-prova`) quando o mesmo arquivo tem um defeito introduzido que os testes não detectaram, ou nenhum teste o carrega (por import, por citação do caminho ou do nome, ou, em Go, `_test.go` na mesma pasta). A suspeita cita as duas evidências. Só esses dois sinais fortes sobem: o sinal por nome (`mock`, `fake`, `stub`, `dummy`, `placeholder`), os marcadores TODO e FIXME e qualquer sinal sozinho nunca viram suspeita, porque nomes assim aparecem em código legítimo (provedor de demonstração, dado de exemplo). O atributo `placeholder` de interface (`placeholder=`, `placeholder?:`, `{placeholder}`, `obj.placeholder`, `::placeholder`) nem é sinal. O `dado-fixado` aponta função com parâmetros que não os usa e devolve sempre o mesmo literal, quando todos os testes que a chamam só conferem esse literal.
 
+**Auditoria de mocks nos testes (`mocks.js`).** Lê os testes de Node.js e TypeScript (`jest.mock`, `vi.mock`, `mock.module` e `mock.method` do `node:test`, `sinon.stub`, `spyOn`), de Python (`patch`, `patch.object`, `monkeypatch.setattr`, `freeze_time`) e de Go (tipos `fake`, `mock` e `stub` em `_test.go`), só como texto, e conta o que cada teste substitui por classe: rede, relógio, banco, armazenamento, provedor de IA, sistema de arquivos, módulo do projeto. Mock é prática legítima, então o padrão é só descrever (o resumo em `independentes.mocks` do JSON e uma linha na seção do relatório). O que vira achado:
+
+- **Suspeita `mock-do-proprio-modulo`**, a única: o teste substitui por inteiro um módulo do próprio projeto, importa esse módulo e o chama diretamente dentro de uma asserção (ou atribui o resultado e o confere logo depois). Aí o que é conferido é a resposta do mock, e o teste passa sem exercitar o código real. Mock parcial (`importActual`, `importOriginal`, `requireActual`, `wraps`), `spyOn` e `mock.method` sem implementação trocada, mock de dependência do módulo testado e mock de pacote externo, de rede, de relógio, de banco ou de IA não são suspeita. Em Python só conta a chamada `modulo.funcao(...)`: depois de `from modulo import funcao` a chamada vai para a função real, e o motor não afirma o contrário.
+- **Observação `mocks-na-camada-de-integracao`**: pelo menos dois arquivos de teste substituem banco, fila, armazenamento ou módulos de repositório e cliente, e nenhum teste que use essa camada sem mock foi reconhecido (nem por pasta ou nome de arquivo de integração). Pode ser legítimo.
+- **Observação `mock-tautologico`**: o valor não trivial que o mock devolve aparece como valor esperado de uma asserção nas 25 linhas seguintes. Repassar o valor de uma dependência por uma função legítima parece igual: é só pista (no máximo 15 arquivos listados).
+- **Observação `defeito-sobrevivente-sob-mock`** (cruzamento com a prova): um defeito introduzido sobreviveu num arquivo cujo teste carrega o arquivo e substitui outras coisas por mocks; o relatório diz que o trecho pode estar atrás de um mock. Quando o arquivo do defeito é o próprio módulo mockado de uma suspeita, o defeito entra na evidência dela.
+- **Observação `fake-do-proprio-tipo`** (Go): fake de uma struct do mesmo pacote. Fake de interface só é contado.
+
+Limites: não se sabe o que o mock devolve em tempo de execução, aliases de caminho (`@/x`) não são seguidos, e um teste que roda o código por outro caminho (um processo filho, por exemplo) não aparece. Com base, só contam os testes e módulos alterados. Exemplos: `mock-do-proprio-modulo` (inconclusivo, com a suspeita e os defeitos sobreviventes) e `mock-legitimo` (aprovado, sem achado).
+
 **Critérios de aceitação executáveis.** A chave `criterios` do `contraprova.json` guarda comandos escritos como especificação. Cada um roda de verdade e é avaliado pelo código de saída e pela saída (`codigo`, `saidaContem`, `saidaNaoContem`). Critério que falha **bloqueia**. Critério que não pôde rodar (comando inexistente, tempo esgotado, módulo ausente, isolamento indisponível, saída cortada que o critério precisava ler) deixa **inconclusivo**: falha de medição nunca aprova. Como o arquivo é editável pelo agente, o relatório avisa isso, e remover ou afrouxar um critério em relação à base é suspeita. O `iniciar --skill-claude` grava no `.claude/settings.json` a regra `Edit(/contraprova.json)`, que cobre o arquivo inteiro de edição pelo Claude Code, critérios incluídos (é só uma barreira de agente, não proteção).
 
 **Gerador de testes (opcional, `--gerador "<comando>"`).** O motor roda o comando numa pasta temporária vazia e entrega por stdin um JSON com os critérios, a documentação (README e `docs/*.md`, com limite de tamanho) e as assinaturas públicas (nomes exportados e parâmetros, **nunca corpo de função**). O comando deve gravar testes em `contraprova_gerados/`. Eles rodam numa cópia do projeto (a pasta original não muda), com `node --test "contraprova_gerados/**/*.js"` ou `python -m unittest discover -s contraprova_gerados`, ou com o comando que o gerador indicar na última linha do stdout, `{"comando": "..."}`. Não há fornecedor obrigatório: qualquer programa serve (o teste do motor usa um gerador falso em Node.js, sem IA). Os testes gerados são **hipótese**: nunca aprovam e nunca bloqueiam. Gerador que falha, não existe, não deixa arquivos ou cujos testes não rodam deixa a decisão inconclusiva; testes gerados que falham também (podem estar errados); testes que passam não mudam nada.
@@ -312,6 +324,81 @@ O que o relatório traz (JSON `isolamento`, seção "Isolamento" no Markdown): o
 O que foi medido: `motor/exemplos/isolamento-sonda` é uma suíte que tenta ler um arquivo fora da cópia, abrir uma conexão TCP para um servidor da máquina (pelo endereço de rede dela, porque no Docker Desktop o loopback da máquina é inalcançável de qualquer contêiner e não distinguiria nada; um controle com a rede padrão mostra que o servidor é alcançável), ler uma variável não declarada e gravar na pasta onde roda. `motor/testes/isolamento.test.js` confere que no modo `nenhum` ela consegue (o teste enxerga o vazamento) e que no modo `conteiner` não consegue (a pasta original fica idêntica, o servidor não recebe conexão, o arquivo e a variável não chegam). Esses testes rodam só onde o Docker responde e a imagem do Node.js já está baixada; onde não, ficam como "skip" e o motivo vai para o stderr. Não foi medido por teste: processos da máquina, limites de CPU e memória, e fuga do contêiner.
 
 Limites que não mudam: contêiner **não é máquina virtual**, o kernel é compartilhado, e uma falha do kernel ou do motor de contêiner pode permitir escapar. Arquivos do próprio projeto que guardam segredo (fora de `.env`) vão para a cópia e o código os lê. A leitura do projeto e a validação de sintaxe dos defeitos (`node --check`, `gofmt`, compilação do Python) rodam na máquina, sem executar o código do projeto. O Podman e o Linux não foram testados (veja "Limites conhecidos").
+
+## Ciclo automatizado
+
+```sh
+node motor/bin/contraprova.js ciclo <pasta-do-projeto> --agente "node meu-agente.js" --max-ciclos 3
+```
+
+O `ciclo` automatiza o fluxo "verificar, corrigir, verificar de novo" com o agente que você escolher (R23, R24). Não há fornecedor fixo: `--agente` é qualquer comando de shell, que roda na pasta do projeto.
+
+1. Roda o `verificar` (com a base que ele escolheria sozinho). Se aprovou, para: o agente nem é chamado.
+2. Se não aprovou, chama o agente. Ele recebe por **stdin o relatório JSON** da última verificação (com o bloco `ciclo` e uma instrução de que não pode enfraquecer testes ou verificações) e, no ambiente, `CONTRAPROVA_RELATORIO` (caminho de `relatorio.json`), `CONTRAPROVA_CICLO` (1 para a primeira chamada) e `CONTRAPROVA_MAX_CICLOS`. A saída dele fica em `<saída>/ciclo/agente-N.txt`, com o sha256 no relatório.
+3. Espera o agente terminar (`--tempo-limite-agente`, padrão 1800 s; passado o tempo, a árvore de processos é encerrada) e verifica de novo. Uma chamada do agente mais a verificação seguinte formam um ciclo; a verificação inicial não conta para `--max-ciclos` (padrão 3, máximo 10).
+
+O ciclo para, e o relatório diz qual foi a razão:
+
+| Razão | Quando | Decisão final |
+|---|---|---|
+| `aprovado` | a verificação aprovou | aprovado (saída 0) |
+| `enfraquecimento` | a comparação com a base (ou a esteira) acusou enfraquecimento que a rodada do agente introduziu: asserção removida, teste ignorado, configuração afrouxada | **inconclusivo** (saída 2), nunca aprovado, com o motivo |
+| `sem-progresso` | o agente não alterou nenhum arquivo, ou o mesmo conjunto de motivos (decisão, motivos e lacunas da prova) apareceu em duas verificações seguidas | a da última verificação |
+| `agente-falhou` | o comando do agente não existe, não pôde ser iniciado ou passou do tempo limite | a da verificação feita depois dele |
+| `limite` | acabaram as chamadas do agente sem aprovação | a da última verificação |
+
+**A base é fixa.** Depois da primeira chamada, as verificações usam como base um commit fixado no início do ciclo (a linha de base do `iniciar`, o `--base` informado, a base escolhida sozinha ou, se nenhuma se aplicava, o HEAD do início), de modo que um agente que **comita** o enfraquecimento também é percebido. Por isso o ciclo exige um repositório git com ao menos um commit, e não aceita `--sem-base` nem `--sem-prova` (sem a prova a decisão nunca é aprovada, e o ciclo não teria como terminar). Cada verificação grava o relatório (o último fica em `relatorio.json`, com a seção "Ciclo automatizado" que lista todas) e acrescenta uma linha ao `historico.jsonl` com o número do ciclo.
+
+**O agente não é isolado.** Ele roda na sua máquina, com as suas permissões e sem contêiner (`--isolamento` vale só para o `verificar` do ciclo), porque é o agente da pessoa. Recebe o ambiente filtrado como os testes: se precisa de uma chave de API, declare o nome da variável em `ambiente` no `contraprova.json` ou use `--herdar-ambiente`. O Contraprova **não impede** o agente de editar nada: só compara depois de cada rodada e interrompe. A trava do `iniciar` (`--skill-claude`) e a revisão da pessoa continuam sendo o que protege os testes. A saída do agente pode conter segredos que ele imprimiu e fica só na sua máquina.
+
+Não verificado: o ciclo com um agente de IA de verdade (os testes usam scripts Node.js escritos nos próprios testes), em macOS e no Linux, e agentes que levam mais que o tempo limite por pensar e não por travar.
+
+## Servidor MCP
+
+```sh
+node motor/bin/contraprova.js mcp <pasta-do-projeto>
+```
+
+Servidor MCP local por stdio, sem dependências, que atende **um projeto**: a pasta informada (o padrão é a pasta atual). Fala JSON-RPC 2.0, uma mensagem por linha, conforme a especificação MCP **2025-11-25**, lida em 2026-12-03 ([ciclo de vida](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [transporte stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) e [ferramentas](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)). Atende `initialize` (devolve a mesma versão se for 2025-11-25, 2025-06-18, 2025-03-26 ou 2024-11-05, senão a 2025-11-25), `ping`, `tools/list` e `tools/call`. A revisão **2026-07-28**, que a especificação já publica (sem `initialize`, com `server/discover`), **não está implementada**: só li o índice e a página do stdio dela, e não sei se algum cliente já a exige.
+
+| Ferramenta | O que faz | Argumentos |
+|---|---|---|
+| `investigar` | Lê o projeto sem executar nada. | nenhum |
+| `verificar` | Roda o `verificar` completo e devolve a decisão (aprovado, bloqueado ou inconclusivo), os motivos, o que não foi verificado e o resumo em linguagem simples. Pode levar minutos. | `base`, `sem_base`, `mutantes`, `sem_prova`, `tempo_limite`, `isolamento` (`nenhum` ou `conteiner`), `projeto_inteiro` |
+| `relatorio` | Lê o último relatório de `.contraprova/`. | `formato`: `resumo` (padrão), `markdown` ou `json` |
+
+Escolhas de segurança, de propósito:
+
+- **Somente leitura do projeto, exceto `.contraprova/`.** O servidor só escreve nessa pasta (relatório, histórico e saída das execuções). Os testes do projeto rodam como sempre, com o que eles fizerem.
+- **As ferramentas não recebem caminho, comando de teste, gerador, agente nem herança de ambiente**: um agente que pudesse passar `comando: "echo ok"` fabricaria uma aprovação. O `verificar` usa só o comando de teste do próprio projeto. Argumentos desconhecidos ou fora do formato voltam como erro de ferramenta (`isError: true`), e `base` precisa parecer um nome de referência git e não pode começar por `-`.
+- **Não existe ferramenta para `aceitar` a linha de base, para `iniciar --forcar`, para o `ciclo` nem para mudar o `contraprova.json`.** Isso é decisão da pessoa.
+- Uma chamada de `investigar` ou `verificar` por vez: a segunda, enquanto a primeira roda, recebe erro de ferramenta (o `ping` continua respondendo). `tools/list` e `tools/call` antes do `initialize` são recusados.
+- O stdout só leva mensagens do protocolo; o motor nunca escreve ali outra coisa. Fechar a entrada encerra o servidor com código 0.
+- O resultado inclui `structuredContent` (decisão, código de saída, motivos, o que não foi verificado) e o mesmo conteúdo em texto. Decisão inconclusiva não é erro de ferramenta. Nada é enviado pela rede.
+- Pela especificação, o cliente deve pedir a sua confirmação antes de cada chamada de ferramenta, e as anotações das ferramentas (`readOnlyHint` e outras) são só dicas.
+
+### Como registrar
+
+No **Claude Code**, segundo a [documentação oficial](https://code.claude.com/docs/en/mcp) (lida em 2026-12-03): `claude mcp add [opções] <nome> -- <comando> [argumentos...]`, em que tudo depois de `--` vai para o servidor, e `--scope local|project|user` escolhe onde fica (`project` grava o `.mcp.json`).
+
+```sh
+claude mcp add --scope project contraprova -- node /caminho/do/clone/motor/bin/contraprova.js mcp /caminho/do/projeto
+```
+
+Ou, no `.mcp.json` na raiz do projeto (entrada sem `type` é lida como stdio):
+
+```json
+{
+  "mcpServers": {
+    "contraprova": {
+      "command": "node",
+      "args": ["/caminho/do/clone/motor/bin/contraprova.js", "mcp", "/caminho/do/projeto"]
+    }
+  }
+}
+```
+
+Outros clientes MCP que sobem servidores por stdio aceitam o mesmo trio comando, argumentos e (opcional) variáveis de ambiente; consulte a documentação do seu cliente. Use caminhos absolutos: não verifiquei em que pasta cada cliente inicia o servidor. Também não verifiquei o registro pelo `npx --yes github:Efer-Eder/contraprova mcp <pasta>` (o `npx` pode escrever na saída antes do servidor subir, o que quebraria o protocolo), nem o Claude Code, o Cursor ou outro cliente real falando com este servidor: o teste do motor é um cliente mínimo escrito em Node.js que troca as mensagens reais com o processo (`motor/testes/mcp.test.js`).
 
 ## O que sai
 
