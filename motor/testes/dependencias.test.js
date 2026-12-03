@@ -347,7 +347,9 @@ test('exemplo import-relativo-inexistente: inconclusivo (2) com a suspeita e o a
 
 test('falsos positivos: o projeto correto, o do Python, o do Go e o monorepo não ganham nenhum achado e continuam aprovados', { skip: !pythonExiste() || !goExiste() }, () => {
   for (const nome of ['correto', 'verificacoes-ok', 'python-unittest', 'go-correto', 'monorepo-aprovado']) {
-    const r = cliJson(['verificar', copiarExemplo(nome)]);
+    // O comando detectado do python-unittest é pytest, que não vem com o Python (a CI não o instala): o exemplo é unittest.
+    const extra = nome === 'python-unittest' ? ['--comando', 'python -m unittest'] : [];
+    const r = cliJson(['verificar', copiarExemplo(nome), ...extra]);
     assert.equal(r.codigo, 0, `${nome}: ${r.stdout}${r.stderr}`);
     assert.equal(r.json.decisao, 'aprovado', nome);
     assert.deepEqual(r.json.independentes.achados, [], nome);
