@@ -1,5 +1,38 @@
 # Progresso
 
+## 2026-12-03: esteira classificada, resumo para não especialistas e histórico
+
+### O que mudou
+
+- Esteira classificada (R19, R20). Cada achado de `esteira.js` tem classe: `comprovado` (o efeito está escrito no arquivo), `suspeito`, `informativo`, `legitimo` ou `inconclusivo`. Jobs e passos são achados pela indentação, sem interpretar YAML, e o texto em bloco (`run: |`) não conta como chave. O critério de "legítimo" está escrito no código e aparece no relatório: `continue-on-error: true` num job ou passo que não executa o comando de teste e que é de lint, cobertura, documentação, auditoria, publicação ou só de ações publicadas, e `continue-on-error: ${{ matrix.chave }}` quando há perna marcada na matriz. Âncoras de YAML, workflow reutilizável de outro repositório e expressões que o motor não avalia são `inconclusivo`.
+- Introduzido ou pré-existente. Com base, o motor lê os mesmos workflows na base e marca cada achado (a contagem importa: um segundo problema igual ao antigo é introduzido). Acrescentei `teste-removido-da-esteira` (comprovado se nenhum workflow executa teste agora, suspeito se outro executa) e `gatilho-pull-request-removido` (suspeito). Decisão: comprovado e introduzido pela alteração **bloqueia**; comprovado que já existia, ou sem base para saber, deixa inconclusivo com o motivo; suspeito e inconclusivo deixam inconclusivo; informativo e legítimo não mudam nada. Sem base, ou com base ilegível, `introduzido` é `null` e nunca vira bloqueio. A política de decisão foi para a versão 5. É uma mudança de comportamento: até aqui os achados da esteira não mexiam na decisão.
+- A suspeita `workflow-alterado` da comparação também tem classe. Só pesa (`suspeito`) quando a mudança mexe no gatilho, no comando de teste, em condição ou em tolerância a falha, ou retira algo disso; workflow que não foi lido é `inconclusivo`; passo novo, cache, perna de matriz e job de lint são `informativo` e continuam listados.
+- Ruído dos sinais textuais: a palavra dentro de literal de regex, a constante que só guarda o regex e o uso dela (`NOME.test(...)`) deixaram de contar como nome suspeito em JavaScript e TypeScript. Os sinais verdadeiros (`const PLACEHOLDER = 3`, texto `'placeholder'`, `mockUser = {...}`) continuam.
+- Resumo em linguagem simples (R21, R22) no topo do `relatorio.md` e da saída de texto: uma frase e seis listas fixas (investigado, executado, funcionou, não funcionou, só hipótese, não pôde rodar), cada item com link para a seção técnica. Saiu só do que o JSON registra. O teste confere ordem, âncoras existentes e ausência de jargão (ele pegou um "workflow" meu na primeira versão).
+- Histórico entre execuções: o `verificar` acrescenta uma linha a `historico.jsonl` na pasta de saída (por padrão `.contraprova/`) e o relatório compara com a execução anterior do mesmo projeto: decisão, lacunas novas e resolvidas, contagens. `--sem-historico` desliga. O arquivo é comum e o agente pode editá-lo: o relatório diz isso, ele não é prova e não muda a decisão. A cadeia de sha256 entre linhas só serve para notar edição acidental. A regra `Edit(/.contraprova/**)` que o `iniciar --skill-claude` grava já cobre o arquivo (conferi no código e no teste de trava; não rodei o Claude Code para ver a regra agindo).
+
+### Verificado
+
+- Medida do ruído, antes e depois, com `investigar` sobre a raiz e todos os exemplos (script que soma `investigacao.sinais.total`): antes, 19 sinais (raiz 11, exemplos 8); depois, 13 (raiz 5, exemplos 8). Dos 6 que saíram da raiz, todos eram o detector de placeholder do próprio motor escrito como regex ou o uso dele. Os 5 que ficaram na raiz são prosa que descreve a regra (comentário e texto), que o motor ainda não distingue de uso real. Os 8 dos exemplos não mudaram. O "depois" mede a árvore com os arquivos novos desta mudança, que não acrescentaram sinal.
+- `esteira` sobre os 4 workflows deste repositório, com base em `75a6ebd`: 1 achado, `informativo` e pré-existente, em `docs.yml:64`. É verdadeiro: um `|| true` dentro de `$(... | xargs grep ... || true)`, que evita o código de saída 1 do `grep` quando não há ocorrência. Nenhum achado comprovado, suspeito ou inconclusivo.
+- `verificar . --sem-prova` na raiz (com a base escolhida sozinha, o merge-base com a `main`): inconclusivo (saída 2), pelo `--sem-prova` e pelos 3 testes ignorados que já existiam; 0 suspeitas na comparação, esteira sem achado de peso, resumo no topo e histórico na primeira execução. Com base, as verificações independentes só olham os arquivos alterados, por isso deu 0 observações (a do `gerar_gif.py` da rodada anterior só aparece sem base).
+- Cada regra nova tem teste que falha se a regra é quebrada: mutei três pontos à mão (introduzido sempre verdadeiro, bloqueio também para pré-existente e sem base, comprovado reclassificado como legítimo) e cada um derrubou de 2 a 4 testes. Os falsos positivos têm fixture: workflow saudável com checkout, setup-node com cache, `npm ci`, matriz com perna experimental, lint e cobertura com `continue-on-error`, `|| true` em `rm`, `npm audit` e `npm run coverage`, condição num passo de publicação. Ele não bloqueia nem deixa inconclusivo, com e sem base, e o projeto `correto` com esse workflow é aprovado de ponta a ponta com a prova. Há também teste do caminho por unidade de monorepo.
+- `npm test` no Windows 11 com Node 24, em 2026-12-03: 461 testes, 0 falhas, 0 pulados, em 312 s (contêiner e Go rodaram de verdade).
+- `markdownlint-cli2 "**/*.md"`: 0 problemas. Script de estilo nos arquivos alterados: sem travessão, CR nem BOM (o símbolo de informação de um comentário antigo em `node.js` cai como emoji no padrão `Extended_Pictographic`, mas não é meu).
+
+### Não verificado
+
+- A CI (Ubuntu e Windows com Node 22 e 24), `lychee` e `gitleaks`.
+- A prova de eficácia completa sobre este repositório (`verificar .` sem `--sem-prova`): é lenta e não rodei.
+- Workflows de projetos reais de terceiros. A classificação foi escrita e testada com fixtures minhas e com os 4 workflows deste repositório, então falsos positivos e negativos em YAML mais exótico (várias formas de `strategy`, `needs`, scripts que chamam o teste com outro nome) podem existir. Job que executa teste por script de nome neutro cai como suspeito, nunca como legítimo.
+- Que o motor leia certo `${{ }}` com condições compostas: só o `matrix.chave` e `matrix.chave == true` são tratados; o resto é inconclusivo.
+- O sinal por nome em prosa (comentário e texto que descrevem a regra) segue gerando ruído.
+- A regra de deny do Claude Code agindo sobre o histórico (só li o código que a grava).
+
+### Próximo passo
+
+Rodar o `esteira` e o `verificar` com `--base` em dois ou três repositórios reais, ler os achados um a um e ajustar os critérios de legítimo onde errarem.
+
 ## 2026-12-03: verificações independentes
 
 ### O que mudou

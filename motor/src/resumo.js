@@ -183,7 +183,7 @@ export function resumoEmTexto(resumo) {
     out.push(`  ${titulo}:`);
     const itens = resumo.listas[chave];
     if (itens.length === 0) out.push('    - Nada.');
-    for (const i of itens.slice(0, LIMITE_POR_LISTA)) out.push(`    - ${i.texto} (seção "${i.secao}" do relatório)`);
+    for (const i of itens.slice(0, LIMITE_POR_LISTA)) out.push(`    - ${i.texto} (seção "${i.secao.replace(/"/g, '')}" do relatório)`);
     if (itens.length > LIMITE_POR_LISTA) out.push(`    - E mais ${itens.length - LIMITE_POR_LISTA}: veja o relatório.`);
   }
   return out;
