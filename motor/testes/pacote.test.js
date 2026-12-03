@@ -10,11 +10,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-// No Windows o npm é um .cmd e só abre com shell. Os argumentos abaixo são fixos ou caminhos entre aspas.
+// No Windows o npm é um .cmd e só abre com shell, e aí os argumentos são concatenados numa linha de comando:
+// os que têm caracteres fora do básico vão entre aspas. Nos demais sistemas não há shell e os argumentos vão
+// literais, sem aspas.
 const SHELL = process.platform === 'win32';
 
 function npm(args, cwd) {
-  return spawnSync('npm', args, { cwd, encoding: 'utf8', shell: SHELL, timeout: 120000 });
+  const finais = SHELL ? args.map((a) => (/^[\w.@:=\/-]+$/.test(a) ? a : `"${a}"`)) : args;
+  return spawnSync('npm', finais, { cwd, encoding: 'utf8', shell: SHELL, timeout: 120000 });
 }
 
 const versaoDoNpm = npm(['--version'], RAIZ);
@@ -46,7 +49,7 @@ test('o tarball instalado numa pasta limpa, offline, roda --versao e verificar',
     const uso = path.join(tmp, 'uso');
     fs.mkdirSync(uso);
     fs.writeFileSync(path.join(uso, 'package.json'), '{"name":"uso","version":"1.0.0","private":true}\n');
-    const i = npm(['install', `"${tgz}"`, '--offline', '--no-audit', '--no-fund', '--ignore-scripts'], uso);
+    const i = npm(['install', tgz, '--offline', '--no-audit', '--no-fund', '--ignore-scripts'], uso);
     assert.equal(i.status, 0, i.stderr);
     const v = npm(['exec', '--no-install', '--', 'contraprova', '--versao'], uso);
     assert.equal(v.status, 0, v.stderr);
