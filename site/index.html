@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="aluminio.css">
 <style>
-  /* Específico da página do Contraprova, sobre o kit Alumínio. */
+
   html { scroll-padding-top: 84px; }
   .section { padding: 96px 0; }
   @media (max-width: 734px) { .section { padding: 64px 0; } }
@@ -66,7 +66,6 @@
   .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
   .links .btn svg { width: 18px; height: 18px; }
 
-  /* Estados de decisão */
   .state { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: 9999px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
   .state i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .state.ok { color: var(--green); background: rgb(36 138 61 / 0.12); }
@@ -74,7 +73,6 @@
   .state.unk { color: var(--orange); background: rgb(201 52 0 / 0.1); }
   .state.exc { color: var(--blue); background: var(--blue-wash); }
 
-  /* Ilustração: alegação x evidência */
   .ill { margin-top: 20px; padding: 10px; border-radius: 28px; background: var(--surface); }
   .section.alt .ill { background: var(--bg); }
   .ill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; font: 500 12px/1.3 var(--mono); color: var(--ink-3); }
@@ -88,32 +86,26 @@
   .ex .t { font-size: 15px; line-height: 1.4; }
   @media (max-width: 734px) { .ex { grid-template-columns: 1fr; gap: 10px; } .ill-bar .tag { margin-left: 0; } }
 
-  /* Comandos */
   .cmdrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 8px 8px 20px; border-radius: 9999px; background: #1D1D1F; color: #F5F5F7; }
   .cmdrow code { flex: 1; min-width: 0; font: 400 13.5px/1.5 var(--mono); letter-spacing: 0; overflow-x: auto; white-space: nowrap; background: none !important; padding: 0 !important; color: inherit; }
   .cmdrow .btn { flex: none; }
   .sec-dark .card .cmdrow { background: #1D1D1F; }
   @media (max-width: 560px) { .cmdrow { border-radius: 22px; padding-left: 16px; } }
 
-  /* Princípios */
   .card.mini .d { margin: 8px 0 0; }
 
-  /* Etapas */
   .etapa .n { color: var(--ink-3); }
 
-  /* Chips de agentes */
   .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 9999px; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.3; letter-spacing: -0.01em; }
   .section.alt .pill { background: #fff; }
   .pill.off { color: var(--ink-2); background: transparent !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16); border-radius: 9999px; }
 
-  /* Passos */
   ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; counter-reset: p; }
   ol.steps li { counter-increment: p; display: grid; grid-template-columns: 32px 1fr; gap: 14px; color: var(--ink-2); font-size: 16px; line-height: 1.45; }
   ol.steps li::before { content: counter(p); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--blue-wash); color: var(--blue); font: 600 13px/1 var(--font); }
   ol.steps li b { color: var(--ink); font-weight: 600; }
 
-  /* FAQ visível */
   .faq { border-radius: 28px; background: var(--surface); overflow: hidden; }
   .faq details + details { border-top: 0.5px solid var(--line); }
   .faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 28px; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; transition: background-color .16s; }
@@ -127,7 +119,6 @@
   .faq details p a { color: var(--blue); }
   @media (max-width: 734px) { .faq summary { padding: 16px 20px; font-size: 17px; } .faq details p { padding: 0 20px 18px; } }
 
-  /* Atividade no GitHub */
   .gh { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
   .gh-stats { grid-column: span 12; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 !important; }
   .gh-stat { padding: 22px 24px; border-right: 0.5px solid var(--line); text-decoration: none !important; color: var(--ink); transition: background-color .16s; }
@@ -209,7 +200,7 @@
 <div class="nav-wrap">
   <nav class="nav glass glass--host" aria-label="Principal" data-ponto="Barra do site: volta para o início do efer.online, pula entre as seções desta página e abre as perguntas." data-ponto-title="Barra" data-ponto-hint="Toque em Perguntas para falar comigo.">
     <span class="glass-bg" aria-hidden="true"></span>
-    <a class="brand" href="/" data-ponto-origin>efer<b>.</b>online</a>
+    <a class="brand" href="/" aria-label="efer.online, página inicial"><span class="mark" aria-hidden="true" data-ponto-origin>e</span><span>efer<span class="dim">.online</span></span></a>
     <a class="nav-link" href="#ideia">A ideia</a>
     <a class="nav-link" href="#principios">Princípios</a>
     <a class="nav-link" href="#prototipo">Experimente</a>
@@ -686,7 +677,6 @@
   </div>
 </footer>
 <script>
-  /* Campo "Pergunta pro Ponto" do rodapé */
   document.querySelectorAll('[data-ponto-pergunta]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -760,12 +750,10 @@
 
 <script src="aluminio.js"></script>
 <script>
-  /* Avisa o Ponto (não quebra se ele não carregou). */
   function pontoEvento(tipo, titulo, texto) {
     document.dispatchEvent(new CustomEvent('ponto:evento', { detail: { tipo: tipo, titulo: titulo, texto: texto } }));
   }
 
-  /* Copiar comando */
   document.querySelectorAll('[data-copiar]').forEach(function (b) {
     b.addEventListener('click', function () {
       var txt = b.getAttribute('data-copiar'), nome = b.getAttribute('data-nome');
@@ -795,7 +783,6 @@
     });
   });
 
-  /* Exemplos da ilustração: o Ponto explica o que se verifica */
   document.querySelectorAll('.ex').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.ex').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
@@ -829,7 +816,6 @@
       return 'agora';
     };
 
-    /* O Ponto só comenta o resultado quando a pessoa chega na seção. */
     let aviso = null, avisado = false;
     function avisar(tipo, titulo, texto) {
       aviso = { tipo, titulo, texto };
