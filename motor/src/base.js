@@ -59,7 +59,12 @@ export function escolherBaseAutomatica(dir) {
 
   const sujos = caminhosSujos(dir, repo.prefixo);
   if (sujos === null) return semBase('não foi possível ler o estado da árvore de trabalho');
-  const pendentes = sujos.filter((rel) => !ehArquivoDoContraprova(rel));
+  // Só os arquivos do Contraprova NÃO rastreados (nunca commitados, gravados pelo iniciar) são ignorados. Modificar ou
+  // remover um arquivo de política já rastreado é mudança de verdade: a base é o HEAD e a comparação roda.
+  const novos = git(dir, ['ls-files', '--others', '-z']);
+  if (!novos.ok) return semBase('não foi possível listar os arquivos não rastreados');
+  const naoRastreados = new Set(novos.saida.split('\0').filter(Boolean));
+  const pendentes = sujos.filter((rel) => !(naoRastreados.has(rel) && ehArquivoDoContraprova(rel)));
   if (pendentes.length > 0) {
     return {
       ref: 'HEAD',

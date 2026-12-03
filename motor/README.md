@@ -59,7 +59,7 @@ Sem `--base` e sem `--sem-base`, o `verificar` escolhe a base git sozinho, e só
 
 1. `--base <ref>` explícito (`regra: explicita`). Vence tudo.
 2. A linha de base gravada pelo `iniciar`, `refs/contraprova/base`, se existir (`linha-de-base`). Vale mesmo com a árvore suja ou numa branch de recurso: ela já é ancestral do HEAD e cobre tudo o que veio depois. Os testes do `iniciar` e a trava continuam como antes: a mesma base serve à comparação de enfraquecimento e ao foco dos defeitos.
-3. `HEAD`, se a árvore de trabalho tem mudanças não commitadas (`arvore-com-mudancas`): a alteração avaliada é só o que ainda não foi commitado. Os arquivos que o próprio `iniciar` grava (`contraprova.json`, `.contraprova/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` e as skills) não contam como mudança nem como alteração a provar.
+3. `HEAD`, se a árvore de trabalho tem mudanças não commitadas (`arvore-com-mudancas`): a alteração avaliada é só o que ainda não foi commitado. Os arquivos que o próprio `iniciar` grava e que ainda não estão rastreados (`contraprova.json`, `.contraprova/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` e as skills) não contam como mudança. Se já estão rastreados, modificá-los ou removê-los conta como mudança (base HEAD, e a comparação acusa o enfraquecimento).
 4. O merge-base com a branch padrão (`branch-de-recurso`), se a branch atual não é a padrão e tem commits à frente dela. A branch padrão é `origin/HEAD` se existir, senão `main`, senão `master` (a local primeiro, depois a de `origin`).
 5. Nenhuma (`nenhuma`), com o motivo (por exemplo, na branch padrão com a árvore limpa, fora de um repositório git ou sem commit): vale o projeto inteiro por amostra.
 

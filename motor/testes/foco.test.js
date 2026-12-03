@@ -502,6 +502,31 @@ test('por unidade e no contêiner: cada unidade com defeitos só nas linhas alte
   assert.equal(r.json.decisao, 'aprovado', r.stdout);
 });
 
+test('contraprova.json rastreado e enfraquecido sem commit: a base é o HEAD e a comparação acusa', () => {
+  const config = (comando) => `${JSON.stringify({ esquema: 1, comandoDeTeste: comando, tempoLimiteSegundos: 600, mutantes: 10 }, null, 2)}\n`;
+  const dir = repositorio({ 'contraprova.json': config('node --test') });
+  gravar(dir, 'contraprova.json', config('node -e 0'));
+  const r = cliJson(['verificar', dir, '--sem-prova']);
+  assert.equal(r.json.baseEscolhida.regra, 'arvore-com-mudancas', r.stdout);
+  assert.equal(r.json.baseEscolhida.ref, 'HEAD');
+  assert.ok(r.json.comparacao.suspeitas.some((s) => s.tipo === 'configuracao-enfraquecida'), JSON.stringify(r.json.comparacao?.suspeitas));
+  assert.equal(r.json.decisao, 'inconclusivo');
+});
+
+test('arquivos de política rastreados, modificados ou removidos, contam como mudança; só os não rastreados do iniciar são ignorados', () => {
+  for (const [rel, conteudo] of [['AGENTS.md', '# a\n'], ['CLAUDE.md', '@AGENTS.md\n'], ['.claude/settings.json', '{}\n'], ['.contraprova/trava.json', '{}\n'], ['contraprova.json', '{}\n']]) {
+    const dir = repositorio({ '.gitignore': '', [rel]: conteudo });
+    assert.equal(escolherBaseAutomatica(dir).regra, 'nenhuma', `${rel} limpo`);
+    gravar(dir, rel, `${conteudo}\n`);
+    assert.equal(escolherBaseAutomatica(dir).regra, 'arvore-com-mudancas', `${rel} modificado`);
+    fs.rmSync(path.join(dir, ...rel.split('/')));
+    assert.equal(escolherBaseAutomatica(dir).regra, 'arvore-com-mudancas', `${rel} removido`);
+  }
+  const novo = repositorio();
+  gravar(novo, 'contraprova.json', '{}\n');
+  assert.equal(escolherBaseAutomatica(novo).regra, 'nenhuma', 'não rastreado: ignorado');
+});
+
 test('a ajuda descreve a escolha da base, --sem-base e --projeto-inteiro', () => {
   const ajuda = cli(['--ajuda']).stdout;
   for (const palavra of ['--projeto-inteiro', '--sem-base', 'merge-base', 'origin/HEAD', 'nunca faz fetch', 'linhas alteradas']) assert.ok(ajuda.includes(palavra), palavra);

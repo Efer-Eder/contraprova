@@ -13,7 +13,7 @@
 
 - Testes novos em `motor/testes/foco.test.js`, com repositórios git temporários e commits: alteração bem testada (aprovado), teste fraco na linha nova (inconclusivo, apontando a linha), só documentação, só comentário, linha sem ponto de mutação, só testes, branch de recurso com merge-base, árvore suja com base HEAD (arquivo novo não rastreado e linha modificada), `--sem-base`, `--base` explícito, branch padrão com árvore limpa, fora do git, linha de base vencendo as regras, `master` e `origin/HEAD`, intervalos de linhas do diff, monorepo por unidade e `--projeto-inteiro`. Os que usam contêiner (modo único e por unidade) rodaram de verdade, com o Docker Desktop e a imagem do Node.js já baixada.
 - Para confirmar que os testes pegam o defeito, troquei temporariamente o filtro por linhas por "todas as linhas": quatro dos testes falharam, e restaurei o código.
-- `npm test` no Windows 11 com Node 24: 312 testes, 0 falhas, 0 pulados (27 novos em `foco.test.js`, mais os existentes; um teste de `unidades.test.js` foi ajustado ao nome novo da regra).
+- `npm test` no Windows 11 com Node 24: 314 testes, 0 falhas, 0 pulados (29 novos em `foco.test.js`, mais os existentes; um teste de `unidades.test.js` foi ajustado ao nome novo da regra).
 - `node motor/bin/contraprova.js verificar . --sem-prova` na raiz do repositório: inconclusivo (saída 2), como esperado sem a prova; com a árvore suja, a base escolhida foi o `HEAD`, e o relatório disse isso e como trocar. `markdownlint-cli2 "**/*.md"`: 0 problemas. Busca de travessão e emoji nos arquivos alterados: nada.
 
 ### Não verificado
