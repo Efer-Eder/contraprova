@@ -20,12 +20,13 @@ import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
 import { montarResumoSimples, resumoEmTexto } from './resumo.js';
 import { acrescentarAoHistorico, compararComAnterior, lerHistorico, resumirExecucao } from './historico.js';
-import { formatarDuracao, lerTexto } from './util.js';
+import { formatarDuracao, lerTexto, sha256 } from './util.js';
+import { MAXIMO_DE_CICLOS, NOME_DA_PASTA_DO_CICLO, PADRAO_DE_CICLOS, PADRAO_DO_TEMPO_DO_AGENTE_SEGUNDOS, aplicarAoRelatorio, avaliarParada, entradaDoAgente, instantaneoDaArvore } from './ciclo.js';
 import { REF_BASE, aplicarInstrucoes, aplicarTravaClaude, descreverBaseAutomatica, efetivarAceite, gravarLinhaDeBase, lerLinhaDeBase, lerTrava, prepararAceite, registrarBaseNaTrava } from './trava.js';
 
 const VERSAO = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
-const COMANDOS = ['iniciar', 'aceitar', 'investigar', 'verificar', 'provar', 'esteira', 'comparar'];
+const COMANDOS = ['iniciar', 'aceitar', 'investigar', 'verificar', 'ciclo', 'mcp', 'provar', 'esteira', 'comparar'];
 const SINONIMOS = { init: 'iniciar', check: 'verificar' };
 const ORIGEM_DA_SKILL = new URL('../../skills/contraprova/SKILL.md', import.meta.url);
 const DESTINOS_DA_SKILL = { agentes: '.agents/skills/contraprova/SKILL.md', claude: '.claude/skills/contraprova/SKILL.md' };
@@ -176,6 +177,9 @@ const OPCOES = {
   'sem-base': { type: 'boolean' },
   'sem-historico': { type: 'boolean' },
   gerador: { type: 'string' },
+  agente: { type: 'string' },
+  'max-ciclos': { type: 'string' },
+  'tempo-limite-agente': { type: 'string' },
   'consultar-registro': { type: 'boolean' },
   'projeto-inteiro': { type: 'boolean' },
   sim: { type: 'boolean' },
@@ -604,7 +608,7 @@ function opcoesDeIsolamentoDaProva(ctx, adaptador) {
   return { isolamento: { motor: iso.motor, imagemId: iso.imagemId }, aoCopiar: (info) => ctx.isolamento.registrarCopia(info) };
 }
 
-async function rodar(comando, v, dir, saida, d, io) {
+async function rodar(comando, v, dir, saida, d, io, extra = {}) {
   const executa = comando === 'verificar' || comando === 'provar';
   let arquivoDeConfig = { existe: false };
   if (executa) arquivoDeConfig = lerArquivoDeConfiguracao(dir);
@@ -1027,6 +1031,9 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
   }
   const json = montarJson(ctx);
+  // O ciclo automatizado acrescenta o seu bloco (e pode rebaixar a decisão) antes de o relatório e o histórico serem gravados.
+  extra.aoMontar?.(json);
+  if (comando === 'verificar' && json.decisao && json.decisao !== ctx.decisao) codigo = CODIGO_DE_SAIDA[json.decisao];
   let historico = null;
   if (comando === 'verificar') {
     if (v['sem-historico']) {
@@ -1046,7 +1053,8 @@ async function rodar(comando, v, dir, saida, d, io) {
 
 function linhasDeResumo(json, saida) {
   const L = [];
-  L.push(`Contraprova ${json.motor.versao}: ${json.comando}`);
+  L.push(`Contraprova ${json.motor.versao}: ${json.ciclo ? 'ciclo (verificar, agente, verificar...)' : json.comando}`);
+  if (json.ciclo) L.push(...linhasDoCiclo(json.ciclo), '');
   L.push(...resumoEmTexto(montarResumoSimples(json)), '');
   const inv = json.investigacao;
   if (inv) {
@@ -1135,6 +1143,120 @@ function linhasDeResumo(json, saida) {
   return L;
 }
 
+const ROTULO_DA_PARADA = {
+  aprovado: 'aprovado',
+  enfraquecimento: 'enfraquecimento da verificação (decisão inconclusiva)',
+  'sem-progresso': 'sem progresso',
+  'agente-falhou': 'o agente falhou',
+  limite: 'limite de chamadas do agente',
+};
+
+function linhasDoCiclo(c) {
+  const L = [`Ciclo automatizado (até ${c.maximoDeCiclos} chamada(s) do agente "${c.agente}"): ${c.verificacoes.length} verificação(ões), ${c.agentes.length} chamada(s) do agente.`];
+  for (const x of c.verificacoes) {
+    L.push(`  - verificação ${x.numero}${x.numero === 0 ? ' (inicial)' : ` (depois da chamada ${x.numero} do agente)`}: ${x.decisao.toUpperCase()}${x.novosEnfraquecimentos.length > 0 ? `, com ${x.novosEnfraquecimentos.length} enfraquecimento(s) novo(s)` : ''}.`);
+    const a = c.agentes[x.numero];
+    if (a) L.push(`  - agente, chamada ${a.ciclo}: ${a.tempoEsgotado ? 'passou do tempo limite' : a.naoExecutavel ? 'comando não existe' : a.erroDeExecucao ? `erro (${a.erroDeExecucao})` : `código de saída ${a.codigoDeSaida}`}, em ${formatarDuracao(a.duracaoMs)}${a.arvoreMudou === false ? ', sem alterar nenhum arquivo' : ''}.`);
+  }
+  if (c.parada) L.push(`  Parou: ${ROTULO_DA_PARADA[c.parada.motivo] ?? c.parada.motivo}. ${c.parada.descricao}.`);
+  L.push(`  Base do ciclo: ${c.base.origem}${c.base.ref ? ` (${String(c.base.ref).slice(0, 12)})` : ''}.`, `  Aviso: ${c.aviso}`);
+  return L;
+}
+
+/**
+ * "ciclo": verificar, chamar o agente da pessoa com o relatório, verificar de novo (R23, R24). O agente roda na máquina, sem isolamento.
+ * A base das rodadas depois do agente fica fixa (o commit do início), para o enfraquecimento aparecer mesmo que o agente comite.
+ */
+async function ciclo(v, dir, saida, d, io) {
+  if (v.agente === undefined || v.agente.trim() === '') throw new ErroDeUso('O comando "ciclo" exige --agente "<comando>", o comando do seu agente (por exemplo --agente "node meu-agente.js").');
+  const maximo = lerNumero(v['max-ciclos'], 'max-ciclos', PADRAO_DE_CICLOS, { inteiro: true });
+  if (maximo > MAXIMO_DE_CICLOS) throw new ErroDeUso(`--max-ciclos aceita no máximo ${MAXIMO_DE_CICLOS}.`);
+  const tempoDoAgente = lerNumero(v['tempo-limite-agente'], 'tempo-limite-agente', PADRAO_DO_TEMPO_DO_AGENTE_SEGUNDOS);
+  if (v['sem-base']) throw new ErroDeUso('O ciclo não aceita --sem-base: sem base não há como perceber que o agente enfraqueceu a verificação.');
+  if (v['sem-prova']) throw new ErroDeUso('O ciclo não aceita --sem-prova: sem a prova de eficácia a decisão nunca é aprovada, e o ciclo não teria como terminar.');
+  const head = resolverCommit(dir, 'HEAD');
+  if (!head) throw new ErroDeUso('O ciclo precisa de um repositório git com ao menos um commit: é com ele que o motor percebe se o agente enfraqueceu a verificação.');
+  const config = lerArquivoDeConfiguracao(dir);
+
+  const pasta = path.join(saida, NOME_DA_PASTA_DO_CICLO);
+  fs.rmSync(pasta, { recursive: true, force: true });
+  fs.mkdirSync(pasta, { recursive: true });
+
+  // A verificação inicial usa a base de sempre; as seguintes usam uma base fixa.
+  let baseFixa;
+  let origemDaBase;
+  const linhaDeBase = v.base ? null : lerLinhaDeBase(dir);
+  if (v.base) {
+    baseFixa = v.base;
+    origemDaBase = 'passada com --base';
+  } else if (linhaDeBase) {
+    baseFixa = linhaDeBase.ref;
+    origemDaBase = 'linha de base gravada pelo "iniciar"';
+  } else {
+    const escolha = escolherBaseAutomatica(dir);
+    if (escolha.commit) {
+      baseFixa = escolha.commit;
+      origemDaBase = `escolha automática (${escolha.regra}), fixada no commit do início do ciclo`;
+    } else {
+      baseFixa = head;
+      origemDaBase = 'o HEAD do início do ciclo (nenhuma base automática se aplicava; a verificação inicial avalia o projeto inteiro por amostra e as seguintes só o que o agente mudou)';
+    }
+  }
+  const estado = {
+    agente: v.agente,
+    maximo,
+    tempoLimiteDoAgenteSegundos: tempoDoAgente,
+    base: { ref: baseFixa, origem: origemDaBase },
+    verificacoes: [],
+    agentes: [],
+  };
+  const progresso = io.stderr.isTTY && !v.json ? (t) => io.stderr.write(`${t}\n`) : () => {};
+  let anterior = null;
+  let ultimo = null;
+  for (let n = 0; n <= maximo; n += 1) {
+    let parada = null;
+    progresso(n === 0 ? 'Ciclo: verificação inicial' : `Ciclo: verificando depois da chamada ${n} do agente`);
+    ultimo = await rodar('verificar', n === 0 ? { ...v } : { ...v, base: baseFixa }, dir, saida, d, io, {
+      aoMontar: (j) => {
+        parada = avaliarParada({ json: j, numero: n, maximo, anterior, agente: estado.agentes.at(-1) ?? null });
+        aplicarAoRelatorio(j, estado, parada);
+      },
+    });
+    anterior = { chave: parada.chave, enfraquecimentos: parada.enfraquecimentos };
+    if (parada.parar) break;
+
+    progresso(`Ciclo: chamando o agente (${n + 1} de ${maximo}): ${v.agente}`);
+    const antes = instantaneoDaArvore(dir);
+    const r = await d.executar(v.agente, {
+      cwd: dir,
+      tempoLimiteMs: tempoDoAgente * 1000,
+      ambiente: {
+        herdar: Boolean(v['herdar-ambiente']),
+        extras: config.existe ? (config.dados.ambiente ?? []) : [],
+        definidas: { CONTRAPROVA_RELATORIO: path.join(saida, 'relatorio.json'), CONTRAPROVA_CICLO: String(n + 1), CONTRAPROVA_MAX_CICLOS: String(maximo) },
+      },
+      entrada: entradaDoAgente(ultimo.json),
+    });
+    const depois = instantaneoDaArvore(dir);
+    const nome = `agente-${n + 1}.txt`;
+    fs.writeFileSync(path.join(pasta, nome), r.saida, 'utf8');
+    estado.agentes.push({
+      ciclo: n + 1,
+      comando: v.agente,
+      codigoDeSaida: r.codigo,
+      tempoEsgotado: r.tempoEsgotado,
+      naoExecutavel: r.naoExecutavel,
+      erroDeExecucao: r.erroDeExecucao,
+      duracaoMs: r.duracaoMs,
+      saidaTruncada: r.truncada,
+      arquivoDeSaida: `${NOME_DA_PASTA_DO_CICLO}/${nome}`,
+      sha256DaSaida: sha256(r.saida),
+      arvoreMudou: antes.ok && depois.ok ? antes.hash !== depois.hash : null,
+    });
+  }
+  return ultimo;
+}
+
 const LIMITE_DE_LINHAS_DO_DIFF = 2000;
 
 /** "aceitar": passo da pessoa. Move refs/contraprova/base para o HEAD depois de mostrar o diff dos testes e de confirmar. */
@@ -1219,6 +1341,12 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     io.stderr.write(`Erro de uso: ${!comando ? 'faltou o comando' : resto.length ? 'argumentos demais' : `comando desconhecido "${comando}"`}.\n\n${AJUDA}`);
     return 3;
   }
+  for (const nome of ['agente', 'max-ciclos', 'tempo-limite-agente']) {
+    if (v[nome] !== undefined && comando !== 'ciclo') {
+      io.stderr.write(`Erro de uso: a opção --${nome} só vale no comando "ciclo".\n`);
+      return 3;
+    }
+  }
   const dir = path.resolve(dirArg);
   if (!diretorioValido(dir)) {
     io.stderr.write(`Erro de uso: o diretório "${dirArg}" não existe.\n`);
@@ -1256,7 +1384,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
 
   try {
-    const { json, codigo } = await rodar(comando, v, dir, saida, d, io);
+    const { json, codigo } = comando === 'ciclo' ? await ciclo(v, dir, saida, d, io) : await rodar(comando, v, dir, saida, d, io);
     io.stdout.write(v.json ? `${JSON.stringify(json, null, 2)}\n` : `${linhasDeResumo(json, saida).join('\n')}\n`);
     return codigo;
   } catch (e) {

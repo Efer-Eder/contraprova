@@ -44,7 +44,7 @@ function ehDoPadrao(nome) {
  * Monta o ambiente do processo filho. Por padrão só passa a lista permitida mais os nomes declarados em
  * "extras" (nomes, nunca valores). Com herdar, passa tudo. Devolve também a descrição para o relatório.
  */
-export function montarAmbiente({ herdar = false, extras = [] } = {}) {
+export function montarAmbiente({ herdar = false, extras = [], definidas = {} } = {}) {
   const fonte = process.env;
   const env = {};
   const extrasMaiusculos = new Set(extras.map((e) => e.toUpperCase()));
@@ -59,6 +59,8 @@ export function montarAmbiente({ herdar = false, extras = [] } = {}) {
   // aninhado se confunde com o executor de testes que chamou o motor.
   for (const nome of DOS_ADAPTADORES.removidas) delete env[nome];
   Object.assign(env, DOS_ADAPTADORES.definidas);
+  // Variáveis que o próprio motor define para o comando (por exemplo, o caminho do relatório que o agente do ciclo recebe).
+  Object.assign(env, definidas);
   return {
     env,
     descricao: {
