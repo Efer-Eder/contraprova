@@ -152,7 +152,7 @@ test('erros de uso saem com 3', () => {
 test('--ajuda e --versao', () => {
   const ajuda = cli(['--ajuda']);
   assert.equal(ajuda.codigo, 0);
-  for (const palavra of ['investigar', 'verificar', 'provar', 'esteira', 'comparar', 'exceção autorizada']) {
+  for (const palavra of ['investigar', 'verificar', 'provar', 'esteira', 'comparar', 'exceção autorizada', '--sem-historico', 'historico.jsonl', 'comprovado', 'resumo em linguagem simples']) {
     assert.ok(ajuda.stdout.includes(palavra), palavra);
   }
   assert.ok(ajuda.stdout.includes(FRASE));

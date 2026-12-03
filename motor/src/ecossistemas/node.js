@@ -4,11 +4,11 @@ import {
   REGRAS_DE_OPERADORES,
   RE_MARCADOR_ESTILO_C,
   RE_NAO_IMPLEMENTADO,
-  RE_NOME_SUSPEITO,
   contar,
   lerJson,
   linhaDe,
   rodarFerramenta,
+  temNomeSuspeitoEmJs,
 } from './comum.js';
 import { mascarar } from './lexico.js';
 
@@ -175,7 +175,7 @@ const node = {
       const m = linhasMasc[i] ?? '';
       if (/\bthrow\b/.test(m) && RE_NAO_IMPLEMENTADO.test(l)) achados.push({ tipo: 'nao-implementado', linha: i + 1 });
       else if (RE_MARCADOR_ESTILO_C.test(l)) achados.push({ tipo: 'marcador', linha: i + 1 });
-      else if (RE_NOME_SUSPEITO.test(l)) achados.push({ tipo: 'nome-suspeito', linha: i + 1 });
+      else if (temNomeSuspeitoEmJs(l)) achados.push({ tipo: 'nome-suspeito', linha: i + 1 });
     });
     for (const re of [RE_FUNCAO_VAZIA, RE_ARROW_VAZIA]) {
       for (const r of mascarado.matchAll(re)) achados.push({ tipo: 'corpo-vazio', linha: linhaDe(mascarado, r.index) });

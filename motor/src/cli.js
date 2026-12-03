@@ -5,7 +5,7 @@ import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfiguracao, montarConfiguracao } from './configuracao.js';
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
-import { compararComBase as compararPadrao } from './comparar.js';
+import { compararComBase as compararPadrao, suspeitasContadas } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir, decidirPorUnidade } from './decidir.js';
 import { criarRegistrador, executar as executarPadrao, montarAmbiente } from './executar.js';
 import { ADAPTADORES, GENERICO, adaptadorPorId } from './ecossistemas/index.js';
@@ -18,6 +18,8 @@ import { executarVerificacoesIndependentes } from './independentes.js';
 import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resumirUnidade } from './por-unidade.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
+import { montarResumoSimples, resumoEmTexto } from './resumo.js';
+import { acrescentarAoHistorico, compararComAnterior, lerHistorico, resumirExecucao } from './historico.js';
 import { formatarDuracao, lerTexto } from './util.js';
 import { REF_BASE, aplicarInstrucoes, aplicarTravaClaude, descreverBaseAutomatica, efetivarAceite, gravarLinhaDeBase, lerLinhaDeBase, lerTrava, prepararAceite, registrarBaseNaTrava } from './trava.js';
 
@@ -49,7 +51,8 @@ Comandos:
                Em monorepos executa cada unidade com o adaptador do ecossistema dela (veja abaixo).
   provar       Só a prova de eficácia: introduz defeitos simples numa cópia e vê se os
                testes falham. Nunca altera o projeto original. Não emite decisão.
-  esteira      Lê .github/workflows como texto e aponta o que pode fazer falhas passarem.
+  esteira      Lê .github/workflows como texto e classifica cada achado (comprovado, suspeito, informativo,
+               legítimo ou inconclusivo). Com --base, diz se foi a alteração que o introduziu.
   comparar     Com --base <ref>, procura enfraquecimento de testes (git diff). Não emite decisão.
 
 Opções:
@@ -63,6 +66,9 @@ Opções:
                            (inconclusivo: verificação parcial).
   --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem só nas
                            linhas adicionadas ou modificadas em relação a ela. Vence qualquer escolha automática.
+  --sem-historico          Em "verificar", não lê nem acrescenta ao histórico (<saída>/historico.jsonl), que guarda uma
+                           linha por execução e mostra no relatório a comparação com a execução anterior. O histórico é
+                           um arquivo comum, editável pelo agente: não é prova de nada e nunca muda a decisão.
   --sem-base               Em "verificar", desliga a escolha automática da base: sem comparação, e a prova usa o
                            projeto inteiro por amostra. Se --base também for passado, --base vence.
   --projeto-inteiro        Em "verificar", com base, faz também a avaliação do projeto inteiro por amostra, em
@@ -128,6 +134,13 @@ Decisões e códigos de saída (comando "verificar"):
   separadamente (suíte e prova próprias): qualquer unidade bloqueada bloqueia, qualquer inconclusiva
   deixa inconclusivo, e só aprova se todas as unidades com código forem aprovadas.
   Falha de ambiente (dependência ausente) é inconclusivo, não bloqueado.
+  Esteira (workflows lidos como texto): achado comprovado (efeito escrito no arquivo, como continue-on-error no
+  job de teste ou "|| true" no comando de teste) e introduzido pela alteração bloqueia; comprovado que já existia
+  ou sem base para saber, suspeito e inconclusivo (âncoras de YAML, workflow de outro repositório) deixam
+  inconclusivo; informativo e legítimo não mudam nada.
+  O relatório e a saída de texto começam por um resumo em linguagem simples, em seis listas fixas. Cada
+  "verificar" acrescenta uma linha a <saída>/historico.jsonl e o relatório compara com a execução anterior; o
+  arquivo é editável pelo agente, não é prova e nunca muda a decisão (--sem-historico desliga).
   "exceção autorizada" NÃO está implementada nesta versão.
   Qualquer erro interno do motor resulta em inconclusivo (2), nunca em aprovado.
   "investigar" e "esteira" saem com 0 e não emitem decisão.
@@ -161,6 +174,7 @@ const OPCOES = {
   'skill-claude': { type: 'boolean' },
   'sem-instrucoes': { type: 'boolean' },
   'sem-base': { type: 'boolean' },
+  'sem-historico': { type: 'boolean' },
   gerador: { type: 'string' },
   'consultar-registro': { type: 'boolean' },
   'projeto-inteiro': { type: 'boolean' },
@@ -271,6 +285,31 @@ function linhasDeIndependentes(ind, limite = 10) {
   for (const c of ind.criterios.resultados) L.push(`  - critério ${c.id}: ${ROTULO_DO_CRITERIO[c.situacao]} (${c.motivo}).`);
   if (ind.criterios.total > 0) L.push(`  Os critérios estão no contraprova.json, que o agente também pode editar.`);
   if (ind.gerador) L.push(`  - testes gerados (hipótese, não evidência): ${ind.gerador.situacao}, ${ind.gerador.motivo}.`);
+  return L;
+}
+
+function linhasDaEsteira(e, limite = 12) {
+  const c = e.classes ?? {};
+  const resumo = ['comprovado', 'suspeito', 'inconclusivo', 'informativo', 'legitimo'].filter((k) => c[k] > 0).map((k) => `${c[k]} ${k}`).join(', ');
+  const L = [`Esteira (heurística de texto): ${e.achados.length} achado(s)${resumo ? ` (${resumo})` : ''}. Só comprovado e introduzido pela alteração bloqueia; suspeito, inconclusivo e comprovado antigo deixam inconclusivo.`];
+  const ordem = ['comprovado', 'suspeito', 'inconclusivo', 'informativo', 'legitimo'];
+  const ordenados = [...e.achados].sort((a, b) => ordem.indexOf(a.classe) - ordem.indexOf(b.classe));
+  for (const a of ordenados.slice(0, limite)) {
+    const origem = a.introduzido === true ? ', introduzido pela alteração' : a.introduzido === false ? ', já existia na base' : '';
+    L.push(`  - [${a.classe}${origem}] ${a.arquivo ? `${a.arquivo}${a.linha ? `:${a.linha}` : ''}: ` : ''}${a.mensagem}`);
+  }
+  if (e.achados.length > limite) L.push(`  - ... e mais ${e.achados.length - limite}; a lista completa está no relatório.`);
+  if (e.base && !e.base.lida) L.push(`  Base: ${e.base.motivo}.`);
+  L.push(`  ${e.autoridade}`);
+  return L;
+}
+
+function linhasDoHistorico(h) {
+  if (h.primeiraExecucao) return ['Histórico: primeira execução registrada deste projeto (arquivo comum, editável pelo agente; não é prova).'];
+  const a = h.anterior;
+  const L = [`Histórico (arquivo comum, editável pelo agente; não é prova): decisão ${h.decisaoMudou ? `mudou de ${a.decisao}` : `igual à anterior (${a.decisao})`}.`];
+  if (h.lacunasComparaveis) L.push(`  - lacunas novas: ${h.lacunasNovas.length}; resolvidas: ${h.lacunasResolvidas.length}.`);
+  if (h.cadeiaQuebrada) L.push('  - atenção: a cadeia de sha256 do histórico está quebrada (alguma linha foi alterada).');
   return L;
 }
 
@@ -758,7 +797,7 @@ async function rodar(comando, v, dir, saida, d, io) {
   }
 
   if (comando === 'esteira' || comando === 'verificar') {
-    ctx.esteira = d.auditarEsteira(dir, inv);
+    ctx.esteira = d.auditarEsteira(dir, inv, { base: base ?? null });
   }
 
   if (porUnidade && (comando === 'verificar' || comando === 'provar')) {
@@ -788,6 +827,7 @@ async function rodar(comando, v, dir, saida, d, io) {
       });
       const r = decidirPorUnidade({
         independentes: ctx.independentes,
+        esteira: ctx.esteira,
         unidades: feito.resultados,
         provaDesligada,
         comparacao: ctx.comparacao,
@@ -891,6 +931,7 @@ async function rodar(comando, v, dir, saida, d, io) {
     });
     const r = decidir({
       independentes: ctx.independentes,
+      esteira: ctx.esteira,
       investigacao: inv,
       ecossistemas: ctx.ecossistemas,
       execucao,
@@ -986,13 +1027,27 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
   }
   const json = montarJson(ctx);
-  gravarRelatorio(saida, json);
+  let historico = null;
+  if (comando === 'verificar') {
+    if (v['sem-historico']) {
+      json.historico = { ativo: false, motivo: 'desligado com --sem-historico' };
+    } else {
+      historico = { lido: lerHistorico(saida), resumo: resumirExecucao(json) };
+      json.historico = compararComAnterior(historico.resumo, historico.lido);
+    }
+  }
+  const hashes = gravarRelatorio(saida, json);
+  if (historico) {
+    const r = acrescentarAoHistorico(saida, historico.resumo, historico.lido, hashes);
+    if (!r.ok) json.avisos.push(`O histórico não pôde ser gravado em ${saida}: ${r.erro}. A decisão não depende dele.`);
+  }
   return { json, codigo, saida };
 }
 
 function linhasDeResumo(json, saida) {
   const L = [];
   L.push(`Contraprova ${json.motor.versao}: ${json.comando}`);
+  L.push(...resumoEmTexto(montarResumoSimples(json)), '');
   const inv = json.investigacao;
   if (inv) {
     L.push(
@@ -1047,20 +1102,21 @@ function linhasDeResumo(json, saida) {
     L.push(`Prova de eficácia não rodou: ${json.prova.motivoInconclusivo}`);
   }
   if (json.esteira) {
-    L.push(`Esteira (heurística de texto): ${json.esteira.achados.length} aviso(s).`);
-    for (const a of json.esteira.achados) L.push(`  - ${a.arquivo ? `${a.arquivo}${a.linha ? `:${a.linha}` : ''}: ` : ''}${a.mensagem}`);
-    L.push(`  ${json.esteira.autoridade}`);
+    L.push(...linhasDaEsteira(json.esteira));
   }
   if (json.comparacao) {
     if (!json.comparacao.ok) L.push(`Comparação não feita: ${json.comparacao.erro}`);
     else {
       if (json.baseEscolhida) L.push(`Base: ${json.baseEscolhida.explicacao}.`);
-      L.push(`Comparação com "${json.comparacao.base}": ${json.comparacao.suspeitas.length} suspeita(s) (suspeita não é condenação).`);
-      for (const s of json.comparacao.suspeitas) L.push(`  - ${s.arquivo}: ${s.descricao}`);
+      const contadas = suspeitasContadas(json.comparacao).length;
+      const informativas = json.comparacao.suspeitas.length - contadas;
+      L.push(`Comparação com "${json.comparacao.base}": ${contadas} suspeita(s) (suspeita não é condenação)${informativas > 0 ? `, mais ${informativas} mudança(s) só informativa(s)` : ''}.`);
+      for (const s of json.comparacao.suspeitas) L.push(`  - ${s.classe ? `[${s.classe}] ` : ''}${s.arquivo}: ${s.descricao}`);
     }
   }
   if (json.baseEscolhida && !json.comparacao?.ok) L.push(`Base: ${json.baseEscolhida.explicacao}.`);
   if (json.independentes) L.push(...linhasDeIndependentes(json.independentes));
+  if (json.historico?.ativo) L.push(...linhasDoHistorico(json.historico));
   for (const a of json.avisos) L.push(`Aviso: ${a}`);
   if (json.decisao) {
     L.push('', `Decisão: ${json.decisao.toUpperCase()}`);

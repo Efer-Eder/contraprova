@@ -75,13 +75,13 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 
 ## Depois
 
-- [ ] Classificação da esteira em comprovado, suspeito, informativo, legítimo e inconclusivo. Um problema comprovado e introduzido pela alteração bloqueia (R19, R20).
-- [ ] Redução do ruído dos sinais textuais.
-- [ ] Relatório mais claro para quem não é especialista: o que foi investigado, o que foi executado, o que funciona, o que não, o que é só hipótese e o que não pôde rodar (R21, R22).
+- [x] Classificação da esteira em comprovado, suspeito, informativo, legítimo e inconclusivo. Um problema comprovado e introduzido pela alteração bloqueia; comprovado que já existia, suspeito e inconclusivo deixam inconclusivo (R19, R20). Leitura de texto, sem interpretar YAML: não executa a esteira nem lê as regras de proteção do repositório.
+- [x] Redução do ruído dos sinais textuais, primeira rodada: o nome suspeito dentro de literal de regex e o uso do detector não contam mais (no repositório do próprio Contraprova, de 11 para 5 sinais). Os sinais verdadeiros dos exemplos seguem iguais. Prosa que descreve a regra (comentário, texto) ainda gera sinal.
+- [x] Relatório mais claro para quem não é especialista: bloco no topo com o que foi investigado, o que foi executado, o que funcionou, o que não, o que é só hipótese e o que não pôde rodar, cada item apontando para a seção técnica (R21, R22).
 - [ ] Auditoria de mocks que escondem problemas reais de integração (R12).
 - [ ] Detecção mais ampla de bugs, regressões e problemas de segurança e integridade (R17, R18).
 - [ ] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo, com limite de ciclos e proteção contra laço infinito (R23, R24).
-- [ ] Histórico entre execuções (apoia R21).
+- [x] Histórico entre execuções (apoia R21): `historico.jsonl` por projeto, com a comparação com a execução anterior. É um arquivo comum, editável pelo agente: não é prova.
 - [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
 - [ ] Servidor MCP, integrações com IDEs e executáveis por sistema operacional.
 
