@@ -426,7 +426,7 @@
           <div class="ico"><svg class="i"><use href="#i-alert"/></svg></div>
           <h3 class="t-h3">Ecossistemas e limites</h3>
           <ul class="pts no">
-            <li><svg class="i"><use href="#i-x"/></svg><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição. Unidades de monorepo são listadas, mas ainda não executadas separadamente.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição. Monorepos e projetos com vários ecossistemas na raiz são executados por unidade, cada uma com a própria suíte e a própria prova, mas o motor não lê as dependências entre unidades, e com um comando único (<code>--comando</code>) as unidades não são executadas separadamente.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>Ainda não gera testes independentes, não detecta alucinação (imports e APIs inexistentes), não confere documentação contra código e não audita mocks.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>Sem isolamento: o código analisado roda na sua máquina, com as suas permissões. Não rode em projeto em que você não confia.</span></li>

@@ -100,9 +100,40 @@ function pastaDeCima(rel) {
  * - "projeto-inteiro": caso contrário, vale o projeto todo, mas scripts/, tools/ e bin/ só
  *   entram se faltar onde mais escolher.
  */
-export function coletarCandidatos(dir, { arquivosAlterados = null, adaptadores = ADAPTADORES } = {}) {
+export function coletarCandidatos(dir, { arquivosAlterados = null, adaptadores = ADAPTADORES, unidade = null } = {}) {
+  if (!unidade || unidade.caminho === '.') {
+    return coletarNaPasta(dir, { arquivosAlterados, adaptadores, excluir: unidade?.aninhadas ?? [], prefixo: '' });
+  }
+  // Unidade de monorepo: os candidatos são só os arquivos que a unidade possui (não os das unidades
+  // aninhadas), as regras de escopo valem relativas à pasta dela e os caminhos devolvidos continuam
+  // relativos à raiz do projeto (é por eles que a cópia da prova acha os arquivos).
+  const prefixo = `${unidade.caminho}/`;
+  const relativo = (lista) => lista.filter((a) => a.startsWith(prefixo)).map((a) => a.slice(prefixo.length));
+  return coletarNaPasta(path.join(dir, ...unidade.caminho.split('/')), {
+    arquivosAlterados: arquivosAlterados ? relativo(arquivosAlterados) : null,
+    adaptadores,
+    excluir: relativo(unidade.aninhadas ?? []),
+    prefixo,
+  });
+}
+
+function coletarNaPasta(dir, { arquivosAlterados, adaptadores, excluir, prefixo }) {
+  const c = coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir });
+  if (prefixo === '') return c;
+  const com = (m) => new Map([...m].map(([rel, lista]) => [prefixo + rel, lista]));
+  return {
+    ...c,
+    porArquivo: com(c.porArquivo),
+    prioritarios: com(c.prioritarios),
+    escopo: { ...c.escopo, ...(c.escopo.arquivos ? { arquivos: c.escopo.arquivos.map((a) => prefixo + a) } : {}), unidade: prefixo.slice(0, -1) },
+  };
+}
+
+function coletarRelativo(dir, { arquivosAlterados, adaptadores, excluir }) {
   const todos = new Map();
+  const deUnidadeAninhada = (rel) => excluir.some((p) => rel.startsWith(`${p}/`));
   for (const rel of listarArquivos(dir, DIRS_FORA_DO_INVENTARIO)) {
+    if (deUnidadeAninhada(rel)) continue;
     const adaptador = adaptadorDoArquivo(rel, adaptadores);
     if (!ehCodigoMutavel(rel, adaptador)) continue;
     const texto = lerTexto(path.join(dir, rel));
@@ -272,13 +303,14 @@ export function classificarExecucao(r, saidaDaBase, arquivo, adaptadores = ADAPT
  */
 export async function provar(
   dir,
-  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES },
+  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES, unidade = null },
 ) {
   const resultado = {
     executada: false,
     motivoInconclusivo: null,
     invalidaPor: null,
     ecossistemas: adaptadores.map((a) => a.id),
+    unidade: unidade?.caminho ?? null,
     candidatosEncontrados: 0,
     limiteSolicitado: limite,
     orcamento: null,
@@ -293,7 +325,7 @@ export async function provar(
   };
   const exec = (cwd, tempo) => executar(comando, { cwd, tempoLimiteMs: tempo, ambiente });
 
-  const coleta = coletarCandidatos(dir, { arquivosAlterados, adaptadores });
+  const coleta = coletarCandidatos(dir, { arquivosAlterados, adaptadores, unidade });
   const porArquivo = coleta.porArquivo;
   resultado.escopo = coleta.escopo;
   resultado.candidatosEncontrados = [...porArquivo.values()].reduce((s, l) => s + l.length, 0);
@@ -323,8 +355,16 @@ export async function provar(
     resultado.arquivosDeAmbienteOmitidos = { total: omitidos.length, nomes: omitidos };
     // Cada adaptador pode ligar à cópia o que ela precisa do projeto original (por exemplo, as dependências).
     for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(dir, copia) ?? []));
+    // Unidade de monorepo: a cópia leva o projeto todo (a unidade pode depender da raiz), mas os testes rodam
+    // na pasta da unidade, e as dependências que ela guarda na própria pasta também são ligadas.
+    const ehUnidade = unidade && unidade.caminho !== '.';
+    const cwdDaCopia = ehUnidade ? path.join(copia, ...unidade.caminho.split('/')) : copia;
+    if (ehUnidade) {
+      const origemDaUnidade = path.join(dir, ...unidade.caminho.split('/'));
+      for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(origemDaUnidade, cwdDaCopia) ?? []));
+    }
 
-    const base = await exec(copia, tempoLimiteMs);
+    const base = await exec(cwdDaCopia, tempoLimiteMs);
     resultado.baseline = registrar('prova-base', base);
     if (!passou(base)) {
       resultado.motivoInconclusivo = execucaoPrincipalPassou ? MENSAGEM_REAGE_AO_AMBIENTE : MENSAGEM_BASE_NA_COPIA;
@@ -350,7 +390,7 @@ export async function provar(
     let rs;
     try {
       fs.writeFileSync(realSentinela, textosOriginais.get(arquivoSentinela), 'utf8');
-      rs = await exec(copia, tempoPorMutante);
+      rs = await exec(cwdDaCopia, tempoPorMutante);
     } finally {
       fs.writeFileSync(realSentinela, textosOriginais.get(arquivoSentinela), 'utf8');
     }
@@ -398,7 +438,7 @@ export async function provar(
           m.validadoPorSintaxe = true;
           continue;
         }
-        const r = await exec(copia, tempoPorMutante);
+        const r = await exec(cwdDaCopia, tempoPorMutante);
         const reg = registrar(`mutante-${String(n).padStart(2, '0')}`, r);
         m.execucao = reg.id;
         const { resultado: veredito, motivoInvalido } = classificarExecucao(r, base.saida, c.arquivo, adaptadores);
@@ -411,7 +451,7 @@ export async function provar(
 
     // A base de novo: se ela não passa mais, os resultados acima não são confiáveis.
     progresso?.('Conferindo a execução base de novo');
-    const fim = await exec(copia, tempoLimiteMs);
+    const fim = await exec(cwdDaCopia, tempoLimiteMs);
     const regFim = registrar('prova-base-final', fim);
     resultado.baseFinal = { execucao: regFim.id, passou: passou(fim) };
     if (!passou(fim)) resultado.invalidaPor = MENSAGEM_BASE_NO_FIM;

@@ -32,6 +32,8 @@ export function montarJson(c) {
     ecossistemas: c.ecossistemas ?? null,
     comandoDeTeste: c.comandoUsado ? { comando: c.comandoUsado, origem: c.origemDoComando } : null,
     execucoes: c.registros,
+    modoDeExecucao: c.modoDeExecucao ?? null,
+    unidades: c.unidades ?? null,
     execucaoDosTestes: c.execucao
       ? {
           execucao: c.execucao.id,
@@ -91,7 +93,9 @@ const ROTULO_DA_CAPACIDADE = {
 
 function secaoDeEcossistemas(e) {
   const L = ['## Ecossistemas', ''];
-  if (e.reconhecidos.length === 0 && e.reconhecidosPeloNome.length === 0) {
+  if (e.modo === 'por-unidade') {
+    L.push('A execução foi separada por unidade e por ecossistema: cada unidade com código rodou a própria suíte, com o adaptador do ecossistema dela, e teve a própria prova. Veja a seção "Unidades de execução".', '');
+  } else if (e.reconhecidos.length === 0 && e.reconhecidosPeloNome.length === 0) {
     L.push(
       e.genericoUsado
         ? 'Nenhum ecossistema com adaptador especializado foi reconhecido. O comando de teste foi executado pelo adaptador genérico: só o código de saída foi usado, sem inventário de testes e sem prova de eficácia.'
@@ -110,7 +114,7 @@ function secaoDeEcossistemas(e) {
     const nao = e.reconhecidos.filter((x) => !x.testesExecutados);
     if (nao.length > 0) {
       L.push(
-        `Os testes de ${nao.map((x) => x.nome).join(', ')} NÃO foram executados: nesta versão um único comando de teste roda. Isso impede afirmar algo sobre o código desse(s) ecossistema(s), e a prova de eficácia não introduziu defeitos nele(s).`,
+        `Os testes de ${nao.map((x) => x.nome).join(', ')} NÃO foram executados: foi executado um único comando de teste (${e.motivoDoComandoUnico ?? 'na raiz'}). Isso impede afirmar algo sobre o código desse(s) ecossistema(s), e a prova de eficácia não introduziu defeitos nele(s).`,
         '',
       );
     }
@@ -134,6 +138,118 @@ function secaoDeEcossistemas(e) {
         L.push(`| \`${u.caminho}\` | ${eco} | ${cmd} | ${u.execucao} |`);
       }
       L.push('');
+    }
+  }
+  return L;
+}
+
+const ROTULO_DA_DECISAO_DA_UNIDADE = { aprovado: 'APROVADA', bloqueado: 'BLOQUEADA', inconclusivo: 'INCONCLUSIVA', ignorada: 'IGNORADA' };
+
+/** Uma seção por unidade de execução: caminho, ecossistema, comando, testes, prova e decisão dela. */
+function secaoDeUnidades(r) {
+  const L = ['## Unidades de execução', ''];
+  L.push(
+    `${r.modoDeExecucao?.motivo ? `Modo: por unidade (${r.modoDeExecucao.motivo}). ` : ''}` +
+      'Cada unidade com código roda a própria suíte e tem a própria prova de eficácia, com o orçamento de defeitos valendo por unidade (então o total de defeitos pode passar do padrão). ' +
+      'Qualquer unidade bloqueada bloqueia o projeto; qualquer unidade inconclusiva deixa o projeto inconclusivo; aprovado só se todas as unidades com código forem aprovadas.',
+    '',
+  );
+  L.push('| Unidade | Ecossistema | Código-fonte | Comando | Testes | Prova | Decisão |', '|---|---|---|---|---|---|---|');
+  for (const u of r.unidades) {
+    const caminho = u.caminho === '.' ? 'raiz' : `\`${u.caminho}\``;
+    const testes = u.execucaoDosTestes ? (u.execucaoDosTestes.codigoDeSaida === 0 ? 'passaram' : `código ${u.execucaoDosTestes.codigoDeSaida}`) : 'não rodaram';
+    const s = u.prova?.executada ? `${u.prova.resumo.detectados} de ${u.prova.resumo.validos} válidos detectados` : u.prova ? 'não rodou' : 'não feita';
+    L.push(
+      `| ${caminho} | ${u.ecossistema.nome} | ${u.arquivosDeCodigo} arquivo(s) | ${u.comandoDeTeste ? `\`${u.comandoDeTeste.comando}\`` : 'nenhum'} | ${u.executada ? testes : '-'} | ${u.executada ? s : '-'} | ${ROTULO_DA_DECISAO_DA_UNIDADE[u.decisao] ?? 'sem decisão (só prova)'} |`,
+    );
+  }
+  L.push('');
+  for (const u of r.unidades) {
+    L.push(`### ${u.caminho === '.' ? 'Raiz' : `\`${u.caminho}\``} (${u.ecossistema.nome})`, '');
+    if (!u.executada) {
+      L.push(`Ignorada: ${u.motivoSemExecucao}. Nada é afirmado sobre ela.`, '');
+      continue;
+    }
+    L.push(
+      `- Comando de teste: ${u.comandoDeTeste ? `\`${u.comandoDeTeste.comando}\` (${u.comandoDeTeste.origem})` : 'nenhum detectado e nenhum informado em "unidades"'}.`,
+      `- Testes: ${u.execucaoDosTestes ? `código de saída ${u.execucaoDosTestes.codigoDeSaida}${u.execucaoDosTestes.testesExecutados !== null ? `, ${u.execucaoDosTestes.testesExecutados} teste(s) executado(s)` : ''}` : 'não executados'}.`,
+      `- Inventário: ${u.inventario.arquivosDeTeste} arquivo(s) de teste, cerca de ${u.inventario.testesEstimados} teste(s), ${u.inventario.testesIgnorados} ignorado(s).`,
+      `- Decisão da unidade: ${ROTULO_DA_DECISAO_DA_UNIDADE[u.decisao] ?? 'sem decisão (só prova)'}.`,
+      '',
+    );
+    if (u.motivos.length > 0) L.push(...lista(u.motivos));
+    if (u.prova) L.push(...linhasDaProva(u.prova, '####'));
+  }
+  return L;
+}
+
+/** Linhas do Markdown da prova de eficácia de um projeto ou de uma unidade. "h" é o prefixo do título (## ou ####). */
+function linhasDaProva(prova, h) {
+  const L = [];
+  L.push(`${h} Prova de eficácia dos testes`, '');
+  if (!prova.executada) {
+    L.push(`Não rodou: ${prova.motivoInconclusivo ?? 'motivo não registrado'}`, '');
+  } else {
+    L.push(
+      'Defeitos simples foram introduzidos, um de cada vez, numa cópia temporária do projeto (apagada ao final). O projeto original não foi alterado. A seleção é por regra fixa e é só uma amostra.',
+      '',
+    );
+    const e = prova.escopo;
+    if (e) {
+      const cod = (ps) => ps.map((p) => `\`${p}\``).join(', ');
+      L.push(`Regra de escopo: \`${e.regra}\`. ${e.descricao}`, '', `- Pastas com pontos de mutação: ${cod(e.pastas) || 'nenhuma'}.`);
+      if (e.despriorizadas?.length) L.push(`- Despriorizadas: ${cod(e.despriorizadas)}.`);
+      if (e.ignoradas?.length) L.push(`- Fora do escopo: ${cod(e.ignoradas)}.`);
+      L.push('');
+    }
+    L.push('| # | Arquivo e linha | Troca | Resultado |', '|---|---|---|---|');
+    for (const m of prova.mutantes) L.push(`| ${m.id} | \`${m.arquivo}:${m.linha}\` | \`${m.troca.replace(/\|/g, '\\|')}\` | ${m.resultado} |`);
+    L.push('');
+    const o = prova.orcamento;
+    if (o) {
+      L.push(
+        `Defeitos usados: ${o.utilizados} de ${o.candidatos} pontos possíveis (pedido: ${o.solicitado}; padrão: ${o.padrao}).${o.reduzido ? ' **Critério reduzido: a decisão nunca é aprovada.**' : ''}`,
+        '',
+      );
+    }
+    if (prova.sentinela) {
+      L.push(
+        `Sentinela (a cópia regravada sem nenhuma mudança): ${prova.sentinela.passou ? 'passou' : 'NÃO passou'}. ` +
+          `Execução base de novo no fim: ${prova.baseFinal ? (prova.baseFinal.passou ? 'passou' : 'NÃO passou') : 'não rodou'}.`,
+        '',
+      );
+    }
+    if (prova.invalidaPor) L.push(`**Prova invalidada:** ${prova.invalidaPor}`, '');
+    const lacunas = prova.mutantes.filter((m) => m.resultado === 'não detectado');
+    const esgotados = prova.mutantes.filter((m) => m.resultado === 'tempo esgotado');
+    const invalidos = prova.mutantes.filter((m) => m.resultado === 'inválido');
+    L.push(`${h}# Lacunas (defeitos que os testes não detectaram)`, '');
+    L.push(
+      ...lista(
+        lacunas.map(
+          (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.linhaOriginal}\` virou \`${m.linhaMutada}\` e os testes continuaram passando.`,
+        ),
+      ),
+    );
+    if (esgotados.length > 0) {
+      L.push(`${h}# Tempo esgotado (possível defeito detectado por travamento, não comprovado)`, '');
+      L.push(
+        ...lista(
+          esgotados.map(
+            (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.linhaOriginal}\` virou \`${m.linhaMutada}\` e a execução não terminou. Pode ser um laço infinito real, mas isso não conta como detectado.`,
+          ),
+        ),
+      );
+    }
+    if (invalidos.length > 0) {
+      L.push(`${h}# Inválidos (o código alterado nem carregou)`, '');
+      L.push(
+        ...lista(
+          invalidos.map(
+            (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.troca}\`. Sinal na saída: \`${(m.motivoInvalido ?? '').replace(/\`/g, "'")}\`. Não conta a favor nem contra os testes.`,
+          ),
+        ),
+      );
     }
   }
   return L;
@@ -168,12 +284,13 @@ export function montarMarkdown(r) {
   }
   for (const e of r.execucoes.filter((x) => x.tipo === 'testes')) {
     const tempo = e.tempoEsgotado ? 'tempo esgotado' : `código de saída ${e.codigoDeSaida}`;
-    verificado.push(`Execução real do comando \`${e.comando}\`: ${tempo}, em ${formatarDuracao(e.duracaoMs)}.`);
+    const onde = e.unidade ? ` na unidade ${e.unidade === '.' ? 'raiz' : e.unidade} (${e.ecossistema})` : '';
+    verificado.push(`Execução real do comando \`${e.comando}\`${onde}: ${tempo}, em ${formatarDuracao(e.duracaoMs)}.`);
   }
   if (r.prova?.executada) {
     const s = r.prova.resumo;
     verificado.push(
-      `Prova de eficácia: ${s.total} defeito(s) simples introduzido(s) numa cópia do projeto, um por vez. Válidos: ${s.validos}; detectados: ${s.detectados}; não detectados: ${s.naoDetectados}; tempo esgotado (não conta como detectado): ${s.tempoEsgotado}; inválidos (o código alterado nem carregou): ${s.invalidos}; erros: ${s.erros}.`,
+      `Prova de eficácia: ${s.total} defeito(s) simples introduzido(s) numa cópia do projeto, um por vez${r.prova.porUnidade ? ' (somando as unidades, cada uma com a própria prova)' : ''}. Válidos: ${s.validos}; detectados: ${s.detectados}; não detectados: ${s.naoDetectados}; tempo esgotado (não conta como detectado): ${s.tempoEsgotado}; inválidos (o código alterado nem carregou): ${s.invalidos}; erros: ${s.erros}.`,
     );
   }
   if (r.esteira) verificado.push(`Leitura dos workflows de publicação (heurística de texto): ${r.esteira.workflows.length} arquivo(s).`);
@@ -228,6 +345,10 @@ export function montarMarkdown(r) {
     L.push(`| comando de teste | ${v.comandoDeTeste.valor ? `\`${v.comandoDeTeste.valor}\`` : 'nenhum'} | ${v.comandoDeTeste.origem} |`);
     L.push(`| tempo limite (segundos) | ${v.tempoLimiteSegundos.valor} | ${v.tempoLimiteSegundos.origem} |`);
     L.push(`| defeitos introduzidos | ${v.mutantes.valor} | ${v.mutantes.origem} |`);
+    if (v.unidades) {
+      const porUnidade = Object.entries(v.unidades.valor).map(([c, x]) => `\`${c}\`: \`${x.comandoDeTeste}\``).join('; ');
+      L.push(`| comando por unidade | ${porUnidade} | ${v.unidades.origem} |`);
+    }
     L.push(`| variáveis de ambiente extras | ${v.ambiente.valor.length ? v.ambiente.valor.map((n) => `\`${n}\``).join(', ') : 'nenhuma'} | ${v.ambiente.origem} |`, '');
     if (c.aviso) L.push(`**${c.aviso}**`, '');
   }
@@ -251,6 +372,7 @@ export function montarMarkdown(r) {
   }
 
   if (r.ecossistemas) L.push(...secaoDeEcossistemas(r.ecossistemas));
+  if (r.unidades) L.push(...secaoDeUnidades(r));
 
   if (inv?.sinais) {
     const s = inv.sinais;
@@ -265,73 +387,12 @@ export function montarMarkdown(r) {
     L.push(...s.limites.map((l) => `- Limite: ${l}`), '');
   }
 
-  if (r.prova) {
-    L.push('## Prova de eficácia dos testes', '');
-    if (!r.prova.executada) {
-      L.push(`Não rodou: ${r.prova.motivoInconclusivo ?? 'motivo não registrado'}`, '');
-    } else {
-      L.push(
-        'Defeitos simples foram introduzidos, um de cada vez, numa cópia temporária do projeto (apagada ao final). O projeto original não foi alterado. A seleção é por regra fixa e é só uma amostra.',
-        '',
-      );
-      const e = r.prova.escopo;
-      if (e) {
-        const cod = (ps) => ps.map((p) => `\`${p}\``).join(', ');
-        L.push(`Regra de escopo: \`${e.regra}\`. ${e.descricao}`, '', `- Pastas com pontos de mutação: ${cod(e.pastas) || 'nenhuma'}.`);
-        if (e.despriorizadas?.length) L.push(`- Despriorizadas: ${cod(e.despriorizadas)}.`);
-        if (e.ignoradas?.length) L.push(`- Fora do escopo: ${cod(e.ignoradas)}.`);
-        L.push('');
-      }
-      L.push('| # | Arquivo e linha | Troca | Resultado |', '|---|---|---|---|');
-      for (const m of r.prova.mutantes) L.push(`| ${m.id} | \`${m.arquivo}:${m.linha}\` | \`${m.troca.replace(/\|/g, '\\|')}\` | ${m.resultado} |`);
-      L.push('');
-      const o = r.prova.orcamento;
-      if (o) {
-        L.push(
-          `Defeitos usados: ${o.utilizados} de ${o.candidatos} pontos possíveis (pedido: ${o.solicitado}; padrão: ${o.padrao}).${o.reduzido ? ' **Critério reduzido: a decisão nunca é aprovada.**' : ''}`,
-          '',
-        );
-      }
-      if (r.prova.sentinela) {
-        L.push(
-          `Sentinela (a cópia regravada sem nenhuma mudança): ${r.prova.sentinela.passou ? 'passou' : 'NÃO passou'}. ` +
-            `Execução base de novo no fim: ${r.prova.baseFinal ? (r.prova.baseFinal.passou ? 'passou' : 'NÃO passou') : 'não rodou'}.`,
-          '',
-        );
-      }
-      if (r.prova.invalidaPor) L.push(`**Prova invalidada:** ${r.prova.invalidaPor}`, '');
-      const lacunas = r.prova.mutantes.filter((m) => m.resultado === 'não detectado');
-      const esgotados = r.prova.mutantes.filter((m) => m.resultado === 'tempo esgotado');
-      const invalidos = r.prova.mutantes.filter((m) => m.resultado === 'inválido');
-      L.push('### Lacunas (defeitos que os testes não detectaram)', '');
-      L.push(
-        ...lista(
-          lacunas.map(
-            (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.linhaOriginal}\` virou \`${m.linhaMutada}\` e os testes continuaram passando.`,
-          ),
-        ),
-      );
-      if (esgotados.length > 0) {
-        L.push('### Tempo esgotado (possível defeito detectado por travamento, não comprovado)', '');
-        L.push(
-          ...lista(
-            esgotados.map(
-              (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.linhaOriginal}\` virou \`${m.linhaMutada}\` e a execução não terminou. Pode ser um laço infinito real, mas isso não conta como detectado.`,
-            ),
-          ),
-        );
-      }
-      if (invalidos.length > 0) {
-        L.push('### Inválidos (o código alterado nem carregou)', '');
-        L.push(
-          ...lista(
-            invalidos.map(
-              (m) => `\`${m.arquivo}:${m.linha}\`: \`${m.troca}\`. Sinal na saída: \`${(m.motivoInvalido ?? '').replace(/\`/g, "'")}\`. Não conta a favor nem contra os testes.`,
-            ),
-          ),
-        );
-      }
-    }
+  if (r.prova?.porUnidade) {
+    L.push('## Prova de eficácia dos testes', '', 'A prova foi feita por unidade, cada uma com a própria cópia, a própria sentinela e o próprio orçamento de defeitos: veja a seção de cada unidade. Os números abaixo somam as unidades.', '');
+    const s = r.prova.resumo;
+    L.push(`Soma: ${s.total} defeito(s); válidos: ${s.validos}; detectados: ${s.detectados}; não detectados: ${s.naoDetectados}; tempo esgotado: ${s.tempoEsgotado}; inválidos: ${s.invalidos}; erros: ${s.erros}.`, '');
+  } else if (r.prova) {
+    L.push(...linhasDaProva(r.prova, '##'));
   }
 
   if (r.esteira) {
@@ -379,10 +440,11 @@ export function montarMarkdown(r) {
   if (r.execucoes.length > 0) {
     L.push('## Execuções registradas', '');
     L.push('A saída completa de cada execução está gravada localmente; o sha256 permite conferir que o arquivo não mudou depois.', '');
-    L.push('| Id | Tipo | Código | Duração | Saída completa | sha256 |', '|---|---|---|---|---|---|');
+    const comUnidade = r.execucoes.some((e) => e.unidade);
+    L.push(`| Id | Tipo |${comUnidade ? ' Unidade |' : ''} Código | Duração | Saída completa | sha256 |`, `|---|---|${comUnidade ? '---|' : ''}---|---|---|---|`);
     for (const e of r.execucoes) {
       const cod = e.tempoEsgotado ? 'tempo esgotado' : String(e.codigoDeSaida);
-      L.push(`| ${e.id} | ${e.tipo} | ${cod} | ${formatarDuracao(e.duracaoMs)} | \`${e.arquivoDeSaida}\` | \`${e.sha256DaSaida.slice(0, 16)}...\` |`);
+      L.push(`| ${e.id} | ${e.tipo} |${comUnidade ? ` ${e.unidade ? (e.unidade === '.' ? `raiz (${e.ecossistema})` : `\`${e.unidade}\` (${e.ecossistema})`) : '-'} |` : ''} ${cod} | ${formatarDuracao(e.duracaoMs)} | \`${e.arquivoDeSaida}\` | \`${e.sha256DaSaida.slice(0, 16)}...\` |`);
     }
     L.push('', r.observacaoSobreSaidas, '');
   }

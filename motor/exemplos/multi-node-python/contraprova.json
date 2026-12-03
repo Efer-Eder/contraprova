@@ -1,0 +1,9 @@
+{
+  "esquema": 1,
+  "comandoDeTeste": null,
+  "tempoLimiteSegundos": 600,
+  "mutantes": 10,
+  "unidades": {
+    ".": { "comandoDeTeste": "python -m unittest", "ecossistema": "python" }
+  }
+}

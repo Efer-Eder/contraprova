@@ -1,4 +1,6 @@
 import { ehMutanteValido, resumirMutantes } from './provar.js';
+import { adaptadorPorId, GENERICO } from './ecossistemas/index.js';
+import { rotuloDaUnidade } from './unidades.js';
 
 export const NIVEL_DE_AUTORIDADE = 'consultivo local';
 export const FRASE_DE_AUTORIDADE = 'Nível de autoridade: consultivo local. Este resultado recomenda, não impede.';
@@ -7,9 +9,9 @@ export const FRASE_DE_APROVADO =
 
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
-  versao: 2,
+  versao: 3,
   natureza:
-    'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste, tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
+    'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste (único ou por unidade), tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
   regras: [
     'bloqueado: os testes executaram e falharam por comportamento (asserção ou erro do código).',
     'inconclusivo: não há testes detectados; o comando de teste não pôde ser executado; o tempo limite estourou; ' +
@@ -24,6 +26,10 @@ export const POLITICA_PADRAO = {
     'aprovado: os testes passaram, a prova rodou com o critério padrão, a sentinela e a base final passaram, houve pelo menos um defeito válido ' +
       'e todos os defeitos válidos foram detectados. Defeitos inválidos (o código mutado nem carregou) não contam a favor nem contra. ' +
       `${FRASE_DE_APROVADO}`,
+    'por unidade: sem --comando nem comandoDeTeste no contraprova.json, um projeto com unidades de monorepo (subpastas com package.json, pyproject.toml ou go.mod) ou com vários ecossistemas na raiz ' +
+      'executa a suíte de cada unidade com código, com o adaptador do ecossistema dela, no diretório dela, e faz a prova de eficácia de cada uma, com o orçamento de defeitos valendo por unidade. ' +
+      'Qualquer unidade bloqueada deixa o projeto bloqueado; senão, qualquer unidade inconclusiva deixa o projeto inconclusivo; aprovado só se todas as unidades com código forem aprovadas. ' +
+      'Unidade sem código-fonte próprio é ignorada e declarada no relatório. Com um comando único (--comando ou contraprova.json), as unidades não são executadas separadamente e o relatório diz isso.',
     'exceção autorizada: não implementada nesta versão.',
     'Os achados da esteira não alteram a decisão nesta versão: são informados à parte.',
   ],
@@ -37,6 +43,22 @@ export const SEMPRE_NAO_VERIFICADO = [
   'Exceção autorizada: não está implementada.',
 ];
 
+/** A comparação com a base (global, não por unidade): acrescenta o que a decisão deve dizer sobre ela. */
+function avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado }) {
+  if (base) {
+    if (!comparacao || !comparacao.ok) {
+      inconclusivos.push(`A comparação com a base "${base}" não pôde ser feita: ${comparacao?.erro ?? 'motivo não registrado'}`);
+      naoVerificado.push(`Comparação com a base "${base}": não foi feita.`);
+    } else if (comparacao.suspeitas.length > 0) {
+      inconclusivos.push(
+        `A comparação com a base "${base}" encontrou ${comparacao.suspeitas.length} suspeita(s) de enfraquecimento de testes (suspeita não é condenação).`,
+      );
+    }
+  } else {
+    naoVerificado.push('Enfraquecimento de testes em relação a uma versão anterior: sem --base, a comparação não foi feita.');
+  }
+}
+
 const TEXTO_DA_ORIGEM = {
   'linha de comando': 'pela linha de comando, com --mutantes',
   'contraprova.json': 'pelo contraprova.json, na chave mutantes',
@@ -46,7 +68,7 @@ const TEXTO_DA_ORIGEM = {
  * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
  * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento }) {
+export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento, ignorarComparacao = false }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
@@ -59,7 +81,9 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
         ? peloNome.length > 0
           ? `Ecossistema reconhecido só pelo nome (${peloNome.map((r) => `${r.nome}, pelo arquivo ${r.marcador}`).join('; ')}), sem adaptador especializado, e nenhum --comando foi informado: não há como executar testes.`
           : 'Ecossistema não reconhecido e nenhum --comando foi informado: não há como executar testes.'
-        : 'Não foi detectado um comando de teste (sem testes, ou o script de teste é o padrão vazio do npm).',
+        : investigacao.ecossistemas[0] === 'node'
+          ? 'Não foi detectado um comando de teste (sem testes, ou o script de teste é o padrão vazio do npm).'
+          : 'Não foi detectado um comando de teste (sem arquivos de teste que o adaptador reconheça): sem testes, não há evidência sobre o código.',
     );
     naoVerificado.push('Execução dos testes: não aconteceu, porque não há comando de teste.');
   }
@@ -137,18 +161,7 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
     }
   }
 
-  if (base) {
-    if (!comparacao || !comparacao.ok) {
-      inconclusivos.push(`A comparação com a base "${base}" não pôde ser feita: ${comparacao?.erro ?? 'motivo não registrado'}`);
-      naoVerificado.push(`Comparação com a base "${base}": não foi feita.`);
-    } else if (comparacao.suspeitas.length > 0) {
-      inconclusivos.push(
-        `A comparação com a base "${base}" encontrou ${comparacao.suspeitas.length} suspeita(s) de enfraquecimento de testes (suspeita não é condenação).`,
-      );
-    }
-  } else {
-    naoVerificado.push('Enfraquecimento de testes em relação a uma versão anterior: sem --base, a comparação não foi feita.');
-  }
+  if (!ignorarComparacao) avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado });
 
   naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
   if (ecossistemas?.genericoUsado) {
@@ -213,7 +226,12 @@ function naoVerificadoDosEcossistemas(e) {
     itens.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido só pelo nome, sem adaptador especializado.`);
   }
   const n = e.monorepo.unidades.length;
-  if (n > 0) itens.push(`Unidades de monorepo encontradas (${n}): não executadas separadamente nesta versão.`);
+  if (n > 0) {
+    itens.push(
+      `Unidades de monorepo encontradas (${n}): não executadas separadamente (${e.motivoDoComandoUnico ?? 'foi executado um único comando de teste, na raiz'}). ` +
+        'Nada é afirmado sobre o código delas além do que esse comando cobrir.',
+    );
+  }
   return itens;
 }
 
@@ -285,4 +303,114 @@ function avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOr
   if (r.invalidos > 0) naoVerificado.push(`${r.invalidos} defeito(s) inválido(s) (o código alterado nem carregou): não medem nada sobre os testes.`);
 }
 
-export const CODIGO_DE_SAIDA = { aprovado: 0, bloqueado: 1, inconclusivo: 2 };
+/** Decisão de uma unidade de ecossistema sem adaptador, com código-fonte e sem comando de teste: inconclusivo, por falta de evidência. */
+function decisaoSemAdaptador(u) {
+  return {
+    decisao: 'inconclusivo',
+    motivos: [
+      `o código de ${u.nome} (pelo arquivo ${u.marcadores[0]}) não teve testes executados: o ecossistema é reconhecido só pelo nome, sem adaptador especializado, e não há evidência sobre ele. ` +
+        `Para cobrir, declare o comando de teste em "unidades" no contraprova.json (por exemplo "unidades": { "${u.caminho}": { "comandoDeTeste": "...", "ecossistema": "${u.ecossistema}" } }); ` +
+        'ele roda pelo adaptador genérico, que só usa o código de saída e também nunca aprova.',
+    ],
+    naoVerificado: [`${u.nome}: ${u.arquivosDeCodigo} arquivo(s) de código sem nenhum teste executado, sem inventário e sem prova de eficácia (não há adaptador).`],
+    escopo: { tipo: 'nenhum', descricao: `nada foi executado em ${u.nome}` },
+  };
+}
+
+/**
+ * Decisão por unidade e agregada. Cada unidade com código é decidida pela mesma política de "decidir"
+ * (testes, prova, orçamento, sentinela), com o próprio ecossistema; a comparação com a base é global e
+ * entra uma vez só. Agregação: qualquer unidade bloqueada => bloqueado; senão, qualquer unidade
+ * inconclusiva (ou nenhuma unidade executada) => inconclusivo; aprovado só se todas as unidades com
+ * código foram aprovadas e a comparação com a base não objetou. Unidade sem código-fonte fica de fora e é declarada.
+ * @param {object} p
+ * @param {Array<object>} p.unidades As unidades de execução do plano, já com "execucao" e "prova" (null se não rodaram) e "comando".
+ */
+export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, origemDoOrcamento, reconhecidosPeloNome = [] }) {
+  const rotulo = rotuloDaUnidade;
+  const executadas = unidades.filter((u) => u.executar);
+  const ignoradas = unidades.filter((u) => !u.executar);
+  const inconclusivos = [];
+  const motivos = [];
+  const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
+  const porUnidade = [];
+
+  for (const u of executadas) {
+    const adaptador = u.semAdaptador ? GENERICO : adaptadorPorId(u.ecossistema);
+    // Ecossistema só reconhecido pelo nome, com código-fonte e sem comando em "unidades": nenhum teste rodou e não há adaptador.
+    const semEvidencia = u.semAdaptador && !u.comando;
+    const r = semEvidencia ? decisaoSemAdaptador(u) : decidir({
+      investigacao: { totais: u.totais, ecossistemas: [u.ecossistema], reconhecidosPeloNome: [] },
+      ecossistemas: {
+        reconhecidos: [{ id: u.ecossistema, nome: u.nome, capacidades: adaptador.capacidades, testesExecutados: true, arquivosDeCodigo: u.arquivosDeCodigo }],
+        genericoUsado: Boolean(u.semAdaptador),
+        reconhecidosPeloNome: [],
+        monorepo: { unidades: [] },
+      },
+      execucao: u.execucao,
+      comandoUsado: u.comando?.comando ?? null,
+      provaDesligada,
+      prova: u.prova,
+      comparacao: null,
+      base,
+      origemDoOrcamento,
+      ignorarComparacao: true,
+    });
+    porUnidade.push({ unidade: u, ...r });
+    const nome = rotulo(u);
+    for (const m of r.motivos) if (m !== FRASE_DE_APROVADO) motivos.push(`Unidade ${nome}: ${m}`);
+    for (const n of r.naoVerificado) {
+      if (SEMPRE_NAO_VERIFICADO.includes(n)) continue;
+      const item = /^Ecossistema [^:]+: o adaptador não faz /.test(n) ? n : `Unidade ${nome}: ${n}`;
+      if (!naoVerificado.includes(item)) naoVerificado.push(item);
+    }
+    if (r.decisao === 'inconclusivo') inconclusivos.push(`A unidade ${nome} ficou inconclusiva.`);
+  }
+  for (const u of ignoradas) {
+    naoVerificado.push(`Unidade ${rotulo(u)}: ignorada, ${u.motivoSemExecucao}.`);
+  }
+  for (const r of reconhecidosPeloNome) {
+    if (unidades.some((u) => u.semAdaptador && u.caminho === '.' && u.ecossistema === r.id)) continue; // já declarada como unidade
+    naoVerificado.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido só pelo nome, sem adaptador especializado; não foi executado.`);
+  }
+  if (executadas.length === 0) inconclusivos.push('Nenhuma unidade com código-fonte foi executada: não há evidência.');
+
+  const globais = [];
+  avaliarComparacao({ comparacao, base }, { inconclusivos: globais, naoVerificado });
+  const bloqueadas = porUnidade.filter((p) => p.decisao === 'bloqueado');
+  let decisao;
+  if (bloqueadas.length > 0) {
+    decisao = 'bloqueado';
+    motivos.unshift(`${bloqueadas.length} de ${executadas.length} unidade(s) bloqueada(s): ${bloqueadas.map((p) => rotulo(p.unidade)).join(', ')}.`);
+    motivos.push(...globais.map((m) => `Além disso: ${m}`));
+  } else if (inconclusivos.length > 0 || globais.length > 0) {
+    decisao = 'inconclusivo';
+    const incs = porUnidade.filter((p) => p.decisao === 'inconclusivo');
+    if (incs.length > 0) motivos.unshift(`${incs.length} de ${executadas.length} unidade(s) inconclusiva(s): ${incs.map((p) => rotulo(p.unidade)).join(', ')}.`);
+    motivos.unshift(...globais);
+    if (executadas.length === 0) motivos.unshift(...inconclusivos);
+  } else if (porUnidade.every((p) => p.decisao === 'aprovado')) {
+    decisao = 'aprovado';
+    motivos.unshift(`Todas as ${executadas.length} unidade(s) com código foram aprovadas: ${executadas.map((u) => rotulo(u)).join(', ')}.`);
+    motivos.push(FRASE_DE_APROVADO);
+  } else {
+    decisao = 'inconclusivo';
+    motivos.unshift('Estado não previsto: por falha segura, a decisão é inconclusivo.');
+  }
+  if (ignoradas.length > 0) {
+    motivos.push(`${ignoradas.length} unidade(s) sem código-fonte próprio foram ignoradas e declaradas no relatório: ${ignoradas.map((u) => rotulo(u)).join(', ')}.`);
+  }
+
+  const escopo = {
+    tipo: 'projeto-por-unidade',
+    descricao:
+      `${executadas.length} unidade(s) com código, cada uma executada separadamente com o adaptador do ecossistema dela e com a própria prova de eficácia por amostra ` +
+      `(defeitos simples escolhidos por regra fixa, até o limite de defeitos por unidade, não todo o código)` +
+      (base ? `. Com a base "${base}", os defeitos de cada unidade caem nos arquivos alterados dela que têm pontos de mutação, quando há` : '') +
+      (ignoradas.length > 0 ? `. Não cobre as unidades sem código: ${ignoradas.map((u) => rotulo(u)).join(', ')}` : ''),
+    unidades: executadas.map((u) => rotulo(u)),
+  };
+  return { decisao, motivos, naoVerificado, escopo, porUnidade };
+}
+
+export const CODIGO_DE_SAIDA ={ aprovado: 0, bloqueado: 1, inconclusivo: 2 };
