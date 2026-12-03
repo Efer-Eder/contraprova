@@ -4,12 +4,13 @@ import { parseArgs } from 'node:util';
 import { AVISO_DE_EDICAO, ErroDeConfiguracao, NOME_DO_ARQUIVO, PADROES, lerConfiguracao, montarConfiguracao } from './configuracao.js';
 import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
 import { compararComBase as compararPadrao } from './comparar.js';
-import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir } from './decidir.js';
+import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir, decidirPorUnidade } from './decidir.js';
 import { criarRegistrador, executar as executarPadrao, montarAmbiente } from './executar.js';
 import { ADAPTADORES, adaptadorPorId } from './ecossistemas/index.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
+import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resumirUnidade } from './por-unidade.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
 import { formatarDuracao, lerTexto } from './util.js';
@@ -34,16 +35,19 @@ Comandos:
   verificar    (sinônimo: check) Investiga, executa os testes de verdade, prova que eles conseguem
                falhar, audita a esteira e (com --base) compara com uma versão anterior. Emite a decisão.
                Lê o contraprova.json, se existir; a linha de comando tem prioridade sobre o arquivo.
+               Em monorepos executa cada unidade com o adaptador do ecossistema dela (veja abaixo).
   provar       Só a prova de eficácia: introduz defeitos simples numa cópia e vê se os
                testes falham. Nunca altera o projeto original. Não emite decisão.
   esteira      Lê .github/workflows como texto e aponta o que pode fazer falhas passarem.
   comparar     Com --base <ref>, procura enfraquecimento de testes (git diff). Não emite decisão.
 
 Opções:
-  --comando "<cmd>"        Usa este comando de teste em vez do detectado.
+  --comando "<cmd>"        Usa este comando de teste, único e na raiz, em vez do detectado. Com ele as unidades de
+                           monorepo não são executadas separadamente (o relatório diz isso).
   --tempo-limite <seg>     Tempo máximo de cada execução, em segundos (padrão 600).
-  --mutantes <n>           Quantidade de defeitos introduzidos na prova (padrão 10). Menos que o padrão
-                           reduz o critério e a decisão nunca é aprovada.
+  --mutantes <n>           Quantidade de defeitos introduzidos na prova (padrão 10), POR unidade quando o projeto
+                           é executado por unidade. Menos que o padrão reduz o critério e a decisão nunca é
+                           aprovada.
   --sem-prova              Em "verificar", não faz a prova de eficácia. A decisão nunca é aprovada nesse caso
                            (inconclusivo: verificação parcial).
   --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem
@@ -64,6 +68,9 @@ Decisões e códigos de saída (comando "verificar"):
   0 aprovado   1 bloqueado   2 inconclusivo   3 erro de uso
   Aprovado exige: testes passaram, prova com critério padrão, todos os defeitos válidos detectados
   (sobrevivente, tempo esgotado ou --sem-prova deixam inconclusivo) e nenhuma suspeita.
+  Sem --comando, um monorepo ou um projeto com vários ecossistemas executa cada unidade com código
+  separadamente (suíte e prova próprias): qualquer unidade bloqueada bloqueia, qualquer inconclusiva
+  deixa inconclusivo, e só aprova se todas as unidades com código forem aprovadas.
   Falha de ambiente (dependência ausente) é inconclusivo, não bloqueado.
   "exceção autorizada" NÃO está implementada nesta versão.
   Qualquer erro interno do motor resulta em inconclusivo (2), nunca em aprovado.
@@ -131,8 +138,11 @@ function iniciar(v, dir, d) {
   const tempoLimiteSegundos = lerNumero(v['tempo-limite'], 'tempo-limite', PADROES.tempoLimiteSegundos);
   const mutantes = lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true });
   const inv = d.investigar(dir);
-  const comando = v.comando ?? inv.comandoDeTeste?.comando ?? null;
-  const origem = v.comando ? 'informado com --comando' : (inv.comandoDeTeste?.origem ?? null);
+  // Projeto com mais de uma unidade com código: grava comandoDeTeste null, porque um comando único na raiz
+  // desligaria a execução por unidade. Cada unidade usa o comando detectado dela.
+  const porUnidade = !v.comando && Boolean(inv.execucaoPorUnidade?.porUnidade);
+  const comando = porUnidade ? null : (v.comando ?? inv.comandoDeTeste?.comando ?? null);
+  const origem = v.comando ? 'informado com --comando' : (porUnidade ? null : (inv.comandoDeTeste?.origem ?? null));
   const forcar = Boolean(v.forcar);
 
   const conteudo = `${JSON.stringify(montarConfiguracao({ comandoDeTeste: comando, tempoLimiteSegundos, mutantes }), null, 2)}\n`;
@@ -158,7 +168,7 @@ function iniciar(v, dir, d) {
 
   const gitignore = lerTexto(path.join(dir, '.gitignore')) ?? '';
   const ignoraSaida = /^\/?\.contraprova\/?\s*$/m.test(gitignore);
-  return { inv, comando, origem, config, skills, ignoraSaida };
+  return { inv, comando, origem, porUnidade, config, skills, ignoraSaida };
 }
 
 function listaDeNomes(adaptadores) {
@@ -179,7 +189,19 @@ function linhasDeIniciar(r, dir) {
   const L = [];
   L.push('Contraprova: investigação inicial (nada do projeto foi executado).', '');
   L.push(`Ecossistema: ${inv.ecossistemas.length ? inv.ecossistemas.join(', ') : 'não reconhecido'}.`);
-  L.push(r.comando ? `Comando de teste: ${r.comando} (origem: ${r.origem}).` : 'Comando de teste: nenhum detectado.');
+  if (r.porUnidade) {
+    L.push('Comando de teste: um por unidade (o "verificar" executa cada unidade com código separadamente, sem comando único na raiz).');
+    for (const u of inv.execucaoPorUnidade.unidades) {
+      const nome = u.caminho === '.' ? 'raiz' : u.caminho;
+      L.push(
+        u.executar
+          ? `  - ${nome} (${u.nome}): ${u.comandoDeTeste ? `${u.comandoDeTeste.comando} (origem: ${u.comandoDeTeste.origem})` : 'nenhum comando detectado: a unidade ficará inconclusiva até você informar um em "unidades" do contraprova.json'}.`
+          : `  - ${nome} (${u.nome}): sem código-fonte próprio, será ignorada e declarada no relatório.`,
+      );
+    }
+  } else {
+    L.push(r.comando ? `Comando de teste: ${r.comando} (origem: ${r.origem}).` : 'Comando de teste: nenhum detectado.');
+  }
   L.push(`Arquivos de teste: ${inv.totais.arquivosDeTeste}, com cerca de ${inv.totais.testesEstimados} teste(s).`);
   L.push(`Testes ignorados (skip, only, todo): ${inv.totais.testesIgnorados}.`);
   L.push(`Arquivos de teste sem asserção reconhecível: ${inv.totais.arquivosSemAssercao}.`);
@@ -197,7 +219,9 @@ function linhasDeIniciar(r, dir) {
     for (const o of naoReconhecido) L.push(`  - ${o}`);
   }
   L.push('');
-  if (!r.comando) {
+  if (r.porUnidade) {
+    L.push(`${NOME_DO_ARQUIVO} foi gravado com "comandoDeTeste": null de propósito: um comando único na raiz desligaria a execução por unidade.`);
+  } else if (!r.comando) {
     L.push(`Aviso: nenhum comando de teste foi detectado. ${NOME_DO_ARQUIVO} foi gravado com "comandoDeTeste": null. Informe o seu: contraprova iniciar --comando "<cmd>" --forcar (ou edite o arquivo).`);
   }
   L.push(`${r.config.arquivo}: ${r.config.situacao}.`);
@@ -234,9 +258,9 @@ function contarTestes(adaptadores, saida) {
   return null;
 }
 
-async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando) {
-  const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs, ambiente: ctx.ambiente });
-  const registro = ctx.registrador.registrar('testes', r);
+async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando, { cwd = ctx.dir, extra = {} } = {}) {
+  const r = await d.executar(comando, { cwd, tempoLimiteMs, ambiente: ctx.ambiente });
+  const registro = ctx.registrador.registrar('testes', r, extra);
   const ferramentaAusente = ADAPTADORES.map((a) => a.ferramentaAusente?.(r.saida, comando) ?? null).find(Boolean) ?? null;
   return {
     id: registro.id,
@@ -269,16 +293,33 @@ function adaptadoresExecutados(inv, informado, doArquivo) {
 }
 
 /** O que o relatório diz sobre os ecossistemas do projeto e o que foi executado em cada um. */
-function descreverEcossistemas(inv, executados, comandoUsado) {
+function descreverEcossistemas(inv, executados, comandoUsado, motivoDoComandoUnico) {
   const idsExecutados = new Set(executados.map((a) => a.id));
   const reconhecidos = inv.detalhesPorEcossistema.map((e) => ({ ...e, testesExecutados: idsExecutados.has(e.id) }));
+  const monorepo = inv.monorepo ?? { marcadoresNaRaiz: [], unidades: [] };
   return {
+    modo: 'comando-unico',
+    motivoDoComandoUnico,
     reconhecidos,
     executados: [...idsExecutados],
     naoExecutados: reconhecidos.filter((e) => !e.testesExecutados).map((e) => e.id),
     genericoUsado: Boolean(comandoUsado) && executados.length === 0,
     reconhecidosPeloNome: inv.reconhecidosPeloNome ?? [],
-    monorepo: inv.monorepo ?? { marcadoresNaRaiz: [], unidades: [] },
+    monorepo: { ...monorepo, unidades: monorepo.unidades.map((u) => ({ ...u, execucao: execucaoDaUnidade(u, [], 'comando-unico') })) },
+  };
+}
+
+/** Os ecossistemas no modo por unidade: o que importa de cada um está na lista de unidades, não aqui. */
+function descreverEcossistemasPorUnidade(inv, resultados) {
+  const monorepo = inv.monorepo ?? { marcadoresNaRaiz: [], unidades: [] };
+  return {
+    modo: 'por-unidade',
+    reconhecidos: [],
+    executados: [...new Set(resultados.filter((r) => r.executar && (r.execucao || r.prova)).map((r) => r.ecossistema))],
+    naoExecutados: [],
+    genericoUsado: false,
+    reconhecidosPeloNome: inv.reconhecidosPeloNome ?? [],
+    monorepo: { ...monorepo, unidades: monorepo.unidades.map((u) => ({ ...u, execucao: execucaoDaUnidade(u, resultados, 'por-unidade') })) },
   };
 }
 
@@ -362,16 +403,84 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
   }
 
+  // Execução por unidade: sem comando único (--comando ou comandoDeTeste no contraprova.json), um projeto com
+  // unidades de monorepo ou com mais de um ecossistema com código na raiz executa cada unidade separadamente.
+  const comandoUnico = v.comando ? 'comando único informado com --comando' : doArquivo.comandoDeTeste ? `comando único do comandoDeTeste no ${NOME_DO_ARQUIVO}` : null;
+  const plano = inv?.execucaoPorUnidade;
+  const unidadesDoArquivo = doArquivo.unidades ?? null;
+  const porUnidade = Boolean(executa && plano && !comandoUnico && (plano.porUnidade || unidadesDoArquivo));
+  let configuradas = new Map();
+  if (executa && plano && unidadesDoArquivo) {
+    if (comandoUnico) {
+      ctx.avisos.push(`"unidades" do ${NOME_DO_ARQUIVO} não foi usado: ${comandoUnico}, então as unidades não foram executadas separadamente.`);
+    } else {
+      try {
+        configuradas = ligarComandosConfigurados(plano, unidadesDoArquivo);
+      } catch (e) {
+        if (e instanceof ErroDeConfiguracao) throw new ErroDeUso(e.message);
+        throw e;
+      }
+    }
+  }
+  if (executa) {
+    ctx.modoDeExecucao = porUnidade
+      ? { tipo: 'por-unidade', motivo: 'cada unidade com código roda a própria suíte, com o adaptador do ecossistema dela, no diretório dela' }
+      : { tipo: 'comando-unico', motivo: comandoUnico ?? 'o projeto tem uma unidade com código só (a raiz): um comando de teste, na raiz' };
+    if (ctx.configuracao && unidadesDoArquivo) {
+      ctx.configuracao.valores.unidades = { valor: unidadesDoArquivo, origem: NOME_DO_ARQUIVO };
+    }
+  }
+
   if (inv) {
-    ctx.adaptadoresExecutados = adaptadoresExecutados(inv, v.comando, doArquivo);
-    ctx.ecossistemas = descreverEcossistemas(inv, ctx.adaptadoresExecutados, ctx.comandoUsado);
+    ctx.adaptadoresExecutados = porUnidade ? [] : adaptadoresExecutados(inv, v.comando, doArquivo);
+    ctx.ecossistemas = descreverEcossistemas(inv, ctx.adaptadoresExecutados, ctx.comandoUsado, ctx.modoDeExecucao?.motivo);
+  }
+  if (porUnidade) {
+    // O comando único detectado na raiz não vale: cada unidade tem o seu.
+    ctx.comandoUsado = undefined;
+    ctx.origemDoComando = undefined;
+    if (ctx.configuracao) ctx.configuracao.valores.comandoDeTeste = { valor: null, origem: 'por unidade (veja as unidades)' };
   }
 
   if (comando === 'esteira' || comando === 'verificar') {
     ctx.esteira = d.auditarEsteira(dir, inv);
   }
 
-  if (comando === 'verificar') {
+  if (porUnidade && (comando === 'verificar' || comando === 'provar')) {
+    // A comparação vem antes da prova: com base, os defeitos de cada unidade caem nos arquivos alterados dela.
+    if (comando === 'verificar' && base) ctx.comparacao = d.compararComBase(dir, base);
+    const feito = await executarPorUnidade(ctx, d, { comando, dir, plano, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso }, { ajustarComando, executarTestes, motivoSemProva });
+    ctx.prova = feito.prova;
+    let porDecisao = new Map();
+    if (comando === 'verificar') {
+      const r = decidirPorUnidade({
+        unidades: feito.resultados,
+        provaDesligada,
+        comparacao: ctx.comparacao,
+        base,
+        origemDoOrcamento: origemDe(v.mutantes, doArquivo.mutantes),
+        reconhecidosPeloNome: inv.reconhecidosPeloNome ?? [],
+      });
+      const { porUnidade: decididas, ...agregada } = r;
+      porDecisao = new Map(decididas.map((x) => [x.unidade, x]));
+      Object.assign(ctx, agregada);
+      codigo = CODIGO_DE_SAIDA[ctx.decisao];
+    } else {
+      for (const u of feito.resultados.filter((x) => x.executar)) {
+        if (!u.comando) codigo = 2;
+        else if (!u.prova?.executada) {
+          ctx.avisos.push(`Unidade ${u.caminho === '.' ? 'raiz' : u.caminho} (${u.nome}): a prova não pôde rodar: ${u.prova?.motivoInconclusivo ?? 'motivo não registrado'}`);
+          codigo = 2;
+        }
+      }
+      if (feito.resultados.every((x) => !x.executar)) {
+        ctx.avisos.push('Nenhuma unidade com código-fonte foi encontrada: a prova não pôde rodar.');
+        codigo = 2;
+      }
+    }
+    ctx.unidades = feito.resultados.map((u) => resumirUnidade(u, porDecisao.get(u)));
+    ctx.ecossistemas = descreverEcossistemasPorUnidade(inv, feito.resultados);
+  } else if (comando === 'verificar') {
     let execucao = null;
     if (ctx.comandoUsado) {
       const ajuste = ajustarComando(ctx.comandoUsado, dir);
@@ -456,7 +565,7 @@ function linhasDeResumo(json, saida) {
   if (inv) {
     L.push(
       `Projeto: ecossistema ${inv.ecossistemas.join(', ') || (inv.reconhecidosPeloNome?.length ? `${inv.reconhecidosPeloNome.map((r) => r.nome).join(', ')} (reconhecido só pelo nome, sem adaptador especializado)` : 'não reconhecido')}; ` +
-        `comando de teste: ${json.comandoDeTeste ? json.comandoDeTeste.comando : 'nenhum detectado'}.`,
+        `${json.unidades ? `execução por unidade (${json.unidades.filter((u) => u.executada).length} com código, ${json.unidades.filter((u) => !u.executada).length} ignorada(s))` : `comando de teste: ${json.comandoDeTeste ? json.comandoDeTeste.comando : 'nenhum detectado'}`}.`,
     );
     L.push(
       `Observado sem executar (alegações do projeto): ${inv.totais.arquivosDeTeste} arquivo(s) de teste, ` +
@@ -472,9 +581,25 @@ function linhasDeResumo(json, saida) {
     L.push(`Configuração: ${c.arquivo} (sha256 ${c.sha256.slice(0, 16)}...). ${c.aviso}`);
   }
   for (const e of json.execucoes.filter((x) => x.tipo === 'testes')) {
-    L.push(`Testes executados de verdade: código de saída ${e.tempoEsgotado ? 'tempo esgotado' : e.codigoDeSaida}, em ${formatarDuracao(e.duracaoMs)}.`);
+    L.push(`Testes executados de verdade${e.unidade ? ` (unidade ${e.unidade === '.' ? 'raiz' : e.unidade}, ${e.ecossistema})` : ''}: código de saída ${e.tempoEsgotado ? 'tempo esgotado' : e.codigoDeSaida}, em ${formatarDuracao(e.duracaoMs)}.`);
   }
-  if (json.prova?.executada) {
+  if (json.unidades) {
+    L.push('Unidades (cada uma executada separadamente, com o adaptador do ecossistema dela):');
+    for (const u of json.unidades) {
+      const nome = `${u.caminho === '.' ? 'raiz' : u.caminho} (${u.ecossistema.nome})`;
+      if (!u.executada) {
+        L.push(`  - ${nome}: ignorada, ${u.motivoSemExecucao}.`);
+        continue;
+      }
+      const s = u.prova?.executada ? u.prova.resumo : null;
+      L.push(
+        `  - ${nome}: ${u.decisao ? u.decisao.toUpperCase() : 'sem decisão (só prova)'}` +
+          (s ? `; prova: ${s.detectados} de ${s.validos} defeitos válidos detectados, ${s.naoDetectados} não detectados, ${s.tempoEsgotado} por tempo esgotado, ${s.invalidos} inválidos` : u.prova ? `; prova não rodou: ${u.prova.motivoInconclusivo}` : '') +
+          '.',
+      );
+      for (const m of u.prova?.mutantes?.filter((x) => x.resultado === 'não detectado') ?? []) L.push(`      lacuna: ${m.arquivo}:${m.linha} (${m.troca})`);
+    }
+  } else if (json.prova?.executada) {
     const s = json.prova.resumo;
     L.push(
       `Prova de eficácia: ${s.detectados} de ${s.validos} defeitos válidos detectados, ${s.naoDetectados} não detectados, ` +

@@ -16,27 +16,27 @@ Já existe, de forma parcial e heurística (veja [motor/README.md](motor/README.
 
 Prática contínua em todas as etapas: rodar a CLI nos projetos reais do mantenedor e transformar cada defeito encontrado em projeto de referência com teste de regressão.
 
-### 1. Integridade da decisão (em andamento nesta branch, PR 10)
+### 1. Integridade da decisão
 
 Objetivo: uma aprovação que não possa ser obtida por falha de medição. Os projetos de referência que reproduziram os furos ficam como testes permanentes de regressão. Itens (R15, R16, R17, R21):
 
-- [ ] Só mutante válido e detectado conta como detecção. Tempo esgotado e mutante inválido (que não compila ou não importa) ficam em categorias à parte.
-- [ ] Para aprovar, nenhum mutante válido pode sobreviver no escopo avaliado. Um sobrevivente resulta em inconclusivo, com ele listado, porque só uma pessoa decide se é equivalente.
-- [ ] Sem nenhum mutante válido, o resultado é inconclusivo: é falta de medição, não falta de qualidade.
-- [ ] `--sem-prova` nunca aprova.
-- [ ] Orçamento de mutantes reduzido (por linha de comando ou por `contraprova.json`) nunca aprova, e o relatório diz de onde veio a redução.
-- [ ] Falha de ambiente na execução principal (dependência ausente, erro de importação ou de coleta) é inconclusivo, não bloqueado.
-- [ ] Mutante sentinela (cópia sem mudança) e reexecução da base ao fim da prova: se a suíte reage ao ambiente da prova e não ao código, ou deixa de passar, a prova é inválida.
-- [ ] O relatório diz se a decisão vale para "a alteração" ou para "o projeto inteiro (amostra)".
-- [ ] Toda aprovação traz a frase de que aprovado vale para o que foi executado e não é garantia de ausência de bugs.
+- [x] Só mutante válido e detectado conta como detecção. Tempo esgotado e mutante inválido (que não compila ou não importa) ficam em categorias à parte.
+- [x] Para aprovar, nenhum mutante válido pode sobreviver no escopo avaliado. Um sobrevivente resulta em inconclusivo, com ele listado, porque só uma pessoa decide se é equivalente.
+- [x] Sem nenhum mutante válido, o resultado é inconclusivo: é falta de medição, não falta de qualidade.
+- [x] `--sem-prova` nunca aprova.
+- [x] Orçamento de mutantes reduzido (por linha de comando ou por `contraprova.json`) nunca aprova, e o relatório diz de onde veio a redução.
+- [x] Falha de ambiente na execução principal (dependência ausente, erro de importação ou de coleta) é inconclusivo, não bloqueado.
+- [x] Mutante sentinela (cópia sem mudança) e reexecução da base ao fim da prova: se a suíte reage ao ambiente da prova e não ao código, ou deixa de passar, a prova é inválida.
+- [x] O relatório diz se a decisão vale para "a alteração" ou para "o projeto inteiro (amostra)".
+- [x] Toda aprovação traz a frase de que aprovado vale para o que foi executado e não é garantia de ausência de bugs.
 
 ### 2. Segurança básica da execução e, em seguida, isolamento de verdade
 
 Objetivo: proteger arquivos, credenciais, processos, rede, bancos e serviços externos. Uma cópia temporária ou um contêiner não são automaticamente seguros: o relatório diz o que cada modo protege e o que não protege (apoia R25).
 
-- [ ] Ambiente filtrado por padrão, repassando só uma lista permitida e o que o projeto declarar.
-- [ ] `.env` e variantes fora da cópia temporária.
-- [ ] Pastas de build de frameworks (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.output`, `.parcel-cache`, `target`, `vendor`) ignoradas.
+- [x] Ambiente filtrado por padrão, repassando só uma lista permitida e o que o projeto declarar.
+- [x] `.env` e variantes fora da cópia temporária.
+- [x] Pastas de build de frameworks (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.output`, `.parcel-cache`, `target`, `vendor`) ignoradas.
 - [ ] Isolamento de verdade da execução do código analisado, medido pelo que protege (arquivos, credenciais, processos, rede, bancos, serviços) e declarado no relatório.
 
 Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver isolamento, o código analisado roda com as permissões do usuário, e a ferramenta não chama isso de isolamento.
@@ -48,7 +48,7 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver iso
 - [x] Núcleo independente de linguagem. Cada adaptador declara: detecção, execução, leitura do resultado, padrões de teste, de asserção e de teste ignorado, operadores de mutação validados e checagem estática da sintaxe do defeito (`motor/src/ecossistemas/`). Node.js e Python migrados sem mudar o comportamento.
 - [x] Adaptador genérico que roda o comando informado e declara o que não consegue verificar, sem mutação em linguagem que não saiba validar. Ecossistemas sem adaptador (Rust, Java, .NET e outros) são só reconhecidos pelo nome do arquivo marcador.
 - [x] Descoberta de unidades de monorepo e vários ecossistemas na mesma raiz: o relatório lista as unidades e diz quais ecossistemas reconhecidos não tiveram os testes executados.
-- [ ] Execução separada por unidade de monorepo e por ecossistema (hoje um único comando de teste é executado).
+- [x] Execução separada por unidade de monorepo e por ecossistema: sem comando único, cada unidade com código roda a suíte dela, com o adaptador dela e no diretório dela, com prova de eficácia e orçamento de defeitos por unidade, e a decisão agrega (bloqueado > inconclusivo > aprovado). `--comando` segue como comando único na raiz.
 - [x] Primeiro adaptador além de Node.js e Python: Go.
 - [ ] Os próximos adaptadores serão definidos pelo uso real.
 

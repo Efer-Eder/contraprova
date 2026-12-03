@@ -45,9 +45,9 @@ Implementação adotada: os comandos canônicos continuam em português (`inicia
 
 Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
 
-O que existe hoje no motor: detecção de ecossistema (Node.js, Python e Go, cada um por um adaptador) e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes; prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
+O que existe hoje no motor: detecção de ecossistema (Node.js, Python e Go, cada um por um adaptador) e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes, separada por unidade de monorepo e por ecossistema quando não há comando único (cada unidade com código roda a suíte dela e tem a prova dela, e a decisão agrega as unidades); prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows (falhas que passam); comparação com `--base` para enfraquecimento de testes e do `contraprova.json`; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses, sem efeito na decisão); relatório em JSON e Markdown; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
 
-Em andamento: o endurecimento da regra de aprovação (integridade da decisão e segurança básica da execução) está sendo feito no PR 10 e ainda não está mesclado, então nada disso é descrito aqui como existente. A ordem das próximas entregas está no [ROADMAP.md](../ROADMAP.md).
+A regra de aprovação foi endurecida no PR 10 (integridade da decisão e segurança básica da execução, com testes de regressão em `motor/testes/`). Isolamento de verdade da execução continua não existindo. A ordem das próximas entregas está no [ROADMAP.md](../ROADMAP.md).
 
 Não existe: geração de testes independentes, detecção de alucinação (APIs inexistentes), detecção de dados fixados artificialmente, inconsistência entre documentação e código, exceção autorizada, isolamento, modo protegido, integração MCP e hooks.
 
@@ -67,8 +67,8 @@ Não existe: geração de testes independentes, detecção de alucinação (APIs
 | 12 | Identificar mocks que escondem problemas reais de integração | não existe |
 | 13 | Gerar testes independentes a partir dos requisitos e comportamentos esperados | não existe |
 | 14 | Investigar casos extremos, entradas inválidas e condições inesperadas | não existe |
-| 15 | Executar testes reais e registrar resultados | existe (para o executor de testes do próprio projeto) |
-| 16 | Verificar se os testes detectam defeitos introduzidos propositalmente | parcial (mutação simples numa cópia temporária) |
+| 15 | Executar testes reais e registrar resultados | existe (para o executor de testes do próprio projeto, por unidade de monorepo e por ecossistema quando não há comando único) |
+| 16 | Verificar se os testes detectam defeitos introduzidos propositalmente | parcial (mutação simples numa cópia temporária, com orçamento de defeitos por unidade) |
 | 17 | Identificar bugs e regressões | parcial (falhas na execução real e comparação com `--base`) |
 | 18 | Investigar problemas de segurança e integridade | não existe |
 | 19 | Detectar alterações suspeitas em configurações de validação e CI/CD | parcial (auditoria heurística de workflows) |

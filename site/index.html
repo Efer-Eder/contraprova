@@ -1486,7 +1486,7 @@ npx --yes github:Efer-Eder/contraprova check</pre>
             <ul class="list no">
               <li>
                 <svg class="i"><use href="#i-x" /></svg
-                ><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <span class="mono">--comando</span>: nunca aprovam, por falta de medição. Unidades de monorepo são listadas, mas ainda não executadas separadamente.</span>
+                ><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <span class="mono">--comando</span>: nunca aprovam, por falta de medição. Monorepos e projetos com vários ecossistemas na raiz são executados por unidade, cada uma com a própria suíte e a própria prova, mas o motor não lê as dependências entre unidades, e com um comando único (<span class="mono">--comando</span>) as unidades não são executadas separadamente.</span>
               </li>
               <li>
                 <svg class="i"><use href="#i-x" /></svg

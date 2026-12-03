@@ -315,7 +315,7 @@ test('monorepo: descobre as unidades com ecossistema e comando, sem executar nad
       ['servicos/relatorios', 'python', null],
     ],
   );
-  assert.ok(inv.monorepo.unidades.every((u) => /não executada separadamente/.test(u.execucao)));
+  assert.ok(inv.monorepo.unidades.every((u) => /executada separadamente por "verificar"/.test(u.execucao)));
 });
 
 test('monorepo: só desce até 3 níveis e ignora pastas ignoradas e exemplos', () => {
@@ -333,19 +333,42 @@ test('monorepo: só desce até 3 níveis e ignora pastas ignoradas e exemplos', 
   assert.deepEqual(monorepo.marcadoresNaRaiz, ['pnpm-workspace.yaml', 'go.work']);
 });
 
-test('monorepo: o relatório JSON e o Markdown listam as unidades como não executadas separadamente', () => {
+test('monorepo com comando único (--comando): as unidades continuam descobertas e o relatório diz que não foram executadas separadamente', () => {
+  const r = cliJson(['verificar', ex('monorepo-simples'), '--comando', 'node -e "process.exit(0)"']);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.equal(r.json.decisao, 'inconclusivo');
+  assert.equal(r.json.unidades, null);
+  assert.equal(r.json.modoDeExecucao.tipo, 'comando-unico');
+  assert.match(r.json.modoDeExecucao.motivo, /--comando/);
+  assert.equal(r.json.execucoes.filter((e) => e.tipo === 'testes').length, 1);
+  assert.equal(r.json.ecossistemas.monorepo.unidades.length, 3);
+  assert.ok(r.json.naoVerificado.some((i) => /Unidades de monorepo encontradas \(3\): não executadas separadamente \(comando único informado com --comando\)/.test(i)));
+  const md = fs.readFileSync(path.join(r.saida, 'relatorio.md'), 'utf8');
+  assert.match(md, /### Unidades de monorepo/);
+  assert.match(md, /\| `packages\/soma` \| Node\.js \| `npm test` \| não executada separadamente \(comando único na raiz\) \|/);
+  assert.doesNotMatch(md, /## Unidades de execução/);
+});
+
+test('monorepo sem --comando: cada unidade é executada separadamente e a unidade Python sem testes deixa o projeto inconclusivo', () => {
   const r = cliJson(['verificar', ex('monorepo-simples')]);
   assert.equal(r.codigo, 2, r.stdout + r.stderr);
   assert.equal(r.json.decisao, 'inconclusivo');
+  assert.equal(r.json.modoDeExecucao.tipo, 'por-unidade');
   assert.equal(r.json.ecossistemas.monorepo.unidades.length, 3);
-  assert.ok(r.json.naoVerificado.some((i) => /Unidades de monorepo encontradas \(3\): não executadas separadamente/.test(i)));
-  const md = fs.readFileSync(path.join(r.saida, 'relatorio.md'), 'utf8');
-  assert.match(md, /### Unidades de monorepo/);
-  assert.match(md, /\| `packages\/soma` \| Node\.js \| `npm test` \| não executada separadamente nesta versão \|/);
+  assert.ok(r.json.ecossistemas.monorepo.unidades.every((u) => /executada separadamente|ignorada/.test(u.execucao)));
+  assert.ok(!r.json.naoVerificado.some((i) => /não executadas separadamente/.test(i)));
+  const porCaminho = Object.fromEntries(r.json.unidades.map((u) => [`${u.caminho}:${u.ecossistema.id}`, u.decisao]));
+  assert.deepEqual(porCaminho, {
+    '.:node': 'ignorada',
+    'packages/media:node': 'aprovado',
+    'packages/soma:node': 'aprovado',
+    'servicos/relatorios:python': 'inconclusivo',
+  });
+  assert.ok(r.json.motivos.some((m) => /Unidade servicos\/relatorios \(Python\): Não foi detectado um comando de teste/.test(m)), r.json.motivos.join(' | '));
 });
 
-test('Node.js e Python na mesma raiz: os dois reconhecidos, um comando executado, o outro dito como não executado', () => {
-  const r = cliJson(['verificar', ex('multi-node-python')]);
+test('Node.js e Python na mesma raiz, com comando único: um comando executado, o outro ecossistema dito como não executado', () => {
+  const r = cliJson(['verificar', ex('multi-node-python'), '--comando', 'npm test']);
   assert.equal(r.codigo, 2, r.stdout + r.stderr);
   assert.equal(r.json.decisao, 'inconclusivo');
   assert.ok(
@@ -355,6 +378,8 @@ test('Node.js e Python na mesma raiz: os dois reconhecidos, um comando executado
   assert.equal(r.json.ecossistemas.reconhecidos.find((x) => x.id === 'python').arquivosDeCodigo, 1);
   assert.deepEqual(r.json.investigacao.ecossistemas, ['node', 'python']);
   assert.equal(r.json.comandoDeTeste.comando, 'npm test');
+  assert.equal(r.json.unidades, null);
+  assert.equal(r.json.modoDeExecucao.tipo, 'comando-unico');
   const e = r.json.ecossistemas;
   assert.deepEqual(e.executados, ['node']);
   assert.deepEqual(e.naoExecutados, ['python']);
@@ -363,10 +388,30 @@ test('Node.js e Python na mesma raiz: os dois reconhecidos, um comando executado
   assert.ok(r.json.prova.mutantes.every((m) => m.arquivo.endsWith('.js') && m.ecossistema === 'node'), 'nenhum defeito em Python');
   assert.ok(r.json.naoVerificado.some((i) => /Python \(reconhecido\): os testes dele não foram executados/.test(i)));
   assert.match(r.json.escopo.descricao, /Não cobre o código de Python/);
+  assert.ok(r.json.avisos.some((a) => /"unidades" do contraprova\.json não foi usado.*comando único informado com --comando/.test(a)), r.json.avisos.join(' | '));
   const md = fs.readFileSync(path.join(r.saida, 'relatorio.md'), 'utf8');
   assert.match(md, /## Ecossistemas/);
   assert.match(md, /Os testes de Python NÃO foram executados/);
   assert.ok(r.json.investigacao.inventario.some((a) => a.arquivo === 'test_util.py'), 'o inventário vê os testes Python');
+});
+
+test('Node.js e Python na mesma raiz, sem comando único: cada ecossistema roda a própria suíte, no adaptador dele, e o projeto é aprovado', comPython, () => {
+  const r = cliJson(['verificar', ex('multi-node-python')]);
+  assert.equal(r.codigo, 0, r.stdout + r.stderr);
+  assert.equal(r.json.decisao, 'aprovado');
+  assert.equal(r.json.modoDeExecucao.tipo, 'por-unidade');
+  assert.deepEqual(r.json.unidades.map((u) => [u.caminho, u.ecossistema.id, u.decisao]), [
+    ['.', 'node', 'aprovado'],
+    ['.', 'python', 'aprovado'],
+  ]);
+  const node = r.json.unidades[0];
+  const py = r.json.unidades[1];
+  assert.equal(node.comandoDeTeste.comando, 'npm test');
+  assert.match(py.comandoDeTeste.comando, /python3? -m unittest$/);
+  assert.match(py.comandoDeTeste.origem, /contraprova\.json \(unidades\)/);
+  assert.ok(node.prova.mutantes.length > 0 && node.prova.mutantes.every((m) => m.arquivo.endsWith('.js') && m.ecossistema === 'node'));
+  assert.ok(py.prova.mutantes.length > 0 && py.prova.mutantes.every((m) => m.arquivo === 'util.py' && m.ecossistema === 'python'));
+  assert.deepEqual(r.json.execucoes.filter((e) => e.tipo === 'testes').map((e) => [e.unidade, e.ecossistema]), [['.', 'node'], ['.', 'python']]);
 });
 
 test('Node.js com só um arquivo de teste Python solto (sem código Python): aprovado, porque não há código Python sem evidência', () => {

@@ -9,7 +9,8 @@ export const PADROES = { tempoLimiteSegundos: 600, mutantes: 10 };
 export const AVISO_DE_EDICAO =
   'O contraprova.json é editável por quem edita o projeto, inclusive o agente de IA. Ele ajusta o motor, não é política protegida e não impede nada.';
 
-const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente'];
+const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente', 'unidades'];
+const CHAVES_DA_UNIDADE = ['comandoDeTeste', 'ecossistema'];
 
 export class ErroDeConfiguracao extends Error {}
 
@@ -60,7 +61,44 @@ export function validarConfiguracao(texto) {
     }
     saida.ambiente = [...new Set(a)];
   }
+  if (dados.unidades !== undefined) {
+    const u = dados.unidades;
+    if (u === null || typeof u !== 'object' || Array.isArray(u)) {
+      return { ok: false, erro: '"unidades" precisa ser um objeto que liga o caminho de cada unidade ao seu comando, por exemplo {"packages/api": {"comandoDeTeste": "npm test"}}' };
+    }
+    if (saida.comandoDeTeste !== null) {
+      return { ok: false, erro: '"comandoDeTeste" e "unidades" não podem ser usados juntos: o comando único roda na raiz e as unidades não seriam executadas separadamente. Use um ou o outro' };
+    }
+    saida.unidades = {};
+    for (const [caminho, valor] of Object.entries(u)) {
+      if (!caminhoDeUnidadeValido(caminho)) {
+        return { ok: false, erro: `caminho de unidade inválido em "unidades": ${JSON.stringify(caminho)} (use um caminho relativo à raiz, com "/", sem "..", sem barra no fim; "." é a raiz)` };
+      }
+      if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) {
+        return { ok: false, erro: `"unidades".${JSON.stringify(caminho)} precisa ser um objeto com "comandoDeTeste"` };
+      }
+      for (const chave of Object.keys(valor)) {
+        if (!CHAVES_DA_UNIDADE.includes(chave)) {
+          return { ok: false, erro: `chave desconhecida "${chave}" em "unidades".${JSON.stringify(caminho)} (as conhecidas são: ${CHAVES_DA_UNIDADE.join(', ')})` };
+        }
+      }
+      if (typeof valor.comandoDeTeste !== 'string' || valor.comandoDeTeste.trim() === '') {
+        return { ok: false, erro: `"unidades".${JSON.stringify(caminho)}.comandoDeTeste precisa ser um texto não vazio` };
+      }
+      if (valor.ecossistema !== undefined && (typeof valor.ecossistema !== 'string' || !/^[a-z]+$/.test(valor.ecossistema))) {
+        return { ok: false, erro: `"unidades".${JSON.stringify(caminho)}.ecossistema precisa ser o id do ecossistema, por exemplo "node", "python" ou "go"` };
+      }
+      saida.unidades[caminho] = { comandoDeTeste: valor.comandoDeTeste, ...(valor.ecossistema !== undefined ? { ecossistema: valor.ecossistema } : {}) };
+    }
+  }
   return { ok: true, dados: saida };
+}
+
+/** Caminho relativo à raiz, com "/", sem "..", sem barra no começo ou no fim. "." é a raiz. */
+function caminhoDeUnidadeValido(c) {
+  if (c === '.') return true;
+  if (c === '' || c.includes('\\') || c.startsWith('/') || c.endsWith('/') || /^[A-Za-z]:/.test(c)) return false;
+  return c.split('/').every((p) => p !== '' && p !== '.' && p !== '..');
 }
 
 /** Lê <dir>/contraprova.json. Arquivo inexistente: { existe: false }. Arquivo inválido: lança ErroDeConfiguracao. */
@@ -94,6 +132,7 @@ export function enfraquecimentos(antes, depois, detectado) {
   if (!depois) return [];
   const efetivo = (d) => ({
     comando: d?.comandoDeTeste ?? detectado ?? null,
+    unidades: d?.unidades ?? {},
     tempo: d?.tempoLimiteSegundos ?? PADROES.tempoLimiteSegundos,
     mutantes: d?.mutantes ?? PADROES.mutantes,
   });
@@ -102,6 +141,13 @@ export function enfraquecimentos(antes, depois, detectado) {
   const achados = [];
   if (n.comando !== a.comando) {
     achados.push(`O comando de teste mudou de ${a.comando ? `"${a.comando}"` : 'nenhum'} para ${n.comando ? `"${n.comando}"` : 'nenhum'}.`);
+  }
+  for (const caminho of [...new Set([...Object.keys(a.unidades), ...Object.keys(n.unidades)])].sort()) {
+    const antigo = a.unidades[caminho]?.comandoDeTeste ?? null;
+    const novo = n.unidades[caminho]?.comandoDeTeste ?? null;
+    if (antigo !== novo) {
+      achados.push(`O comando de teste da unidade "${caminho}" mudou de ${antigo ? `"${antigo}"` : 'o detectado'} para ${novo ? `"${novo}"` : 'o detectado'}.`);
+    }
   }
   if (n.mutantes < a.mutantes) achados.push(`A quantidade de defeitos introduzidos caiu de ${a.mutantes} para ${n.mutantes}.`);
   if (n.tempo < a.tempo / 2) achados.push(`O tempo limite caiu de ${a.tempo} para ${n.tempo} segundos (menos da metade).`);
