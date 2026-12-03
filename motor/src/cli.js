@@ -21,6 +21,7 @@ import { gravarRelatorio, montarJson } from './relatorio.js';
 import { montarResumoSimples, resumoEmTexto } from './resumo.js';
 import { acrescentarAoHistorico, compararComAnterior, lerHistorico, resumirExecucao } from './historico.js';
 import { formatarDuracao, lerTexto, sha256 } from './util.js';
+import { servirMcp } from './mcp.js';
 import { MAXIMO_DE_CICLOS, NOME_DA_PASTA_DO_CICLO, PADRAO_DE_CICLOS, PADRAO_DO_TEMPO_DO_AGENTE_SEGUNDOS, aplicarAoRelatorio, avaliarParada, entradaDoAgente, instantaneoDaArvore } from './ciclo.js';
 import { REF_BASE, aplicarInstrucoes, aplicarTravaClaude, descreverBaseAutomatica, efetivarAceite, gravarLinhaDeBase, lerLinhaDeBase, lerTrava, prepararAceite, registrarBaseNaTrava } from './trava.js';
 
@@ -1353,6 +1354,15 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     return 3;
   }
   const saida = v.saida ? path.resolve(v.saida) : path.join(dir, '.contraprova');
+
+  if (comando === 'mcp') {
+    const opcoes = Object.keys(v);
+    if (opcoes.length > 0) {
+      io.stderr.write(`Erro de uso: o comando "mcp" não aceita opções (recebeu ${opcoes.map((o) => `--${o}`).join(', ')}). O servidor atende só a pasta informada e o que os agentes podem pedir é limitado de propósito.\n`);
+      return 3;
+    }
+    return servirMcp({ dir, io, versao: VERSAO, main: (argv, io2) => main(argv, io2, deps) });
+  }
 
   if (comando === 'aceitar') {
     try {
