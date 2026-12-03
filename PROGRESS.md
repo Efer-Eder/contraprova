@@ -1,5 +1,44 @@
 # Progresso
 
+## 2026-12-03: execução separada por unidade de monorepo e por ecossistema
+
+### O que mudou
+
+- Sem `--comando` nem `comandoDeTeste` no `contraprova.json`, um projeto com unidades de monorepo ou com mais de um ecossistema com código na raiz passa a executar cada unidade separadamente: a suíte dela, com o adaptador do ecossistema dela, no diretório dela, e a prova de eficácia dela (cópia, base, sentinela, defeitos e base final próprias). Antes só rodava um comando, na raiz, e as unidades eram apenas listadas.
+- Regra do orçamento de defeitos, a mais simples e rigorosa que encontrei: `--mutantes` (padrão 10) vale por unidade, sem dividir um total. Toda unidade com pontos de mutação recebe defeitos, e o total pode passar do padrão. Dividir um orçamento fixo entre N unidades deixaria cada uma com menos que o padrão, e eu teria de decidir se isso é redução de critério. Por unidade, a regra de antes continua valendo sem exceção: menos que o padrão (pela linha de comando ou pelo arquivo) é critério reduzido, declarado em cada unidade, e nunca aprova.
+- Decisão agregada: qualquer unidade bloqueada bloqueia, senão qualquer unidade inconclusiva deixa inconclusivo, e só aprova se todas as unidades com código forem aprovadas. Cada unidade é decidida pela mesma função de antes, então sentinela, `--sem-prova`, falha de ambiente e sobrevivente valem igual. A comparação com `--base` é global e entra uma vez. Unidade sem código-fonte próprio é ignorada e declarada, e sem nenhuma unidade com código o resultado é inconclusivo. A política subiu para a versão 3.
+- Cada arquivo pertence a uma só unidade (a mais profunda que o contém), então a raiz não recebe defeitos dos arquivos das subpastas. Com `--base`, os defeitos de cada unidade caem nos arquivos alterados dela.
+- `contraprova.json` ganhou a chave opcional `unidades` (caminho para `{ comandoDeTeste, ecossistema }`), validada como as outras (chave desconhecida, caminho inválido ou combinar com `comandoDeTeste` é erro). Caminho que não é unidade do projeto ou ecossistema ambíguo é erro de uso. Mudar o comando de uma unidade em relação à base é suspeita. O `iniciar` num monorepo grava `comandoDeTeste: null`, porque um comando único na raiz desligaria a execução por unidade.
+- Relatório: `modoDeExecucao`, `unidades` (JSON, com a prova e a decisão de cada uma) e a seção "Unidades de execução" (Markdown). Com comando único, o relatório diz que as unidades não foram executadas separadamente e por quê. Projeto de uma unidade só (a raiz) segue o caminho de antes, e os testes dele não mudaram de asserção.
+- Exemplos: novos `monorepo-aprovado`, `monorepo-teste-fraco` (Node bom, Python com teste sem asserção) e `monorepo-teste-falhando`. Dois mudaram de resultado por causa da regra nova: `multi-node-python` passou de inconclusivo para aprovado, porque o Python agora é executado (o exemplo ganhou um `contraprova.json` com `python -m unittest` para não depender do pytest), e `monorepo-simples` segue inconclusivo, mas agora porque a unidade Python tem código sem nenhum teste, não porque a raiz não tem comando. O comportamento antigo do `multi-node-python` continua coberto por um teste com `--comando "npm test"`.
+- ROADMAP: marquei o item 1 inteiro e os três primeiros do 2, que entraram no PR 10 (cobertos pelos testes de regressão em `motor/testes/`) e seguiam desmarcados, e o item de execução por unidade. Tirei de `docs/produto.md` o parágrafo que dizia que o PR 10 não estava mesclado.
+
+### Verificado
+
+- Em 2026-12-03, no Windows 11 com Node 24, Python 3.12 com pytest e Go 1.27: `npm test` com 230 testes e 0 falhas (eram 202 antes desta etapa; 26 novos em `motor/testes/unidades.test.js`, que rodam o CLI de verdade contra os exemplos e contra projetos temporários, e 2 reescritos (viraram 4) mais 1 ajustado em `ecossistemas.test.js`).
+- Exemplos rodados: `monorepo-aprovado` aprovado (saída 0), `multi-node-python` aprovado (0), `monorepo-teste-fraco` inconclusivo (2, apontando `servicos/util`), `monorepo-simples` inconclusivo (2), `monorepo-teste-falhando` bloqueado (1, com as outras duas unidades ainda executadas).
+- Troquei de propósito uma condição da agregação e dois testes de agregação falharam; restaurei o código e voltaram a passar.
+- `node motor/bin/contraprova.js verificar . --sem-prova` no próprio repositório: inconclusivo (saída 2), como esperado sem a prova. O repositório tem uma unidade só (a raiz) e seguiu o caminho de comando único.
+- `npx --yes markdownlint-cli2 "**/*.md"`: 0 problemas. Busca por travessão (U+2014) e emoji nos arquivos alterados: nada novo.
+
+### Não verificado
+
+- CI do GitHub (Ubuntu, Node 22), macOS e monorepos de terceiros: só rodei exemplos e projetos temporários no Windows.
+- A checagem de links (`lychee` não está instalada nesta máquina), o estilo e a varredura de segredos pela CI, e a prova de eficácia completa do próprio repositório (lenta; rodei só `--sem-prova`).
+- Tempo e disco em monorepos grandes: a prova copia o projeto inteiro uma vez por unidade.
+
+### Correção posterior: ecossistema só reconhecido pelo nome não pode sumir
+
+- Furo achado em revisão: um `nativo/Cargo.toml` com `nativo/src/main.rs` dentro do `monorepo-aprovado` dava aprovado (saída 0), e a unidade nem aparecia no escopo. Pela regra que já valia (ecossistema reconhecido com código-fonte e sem testes executados não aprova), tinha de ser inconclusivo.
+- Agora, no modo por unidade, o marcador de um ecossistema sem adaptador (raiz e até 3 níveis) com arquivos de código dele vira uma unidade de execução sem adaptador. Sem comando em `unidades`, ela é inconclusiva, citada em `motivos`, `naoVerificado` e `unidades`, com a dica de declarar `unidades` com `comandoDeTeste` (adaptador genérico, que também nunca aprova). Com comando, roda e bloqueia se falhar. Só o marcador sem código é ignorado e declarado. Um projeto só com Rust numa subpasta também entra no modo por unidade.
+- Escrevi os 6 testes de regressão antes (`motor/testes/unidades.test.js`) e confirmei que os 6 falhavam no código antigo (o primeiro com saída 0, aprovado); depois da correção passam.
+- Também conferi o caso de pasta com marcador de adaptador e sem código dele, mas com código de outra linguagem: com marcador da outra linguagem (por exemplo `package.json` e `Cargo.toml` na mesma pasta), cada ecossistema é uma unidade e o Rust não some. Código de uma linguagem sem nenhum marcador dela (por exemplo `.rs` sem `Cargo.toml`) continua fora do reconhecimento, como antes.
+
+### Limites e pontos em aberto
+
+- A unidade é achada pelo marcador (`package.json`, `pyproject.toml`, `go.mod`; para os ecossistemas sem adaptador, o arquivo marcador de cada um). Dependências entre unidades não são lidas: uma unidade que testa outra enxerga só o que o comando dela alcança. Uma raiz que roda os testes das subpastas (`npm test --workspaces`) é executada além de cada subpasta.
+- Um erro do npm antes de qualquer teste (por exemplo, dois workspaces com o mesmo nome) cai hoje como bloqueado, porque não casa com os padrões de falha de ambiente. Já era assim com comando único, e não mexi nisso.
+
 ## 2026-11-28: nova metodologia e nova direção
 
 ### O que mudou

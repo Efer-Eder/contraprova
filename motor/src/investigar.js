@@ -11,7 +11,7 @@ import {
   mascarar,
   reconhecerPeloNome,
 } from './ecossistemas/index.js';
-import { descobrirUnidades } from './unidades.js';
+import { descobrirUnidades, planejarExecucao } from './unidades.js';
 
 /**
  * Analisa um arquivo de teste com o adaptador do ecossistema dele.
@@ -92,6 +92,8 @@ export function investigar(dir) {
     arquivosSemAssercao: inventario.filter((a) => a.semAssercao).length,
   };
 
+  const monorepo = descobrirUnidades(dir, arquivos);
+
   const detalhesDe = (id) => reconhecidos.find((r) => r.adaptador.id === id)?.deteccao.detalhes ?? DETALHES_VAZIOS[id];
 
   return {
@@ -100,7 +102,9 @@ export function investigar(dir) {
     detalhesPorEcossistema: ecossistemasDetalhados,
     // Reconhecidos só pelo nome de um arquivo marcador, sem adaptador especializado: só execução genérica.
     reconhecidosPeloNome: reconhecerPeloNome(arquivos),
-    monorepo: descobrirUnidades(dir, arquivos),
+    monorepo,
+    // Plano de execução por unidade e por ecossistema (executado por verificar e provar quando não há comando único).
+    execucaoPorUnidade: planejarExecucao(dir, arquivos, monorepo, inventario),
     ecossistemaDoComando,
     // Campos que o relatório sempre teve para Node.js e Python.
     node: detalhesDe('node'),
