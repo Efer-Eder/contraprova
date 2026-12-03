@@ -47,6 +47,7 @@ Quer que o agente escreva testes sem afrouxar os que já existem? Veja o [guia d
 - audita, por heurística, workflows do GitHub Actions que podem fazer falhas passarem;
 - compara com uma versão anterior (`--base`) para achar enfraquecimento de testes e do próprio `contraprova.json`;
 - aponta sinais de implementação incompleta ou simulada (erro de "não implementado", funções vazias, TODO, placeholder, mock e stub fora dos testes), sempre como hipótese a investigar;
+- faz verificações independentes: pacote importado e não declarado, import relativo para arquivo que não existe, `go build` e `go vet`, README que cita script, arquivo ou link inexistente, sinal de implementação simulada cruzado com a prova e com os testes, função que devolve um valor fixado, e critérios de aceitação executáveis escritos no `contraprova.json` (critério que falha bloqueia). Opcionalmente, `--gerador` roda um comando seu que gera testes, tratados só como hipótese, e `--consultar-registro` pergunta ao registro do npm se o pacote existe;
 - prepara o projeto com `init` e, com `--com-skill` ou `--skill-claude`, instala a skill para o agente saber rodar a CLI;
 - gera `relatorio.md` e `relatorio.json` em `.contraprova/` com a decisão: aprovado, bloqueado ou inconclusivo. Erro interno do motor resulta sempre em inconclusivo (falha segura).
 
@@ -54,10 +55,9 @@ A decisão "aprovado" vale para o que foi executado: significa que, no que rodou
 
 ## O que ainda não faz
 
-- geração de testes independentes;
-- detecção de dados fixados para parecer que funciona (os sinais de placeholder acima são só texto);
-- detecção de referências a funções, bibliotecas e APIs que não existem;
-- detecção de inconsistência entre documentação e código;
+- geração de testes por conta própria (o gancho `--gerador` entrega o trabalho a um comando que você escolhe);
+- detecção geral de dados fixados para parecer que funciona (só o caso simples da função que ignora os parâmetros);
+- detecção de método ou parâmetro que não existe (só pacote e import inexistentes são conferidos);
 - auditoria de mocks que escondem problemas de integração;
 - exceção autorizada e modo protegido;
 - integração por MCP e por hooks.
