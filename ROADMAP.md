@@ -78,12 +78,13 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 - [x] Classificação da esteira em comprovado, suspeito, informativo, legítimo e inconclusivo. Um problema comprovado e introduzido pela alteração bloqueia; comprovado que já existia, suspeito e inconclusivo deixam inconclusivo (R19, R20). Leitura de texto, sem interpretar YAML: não executa a esteira nem lê as regras de proteção do repositório.
 - [x] Redução do ruído dos sinais textuais, primeira rodada: o nome suspeito dentro de literal de regex e o uso do detector não contam mais (no repositório do próprio Contraprova, de 11 para 5 sinais). Os sinais verdadeiros dos exemplos seguem iguais. Prosa que descreve a regra (comentário, texto) ainda gera sinal.
 - [x] Relatório mais claro para quem não é especialista: bloco no topo com o que foi investigado, o que foi executado, o que funcionou, o que não, o que é só hipótese e o que não pôde rodar, cada item apontando para a seção técnica (R21, R22).
-- [ ] Auditoria de mocks que escondem problemas reais de integração (R12).
+- [x] Auditoria de mocks (R12), por leitura de texto em Node.js, Python e Go: suspeita só quando o teste substitui um módulo do próprio projeto e confere a resposta dele; observações para mocks da camada de integração sem teste de integração, valor do mock igual ao esperado e defeito sobrevivente sob mock. Mock de rede, relógio, banco, IA e mock parcial não são suspeita. Medida em três projetos reais de Node.js e TypeScript (ruído no `PROGRESS.md`). O motor não sabe o que o mock devolve em tempo de execução.
 - [ ] Detecção mais ampla de bugs, regressões e problemas de segurança e integridade (R17, R18).
-- [ ] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo, com limite de ciclos e proteção contra laço infinito (R23, R24).
+- [x] Fluxo automatizado em que o agente corrige e o Contraprova verifica de novo (R23, R24): `ciclo --agente "<comando>"`, com limite de ciclos (padrão 3, máximo 10), tempo limite do agente, parada por falta de progresso e por enfraquecimento da verificação (decisão inconclusiva, nunca aprovada). O agente roda sem isolamento. Testado com agentes falsos em Node.js, não com um agente de IA de verdade.
 - [x] Histórico entre execuções (apoia R21): `historico.jsonl` por projeto, com a comparação com a execução anterior. É um arquivo comum, editável pelo agente: não é prova.
 - [ ] Publicação do pacote `contraprova` no npm, feita pelo mantenedor com a conta dele.
-- [ ] Servidor MCP, integrações com IDEs e executáveis por sistema operacional.
+- [x] Servidor MCP local por stdio (`contraprova mcp`), conforme a especificação 2025-11-25: `investigar`, `verificar` e `relatorio`, sem ferramenta para aceitar a linha de base. Testado por um cliente mínimo que troca as mensagens reais; nenhum cliente de verdade (Claude Code, Cursor) foi testado, e a revisão 2026-07-28 da especificação não está implementada.
+- [ ] Integrações com IDEs e executáveis por sistema operacional.
 
 ## Mais adiante
 

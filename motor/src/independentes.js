@@ -21,6 +21,7 @@ import {
 } from './dependencias.js';
 import { analisarDocumentacao } from './documentacao.js';
 import { analisarPlaceholders } from './placeholders.js';
+import { NATUREZA_DOS_MOCKS, analisarMocks } from './mocks.js';
 import { AVISO_DOS_CRITERIOS, executarCriterios } from './criterios.js';
 import {
   AVISO_DO_GERADOR,
@@ -258,6 +259,11 @@ export async function executarVerificacoesIndependentes(o) {
   achados.push(...comOrigem(ph.achados, 'placeholders'));
   limites.push(...ph.limites);
 
+  // 3b. Auditoria de mocks nos testes (R12)
+  const mk = analisarMocks({ dir, arquivos, mutantes: o.mutantes ?? [], foco: focoDosCodigos });
+  achados.push(...comOrigem(mk.achados, 'mocks'));
+  limites.push(...mk.limites);
+
   // 4. Critérios de aceitação executáveis
   const resultadosDosCriterios = criterios.length > 0
     ? await executarCriterios(criterios, (comando, c) => o.rodar(comando, { tipo: 'criterio', adaptador: adaptadorPorId(inv?.ecossistemas?.[0]) ?? null, rotulo: `critério ${c.id}`, extra: { criterio: c.id } }), progresso)
@@ -287,6 +293,7 @@ export async function executarVerificacoesIndependentes(o) {
     suspeitas: suspeitas.length,
     observacoes: achados.length - suspeitas.length,
     dependencias,
+    mocks: { natureza: NATUREZA_DOS_MOCKS, ...mk.resumo },
     documentacao: { arquivosLidos: doc.arquivosLidos, omitidos: doc.omitidos },
     criterios: { total: criterios.length, aviso: criterios.length > 0 ? AVISO_DOS_CRITERIOS : null, resultados: resultadosDosCriterios },
     gerador: geracao,

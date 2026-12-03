@@ -72,6 +72,7 @@ export function resumirExecucao(j) {
     base: j.opcoes?.base ?? null,
     baseCommit: j.baseEscolhida?.commit ?? null,
     decisao: j.decisao,
+    ciclo: j.ciclo ? { numero: j.ciclo.verificacoes.at(-1).numero, maximo: j.ciclo.maximoDeCiclos, parada: j.ciclo.parada?.motivo ?? null } : null,
     contagens: {
       testesExecutados: (j.execucoes ?? []).filter((e) => e.tipo === 'testes').length,
       provaExecutada: Boolean(j.prova?.executada),

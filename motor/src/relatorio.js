@@ -137,7 +137,31 @@ function secaoDeIsolamento(i) {
   return L;
 }
 
-const ROTULO_DO_NIVEL = { suspeita: 'suspeita', observacao: 'observação' };
+/** Seção "Ciclo automatizado": cada verificação, cada chamada do agente e por que o ciclo parou. */
+function secaoDoCiclo(c) {
+  const L = ['## Ciclo automatizado', '', `**${c.aviso}**`, ''];
+  L.push(`- Comando do agente: \`${String(c.agente).replace(/`/g, "'")}\`.`);
+  L.push(`- Máximo de chamadas do agente: ${c.maximoDeCiclos}; tempo limite de cada chamada: ${c.tempoLimiteDoAgenteSegundos} s.`);
+  L.push(`- Base das rodadas depois do agente: ${c.base.origem}${c.base.ref ? ` (\`${String(c.base.ref).slice(0, 12)}\`)` : ''}.`);
+  L.push(`- Instrução que o agente recebe junto com o relatório: ${c.instrucaoParaOAgente}`, '');
+  L.push('| Passo | O que rodou | Resultado | Detalhe |', '|---|---|---|---|');
+  for (const x of c.verificacoes) {
+    L.push(`| verificação ${x.numero} | ${x.numero === 0 ? 'verificação inicial' : `depois da chamada ${x.numero} do agente`} | ${x.decisao.toUpperCase()} (saída ${x.codigoDeSaida}) | ${x.novosEnfraquecimentos.length > 0 ? `${x.novosEnfraquecimentos.length} enfraquecimento(s) novo(s)` : `${x.motivos.length} motivo(s)`} |`);
+    const a = c.agentes[x.numero];
+    if (a) {
+      const como = a.tempoEsgotado ? 'passou do tempo limite' : a.naoExecutavel ? 'comando não existe' : a.erroDeExecucao ? `erro: ${String(a.erroDeExecucao).replace(/\|/g, '/')}` : `código de saída ${a.codigoDeSaida}`;
+      L.push(`| agente ${a.ciclo} | chamada do agente | ${como} | ${formatarDuracao(a.duracaoMs)}; ${a.arvoreMudou === false ? 'não alterou nenhum arquivo' : a.arvoreMudou === true ? 'alterou arquivos' : 'não foi possível saber se alterou arquivos'}; saída em \`${a.arquivoDeSaida}\` (sha256 \`${a.sha256DaSaida.slice(0, 16)}...\`) |`);
+    }
+  }
+  L.push('');
+  const novos = c.verificacoes.flatMap((x) => x.novosEnfraquecimentos.map((n) => ({ ...n, numero: x.numero })));
+  for (const n of novos) L.push(`- Enfraquecimento novo na verificação ${n.numero} (${n.fonte}): ${n.arquivo ? `\`${n.arquivo}\`: ` : ''}${n.descricao}`);
+  if (novos.length > 0) L.push('');
+  L.push(c.parada ? `Parou: **${c.parada.motivo}**. ${c.parada.descricao}.` : 'O ciclo continuava neste ponto.', '', 'A saída de cada chamada do agente está gravada localmente e pode conter segredos que o agente imprimiu. O histórico (`historico.jsonl`) guarda uma linha por verificação, com o número do ciclo.', '');
+  return L;
+}
+
+const ROTULO_DO_NIVEL ={ suspeita: 'suspeita', observacao: 'observação' };
 
 /** Seção "Verificações independentes": achados, critérios executáveis e testes gerados (hipótese), cada um com a evidência. */
 function secaoDeIndependentes(ind) {
@@ -150,6 +174,10 @@ function secaoDeIndependentes(ind) {
     for (const e of a.evidencia ?? []) L.push(`  - \`${String(e).replace(/`/g, "'")}\``);
   }
   if (ind.achados.length > 0) L.push('');
+  if (ind.mocks) {
+    const classes = Object.entries(ind.mocks.porClasse).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`).join(', ');
+    L.push('### Mocks nos testes', '', `Natureza: ${ind.mocks.natureza}`, '', `Substituições achadas: ${ind.mocks.mocks} em ${ind.mocks.arquivosComMock} de ${ind.mocks.arquivosDeTeste} arquivo(s) de teste${classes ? ` (por classe: ${classes})` : ''}. Mock é prática legítima: só a combinação descrita nos limites vira suspeita.`, '');
+  }
   if (ind.dependencias.go.length > 0) {
     L.push('### Go', '', '| Módulo | Ferramenta | Código de saída | Resultado |', '|---|---|---|---|');
     for (const g of ind.dependencias.go) L.push(`| \`${g.modulo}\` | \`${g.comando}\` | ${g.codigoDeSaida ?? '-'} | ${g.situacao} |`);
@@ -562,6 +590,8 @@ export function montarMarkdown(r) {
   }
 
   if (r.esteira) L.push(...secaoDaEsteira(r.esteira));
+
+  if (r.ciclo) L.push(...secaoDoCiclo(r.ciclo));
 
   if (r.historico) L.push(...secaoDoHistorico(r.historico));
 
