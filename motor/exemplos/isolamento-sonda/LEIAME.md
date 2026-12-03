@@ -1,0 +1,5 @@
+# Exemplo: sonda de isolamento
+
+Projeto de referência para medir o que o isolamento protege. A suíte tenta, de dentro da execução, ler um arquivo fora da pasta do projeto (caminho em `CP_SONDA_CANARIO`), abrir uma conexão TCP para um servidor da máquina (porta em `CP_SONDA_PORTA`, endereço em `CP_SONDA_HOST`, que por padrão é o loopback; o teste do motor usa o endereço de rede da máquina, porque o loopback da máquina é inalcançável de dentro de qualquer contêiner no Docker Desktop e não distinguiria nada), ler uma variável de ambiente que o `contraprova.json` não declara (`CP_SONDA_SEGREDO`) e gravar um arquivo na pasta onde roda. Ela imprime uma linha `SONDA chave=valor` por tentativa e sempre passa: o que importa é o que foi alcançado.
+
+Defeito proposital: nenhum. Quem usa este exemplo é `motor/testes/isolamento.test.js`, que prepara o arquivo canário, o servidor e a variável, e confere o que a sonda alcançou em cada modo (`nenhum` alcança, `conteiner` não). Rodar `verificar` nele sem esse preparo só mostra `sem-caminho` e `sem-porta`.

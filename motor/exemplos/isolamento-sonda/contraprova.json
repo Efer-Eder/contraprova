@@ -1,0 +1,7 @@
+{
+  "esquema": 1,
+  "comandoDeTeste": null,
+  "tempoLimiteSegundos": 120,
+  "mutantes": 10,
+  "ambiente": ["CP_SONDA_CANARIO", "CP_SONDA_PORTA", "CP_SONDA_HOST"]
+}

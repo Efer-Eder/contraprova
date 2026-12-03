@@ -9,7 +9,11 @@ export const VERSAO_DO_ESQUEMA = 1;
 
 export const AVISO_DE_ISOLAMENTO =
   'O código analisado continua rodando com as permissões do usuário, com acesso à rede, ao disco e a serviços. ' +
-  'Filtrar o ambiente e não copiar arquivos .env reduz o risco, não o elimina. Isto não é isolamento.';
+  'Filtrar o ambiente e não copiar arquivos .env reduz o risco, não o elimina. Isto não é isolamento (use --isolamento conteiner).';
+
+export const AVISO_DE_ISOLAMENTO_CONTEINER =
+  'O código analisado rodou dentro de um contêiner, sobre uma cópia, sem rede e sem o ambiente do usuário. Contêiner não é máquina virtual: o kernel é compartilhado. ' +
+  'Isto reduz o risco, não é garantia. A seção "Isolamento" diz o que protege e o que não protege.';
 
 export function montarJson(c) {
   return {
@@ -48,10 +52,11 @@ export function montarJson(c) {
     comparacao: c.comparacao ?? null,
     linhaDeBase: c.linhaDeBase ?? null,
     escopo: c.escopo ?? null,
+    isolamento: c.isolamentoRelatorio ?? null,
     seguranca: c.ambienteDoFilho
       ? {
-          isolamento: false,
-          aviso: AVISO_DE_ISOLAMENTO,
+          isolamento: c.isolamentoRelatorio?.isolamento === true,
+          aviso: c.isolamentoRelatorio?.isolamento === true ? AVISO_DE_ISOLAMENTO_CONTEINER : AVISO_DE_ISOLAMENTO,
           ambiente: c.ambienteDoFilho,
           arquivosDeAmbienteOmitidos: c.prova?.arquivosDeAmbienteOmitidos ?? { total: 0, nomes: [] },
         }
@@ -91,6 +96,39 @@ const ROTULO_DA_CAPACIDADE = {
   sinais: 'sinais',
   comparacao: 'comparação',
 };
+
+function secaoDeIsolamento(i) {
+  const L = ['## Isolamento', ''];
+  L.push(`Modo: **${i.modo}** (${i.origemDoModo}).`, '');
+  if (i.modo === 'nenhum') {
+    L.push(`**${i.aviso}** Isto não é isolamento.`, '', i.como, '');
+  } else if (!i.isolamento) {
+    L.push(`**O isolamento pedido não estava disponível, e por isso nada foi executado.** ${i.indisponivel}`, '');
+    L.push('O motor nunca cai para "sem isolamento": o resultado é inconclusivo.', '');
+  } else {
+    L.push(`- Motor de contêiner: ${i.motor.nome}, \`${i.motor.versao}\`.`);
+    if (i.imagens.length === 0) L.push('- Imagens: nenhuma foi usada (nenhuma execução chegou a rodar).');
+    for (const img of i.imagens) {
+      if (img.indisponivel) {
+        L.push(`- Imagem \`${img.referencia}\` (${img.usadaPor.join(', ') || 'projeto'}): indisponível. ${img.indisponivel}`);
+        continue;
+      }
+      L.push(`- Imagem \`${img.referencia}\` (${img.usadaPor.join(', ') || 'projeto'}): id \`${img.id}\`${img.repoDigests.length > 0 ? `, digest ${img.repoDigests.map((x) => `\`${x}\``).join(', ')}` : ', sem digest de registro (imagem local)'}, ${img.sistema ?? '?'}/${img.arquitetura ?? '?'}.${img.fixadaPorDigest ? '' : ' A referência não é fixada por digest: a tag pode apontar para outra imagem depois; o id acima é o que foi usado de fato.'}`);
+    }
+    L.push(`- Usuário dentro do contêiner: \`${i.usuario}\`.`, `- Ambiente: ${i.ambiente}`);
+    L.push(`- Limites por execução: ${i.limites.memoria} de memória (sem swap), ${i.limites.cpus} CPUs, ${i.limites.processos} processos, /tmp de ${i.limites.tmp} em memória.`);
+    L.push(`- Cópia: ${i.copia.descricao}`);
+    L.push(`  - Cópias feitas: ${i.copia.copias}; pastas de dependências copiadas: ${i.copia.dependenciasCopiadas.length > 0 ? i.copia.dependenciasCopiadas.map((n) => `\`${n}\``).join(', ') : 'nenhuma'}; links simbólicos preservados em node_modules: ${i.copia.linksSimbolicosPreservados}; omitidos: ${i.copia.linksSimbolicosOmitidos}.`);
+    if (i.copia.arquivosDeAmbienteOmitidos.length > 0) L.push(`  - Arquivos de ambiente não copiados: ${i.copia.arquivosDeAmbienteOmitidos.map((n) => `\`${n}\``).join(', ')}.`);
+    L.push('', 'Argumentos fixos do contêiner:', '', '```text', ...i.argumentos, '```', '');
+    for (const l of i.limitesDaProtecao) L.push(`- Limite: ${l}`);
+    L.push('');
+  }
+  L.push('### O que o modo protege e o que não protege', '', '| Item | Protegido? | Como | Medição |', '|---|---|---|---|');
+  for (const t of i.tabela) L.push(`| ${t.item} | ${t.protegido} | ${t.como} | ${t.medicao} |`);
+  L.push('', 'A coluna "Medição" diz o que foi medido por teste do motor (a sonda em `motor/exemplos/isolamento-sonda`, rodada por `motor/testes/isolamento.test.js`) e o que vale só pelo desenho do modo. Medido num ambiente de teste não é medido neste computador.', '');
+  return L;
+}
 
 function secaoDeEcossistemas(e) {
   const L = ['## Ecossistemas', ''];
@@ -431,13 +469,16 @@ export function montarMarkdown(r) {
       L.push(`- Variáveis repassadas fora da lista padrão (só os nomes): ${x.ambiente.repassadosAlemDoPadrao.map((n) => `\`${n}\``).join(', ')}.`);
     }
     const o = x.arquivosDeAmbienteOmitidos;
+    const noConteiner = x.isolamento === true;
     L.push(
       o.total > 0
-        ? `- Arquivos de ambiente não copiados para a pasta temporária da prova (${o.total}): ${o.nomes.map((n) => `\`${n}\``).join(', ')}. A execução principal dos testes roda no projeto original e enxerga esses arquivos.`
+        ? `- Arquivos de ambiente não copiados para a pasta temporária da prova (${o.total}): ${o.nomes.map((n) => `\`${n}\``).join(', ')}. ${noConteiner ? 'A execução principal também usou uma cópia sem esses arquivos.' : 'A execução principal dos testes roda no projeto original e enxerga esses arquivos.'}`
         : '- Arquivos .env: nenhum foi omitido da cópia da prova (ou a prova não rodou).',
       '',
     );
   }
+
+  if (r.isolamento) L.push(...secaoDeIsolamento(r.isolamento));
 
   if (r.execucoes.length > 0) {
     L.push('## Execuções registradas', '');

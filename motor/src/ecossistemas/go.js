@@ -26,6 +26,8 @@ const RE_PANIC_DE_PENDENCIA = /\bpanic\s*\(\s*(?:"|`)\s*(?:TODO|FIXME)/i;
 const go = {
   id: 'go',
   nome: 'Go',
+  // Imagem oficial golang:1.23-bookworm, lida em 2026-12-03 no Docker Hub (só o digest, como no adaptador do Node.js).
+  imagemDeConteiner: 'golang@sha256:167053a2bb901972bf2c1611f8f52c44d5fe7e762e5cab213708d82c421614db',
   extensoes: ['.go'],
   // vendor já é uma pasta genérica do núcleo; testdata não é ignorada no inventário, só fora da mutação.
   pastasIgnoradas: [],

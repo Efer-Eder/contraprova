@@ -32,7 +32,7 @@ npx --yes github:Efer-Eder/contraprova check
 
 `init` (ou `iniciar`) investiga o projeto sem executar nada dele e grava `contraprova.json` com o comando de teste e os limites. Continue desenvolvendo com o seu agente e, depois de cada mudança, rode `check` (ou `verificar`). A partir de um clone deste repositório, o equivalente é `node motor/bin/contraprova.js check <pasta-do-projeto>`, e `--ajuda` mostra todas as opções.
 
-Não existe pacote no npm: esse comando baixa o código deste repositório e o executa na sua máquina. Leia antes de rodar. Também não há isolamento: o código do projeto analisado roda com as suas permissões. Não rode em projeto em que você não confia.
+Não existe pacote no npm: esse comando baixa o código deste repositório e o executa na sua máquina. Leia antes de rodar. Por padrão não há isolamento: o código do projeto analisado roda com as suas permissões. Com `--isolamento conteiner` ele roda num contêiner Docker ou Podman, sobre uma cópia, sem rede (contêiner não é máquina virtual: reduz o risco, não é garantia; veja o [motor/README.md](motor/README.md)). Não rode em projeto em que você não confia.
 
 Comandos, códigos de saída, relatórios e limites completos em [motor/README.md](motor/README.md).
 
@@ -59,7 +59,7 @@ A decisão "aprovado" vale para o que foi executado: significa que, no que rodou
 - detecção de referências a funções, bibliotecas e APIs que não existem;
 - detecção de inconsistência entre documentação e código;
 - auditoria de mocks que escondem problemas de integração;
-- exceção autorizada, isolamento e modo protegido;
+- exceção autorizada e modo protegido;
 - integração por MCP e por hooks.
 
 O [ROADMAP.md](ROADMAP.md) ordena essas entregas, e o estado de cada uma das 25 responsabilidades da ferramenta está em [docs/produto.md](docs/produto.md). O Contraprova não promete eliminar todos os bugs nem impedir todas as alucinações: reduz a dependência da confiança cega nos agentes, e a aprovação se apoia em evidência real, não na opinião de um modelo. O motor atual não usa nenhum modelo de IA.
@@ -101,7 +101,7 @@ O projeto nasceu com o nome de trabalho VibeGuard e passou a se chamar Contrapro
 
 ## Segurança
 
-Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md). Lembre que a CLI executa o código do projeto analisado sem isolamento.
+Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md). Lembre que, por padrão, a CLI executa o código do projeto analisado sem isolamento (há o modo `--isolamento conteiner`, que não é máquina virtual).
 
 ## Licença
 

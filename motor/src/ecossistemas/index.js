@@ -59,6 +59,7 @@ export { generico as GENERICO, reconhecerPeloNome, mascarar };
  * @property {(origem: string, copia: string) => string[]} [prepararCopia] Liga à cópia da prova o que ela precisa do projeto original; devolve as ligações criadas (links), que são removidas antes de apagar a cópia.
  * @property {string[]} [limitesDosSinais] Limites da busca de sinais neste ecossistema, para o relatório.
  * @property {(saida: string, comando: string) => string|null} [ferramentaAusente] Nome da ferramenta de teste ausente, se a saída mostra isso.
+ * @property {string} [imagemDeConteiner] Imagem oficial, fixada por digest, em que o modo --isolamento conteiner roda este ecossistema. O motor nunca a baixa.
  * @property {{permitidas: string[], definidas: Object<string,string>, removidas: string[]}} [ambiente] Variáveis de ambiente que o ecossistema pede para repassar, fixar ou remover.
  */
 
@@ -92,6 +93,7 @@ const CAMPOS_OPCIONAIS = {
   excluirDosSinais: 'function',
   ferramentaAusente: 'function',
   ambiente: 'object',
+  imagemDeConteiner: 'string',
 };
 const CAPACIDADES = ['inventario', 'execucao', 'prova', 'validacaoDeSintaxe', 'sinais', 'comparacao'];
 

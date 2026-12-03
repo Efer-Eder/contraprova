@@ -39,6 +39,8 @@ const EXTENSOES_COM_VERIFICACAO = ['.js', '.mjs', '.cjs'];
 const node = {
   id: 'node',
   nome: 'Node.js',
+  // Imagem oficial node:22-bookworm-slim, lida em 2026-12-03 no Docker Hub. Só o digest: com tag e digest o Docker não a acha localmente.
+  imagemDeConteiner: 'node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb',
   extensoes: EXTENSOES,
   pastasIgnoradas: ['node_modules', '.next', '.nuxt', '.svelte-kit', '.turbo', '.output', '.parcel-cache'],
   fichasDeTeste: (deteccao) => [

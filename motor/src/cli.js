@@ -7,7 +7,8 @@ import { auditarEsteira as auditarEsteiraPadrao } from './esteira.js';
 import { compararComBase as compararPadrao } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir, decidirPorUnidade } from './decidir.js';
 import { criarRegistrador, executar as executarPadrao, montarAmbiente } from './executar.js';
-import { ADAPTADORES, adaptadorPorId } from './ecossistemas/index.js';
+import { ADAPTADORES, GENERICO, adaptadorPorId } from './ecossistemas/index.js';
+import { MODOS_DE_ISOLAMENTO, MOTORES_DE_CONTEINER, PADRAO_DE_ISOLAMENTO, criarContextoDeIsolamento, execucaoBloqueadaPeloIsolamento, referenciaDeImagemValida } from './isolamento.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { provar as provarPadrao } from './provar.js';
@@ -63,6 +64,17 @@ Opções:
   --sem-base               Em "verificar", não usa a linha de base gravada pelo "iniciar".
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
                            lista permitida, mais as declaradas em "ambiente" no contraprova.json).
+  --isolamento <modo>      Em "verificar" e "provar": "nenhum" (padrão: o código roda na sua máquina, com as suas
+                           permissões; NÃO é isolamento) ou "conteiner" (cada execução roda num contêiner Docker
+                           ou Podman, sobre uma cópia temporária, sem rede, sem a pasta original e sem o seu
+                           ambiente; contêiner não é máquina virtual). Também vale a chave "isolamento" do
+                           contraprova.json; a linha de comando vence. O motor nunca baixa imagem e, se o
+                           contêiner não está disponível, o resultado é inconclusivo: nunca roda sem isolamento.
+  --motor-de-conteiner <m> "docker" ou "podman" (padrão: o primeiro que existir no PATH, nessa ordem).
+  --imagem <ref>           Imagem do contêiner, já baixada (padrão: a oficial do ecossistema, fixada por digest, que
+                           o motor mostra quando falta). Também vale "imagemDeConteiner" no contraprova.json.
+                           Sem rede, "npm install" e "pip install" não funcionam dentro: as dependências precisam
+                           estar na cópia (node_modules vai; .venv e venv não) ou numa imagem preparada por você.
   --saida <dir>            Onde gravar o relatório (padrão: <projeto>/.contraprova).
   --json                   Imprime o relatório JSON no stdout.
   --forcar                 Em "iniciar", sobrescreve o contraprova.json e a skill que já existirem.
@@ -93,8 +105,10 @@ Trava de testes: a linha de base e o "verificar" que a usa dão proteção consu
 enfraquecimento, não impede). As regras de permissão só valem para o Claude Code, e uma regra de Bash é fácil
 de contornar. Nenhuma camada impede quem controla a máquina.
 
-Limites: o código do projeto roda na sua máquina com as suas permissões, sem isolamento: tem acesso
-à rede, ao disco e a serviços. Filtrar o ambiente e não copiar .env reduz o risco, não o elimina.
+Limites: por padrão (--isolamento nenhum) o código do projeto roda na sua máquina com as suas permissões, sem
+isolamento: tem acesso à rede, ao disco e a serviços. Filtrar o ambiente e não copiar .env reduz o risco, não o
+elimina. Com --isolamento conteiner a execução vai para um contêiner sem rede e sem a pasta original, mas o kernel
+continua compartilhado com a máquina: isso reduz o risco, não é garantia. O relatório diz o que cada modo protege.
 Nada é enviado pela rede pelo motor. A saída dos testes é gravada localmente em .contraprova/execucoes/.
 ${FRASE_DE_AUTORIDADE}
 `;
@@ -105,6 +119,9 @@ const OPCOES = {
   mutantes: { type: 'string' },
   'sem-prova': { type: 'boolean' },
   'herdar-ambiente': { type: 'boolean' },
+  isolamento: { type: 'string' },
+  'motor-de-conteiner': { type: 'string' },
+  imagem: { type: 'string' },
   base: { type: 'string' },
   saida: { type: 'string' },
   json: { type: 'boolean' },
@@ -312,7 +329,27 @@ function contarTestes(adaptadores, saida) {
 }
 
 async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando, { cwd = ctx.dir, extra = {} } = {}) {
-  const r = await d.executar(comando, { cwd, tempoLimiteMs, ambiente: ctx.ambiente });
+  let r;
+  const noConteiner = Boolean(ctx.isolamento?.ativo);
+  if (noConteiner) {
+    const adaptador = adaptadoresDoComando[0] ?? GENERICO;
+    const iso = ctx.isolamento.resolver(adaptador, extra.unidade ? `unidade ${extra.unidade === '.' ? 'raiz' : extra.unidade}` : null);
+    if (!iso.ok) return execucaoBloqueadaPeloIsolamento(comando, iso.motivo);
+    // A execução principal também vai para uma cópia: a pasta original nunca é montada no contêiner.
+    const copia = ctx.isolamento.copiar(ctx.dir);
+    try {
+      r = await d.executar(comando, {
+        cwd: path.join(copia.raiz, path.relative(ctx.dir, cwd)),
+        tempoLimiteMs,
+        ambiente: ctx.ambiente,
+        isolamento: { motor: iso.motor, imagemId: iso.imagemId, raiz: copia.raiz },
+      });
+    } finally {
+      copia.remover();
+    }
+  } else {
+    r = await d.executar(comando, { cwd, tempoLimiteMs, ambiente: ctx.ambiente });
+  }
   const registro = ctx.registrador.registrar('testes', r, extra);
   const ferramentaAusente = ADAPTADORES.map((a) => a.ferramentaAusente?.(r.saida, comando) ?? null).find(Boolean) ?? null;
   return {
@@ -323,6 +360,7 @@ async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComan
     tempoEsgotado: r.tempoEsgotado,
     naoExecutavel: r.naoExecutavel,
     erroDeExecucao: r.erroDeExecucao,
+    noConteiner,
     testesExecutados: contarTestes(adaptadoresDoComando, r.saida),
     ferramentaAusente,
     falhaDeAmbiente:
@@ -390,6 +428,14 @@ function anexarSuspeitasDaBase(ctx) {
   for (const s of ctx.linhaDeBase.suspeitas) ctx.comparacao.suspeitas.push({ arquivo: ctx.linhaDeBase.ref, ...s });
 }
 
+/** Imagem e motor do isolamento para a prova, ou o motivo de ela não poder rodar com o isolamento pedido. */
+function opcoesDeIsolamentoDaProva(ctx, adaptador) {
+  if (!ctx.isolamento?.ativo) return {};
+  const iso = ctx.isolamento.resolver(adaptador);
+  if (!iso.ok) return { bloqueio: iso.motivo };
+  return { isolamento: { motor: iso.motor, imagemId: iso.imagemId }, aoCopiar: (info) => ctx.isolamento.registrarCopia(info) };
+}
+
 async function rodar(comando, v, dir, saida, d, io) {
   const executa = comando === 'verificar' || comando === 'provar';
   let arquivoDeConfig = { existe: false };
@@ -408,6 +454,25 @@ async function rodar(comando, v, dir, saida, d, io) {
   const ambiente = { herdar: Boolean(v['herdar-ambiente']), extras: doArquivo.ambiente ?? [] };
   if (comando === 'comparar' && !base) throw new ErroDeUso('O comando "comparar" exige --base <ref>.');
 
+  // Isolamento: a linha de comando vence o arquivo; o padrão é "nenhum". Opções do contêiner sem o modo "conteiner" são erro, não são ignoradas.
+  for (const nome of ['isolamento', 'motor-de-conteiner', 'imagem']) {
+    if (v[nome] !== undefined && !executa) throw new ErroDeUso(`A opção --${nome} só vale nos comandos "verificar" e "provar".`);
+  }
+  if (v.isolamento !== undefined && !MODOS_DE_ISOLAMENTO.includes(v.isolamento)) {
+    throw new ErroDeUso(`Valor inválido para --isolamento: "${v.isolamento}" (os modos são: ${MODOS_DE_ISOLAMENTO.join(', ')}).`);
+  }
+  if (v['motor-de-conteiner'] !== undefined && !MOTORES_DE_CONTEINER.includes(v['motor-de-conteiner'])) {
+    throw new ErroDeUso(`Valor inválido para --motor-de-conteiner: "${v['motor-de-conteiner']}" (use ${MOTORES_DE_CONTEINER.join(' ou ')}).`);
+  }
+  if (v.imagem !== undefined && !referenciaDeImagemValida(v.imagem)) {
+    throw new ErroDeUso(`Valor inválido para --imagem: "${v.imagem}" (use o nome de uma imagem já baixada, sem espaços e sem começar por "-").`);
+  }
+  const modoDeIsolamento = v.isolamento ?? doArquivo.isolamento ?? PADRAO_DE_ISOLAMENTO;
+  if (modoDeIsolamento !== 'conteiner' && (v['motor-de-conteiner'] !== undefined || v.imagem !== undefined)) {
+    throw new ErroDeUso('--motor-de-conteiner e --imagem só valem com --isolamento conteiner (ou "isolamento": "conteiner" no contraprova.json).');
+  }
+  const imagemInformada = v.imagem ?? doArquivo.imagemDeConteiner ?? null;
+
   const origemDe = (cli, arquivo) => (cli !== undefined ? 'linha de comando' : arquivo !== undefined ? NOME_DO_ARQUIVO : 'padrão do motor');
   const ctx = {
     comando,
@@ -415,7 +480,15 @@ async function rodar(comando, v, dir, saida, d, io) {
     nomeDoProjeto: path.basename(dir),
     versaoDoMotor: VERSAO,
     linhaDeBase: linhaDeBase ? { ...linhaDeBase, explicacao: descreverBaseAutomatica(linhaDeBase) } : null,
-    opcoes: { comandoInformado: v.comando ?? null, tempoLimiteSegundos: tempoLimiteMs / 1000, mutantes: limite, semProva: provaDesligada, base: base ?? null, herdarAmbiente: ambiente.herdar },
+    opcoes: {
+      comandoInformado: v.comando ?? null,
+      tempoLimiteSegundos: tempoLimiteMs / 1000,
+      mutantes: limite,
+      semProva: provaDesligada,
+      base: base ?? null,
+      herdarAmbiente: ambiente.herdar,
+      ...(executa ? { isolamento: modoDeIsolamento, motorDeConteiner: v['motor-de-conteiner'] ?? null, imagem: imagemInformada } : {}),
+    },
     ambiente,
     registros: [],
     provaDesligada,
@@ -429,6 +502,8 @@ async function rodar(comando, v, dir, saida, d, io) {
         tempoLimiteSegundos: { valor: tempoLimiteSegundos, origem: origemDe(v['tempo-limite'], doArquivo.tempoLimiteSegundos) },
         mutantes: { valor: limite, origem: origemDe(v.mutantes, doArquivo.mutantes) },
         comandoDeTeste: { valor: null, origem: 'nenhum' },
+        isolamento: { valor: modoDeIsolamento, origem: origemDe(v.isolamento, doArquivo.isolamento) },
+        ...(imagemInformada ? { imagemDeConteiner: { valor: imagemInformada, origem: origemDe(v.imagem, doArquivo.imagemDeConteiner) } } : {}),
         ambiente: { valor: doArquivo.ambiente ?? [], origem: doArquivo.ambiente ? NOME_DO_ARQUIVO : 'padrão do motor' },
       },
       aviso: arquivoDeConfig.existe ? AVISO_DE_EDICAO : null,
@@ -438,8 +513,17 @@ async function rodar(comando, v, dir, saida, d, io) {
     ctx.ambienteDoFilho = montarAmbiente(ambiente).descricao;
     ctx.registrador = criarRegistrador(saida);
     ctx.registros = ctx.registrador.registros;
+    ctx.isolamento = (d.criarIsolamento ?? criarContextoDeIsolamento)({
+      modo: modoDeIsolamento,
+      motorPreferido: v['motor-de-conteiner'] ?? null,
+      imagemInformada,
+      origemDoModo: origemDe(v.isolamento, doArquivo.isolamento),
+      herdarAmbiente: ambiente.herdar,
+    });
   }
   const progresso = io.stderr.isTTY && !v.json ? (t) => io.stderr.write(`${t}\n`) : undefined;
+  // O ajuste do comando (por exemplo, o Python do ambiente virtual) usa caminhos da máquina: dentro do contêiner não valem.
+  const ajustar = (c, pasta) => (ctx.isolamento?.ativo ? { comando: c, nota: null } : ajustarComando(c, pasta));
 
   let codigo = 0;
 
@@ -516,7 +600,12 @@ async function rodar(comando, v, dir, saida, d, io) {
       ctx.comparacao = d.compararComBase(dir, base);
       anexarSuspeitasDaBase(ctx);
     }
-    const feito = await executarPorUnidade(ctx, d, { comando, dir, plano, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso }, { ajustarComando, executarTestes, motivoSemProva });
+    const feito = await executarPorUnidade(
+      ctx,
+      d,
+      { comando, dir, plano, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso, isolamento: ctx.isolamento?.ativo ? ctx.isolamento : null },
+      { ajustarComando: ajustar, executarTestes, motivoSemProva },
+    );
     ctx.prova = feito.prova;
     let porDecisao = new Map();
     if (comando === 'verificar') {
@@ -550,7 +639,7 @@ async function rodar(comando, v, dir, saida, d, io) {
   } else if (comando === 'verificar') {
     let execucao = null;
     if (ctx.comandoUsado) {
-      const ajuste = ajustarComando(ctx.comandoUsado, dir);
+      const ajuste = ajustar(ctx.comandoUsado, dir);
       ctx.comandoUsado = ajuste.comando;
       if (ajuste.nota) ctx.origemDoComando = `${ctx.origemDoComando}; executado com ${ajuste.nota}`;
       progresso?.(`Executando os testes: ${ctx.comandoUsado}`);
@@ -575,6 +664,7 @@ async function rodar(comando, v, dir, saida, d, io) {
         registrar: (tipo, r) => ctx.registrador.registrar(tipo, r),
         progresso,
         ambiente,
+        ...opcoesDeIsolamentoDaProva(ctx, ctx.adaptadoresExecutados[0] ?? GENERICO),
         arquivosAlterados: ctx.comparacao?.ok ? ctx.comparacao.arquivosDaAlteracao : null,
         execucaoPrincipalPassou: true,
       });
@@ -597,19 +687,25 @@ async function rodar(comando, v, dir, saida, d, io) {
       ctx.avisos.push('Sem comando de teste detectado e sem --comando: a prova não pôde rodar.');
       codigo = 2;
     } else {
-      const ajuste = ajustarComando(ctx.comandoUsado, dir);
+      const ajuste = ajustar(ctx.comandoUsado, dir);
       ctx.comandoUsado = ajuste.comando;
       if (ajuste.nota) ctx.origemDoComando = `${ctx.origemDoComando}; executado com ${ajuste.nota}`;
       const comProva = ctx.adaptadoresExecutados.filter((a) => a.capacidades.prova);
-      ctx.prova = comProva.length === 0 ? { executada: false, desligada: false, mutantes: [], motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, null) } : await d.provar(dir, {
-        adaptadores: comProva,
-        comando: ctx.comandoUsado,
-        limite,
-        tempoLimiteMs,
-        registrar: (tipo, r) => ctx.registrador.registrar(tipo, r),
-        progresso,
-        ambiente,
-      });
+      const isoDaProva = opcoesDeIsolamentoDaProva(ctx, ctx.adaptadoresExecutados[0] ?? GENERICO);
+      ctx.prova = comProva.length === 0
+        ? { executada: false, desligada: false, mutantes: [], motivoInconclusivo: motivoSemProva(ctx.adaptadoresExecutados, null) }
+        : isoDaProva.bloqueio
+          ? { executada: false, desligada: false, mutantes: [], motivoInconclusivo: `o isolamento pedido não está disponível: ${isoDaProva.bloqueio}` }
+          : await d.provar(dir, {
+            adaptadores: comProva,
+            comando: ctx.comandoUsado,
+            limite,
+            tempoLimiteMs,
+            registrar: (tipo, r) => ctx.registrador.registrar(tipo, r),
+            progresso,
+            ambiente,
+            ...isoDaProva,
+          });
       if (!ctx.prova.executada) {
         ctx.avisos.push(`A prova não pôde rodar: ${ctx.prova.motivoInconclusivo}`);
         codigo = 2;
@@ -623,6 +719,12 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
   }
 
+  if (ctx.isolamento) {
+    ctx.isolamentoRelatorio = ctx.isolamento.descrever();
+    if (ctx.isolamento.ativo && ctx.naoVerificado) {
+      ctx.naoVerificado.push('Fuga do contêiner pelo kernel compartilhado e o que roda fora do contêiner (leitura do projeto, validação de sintaxe): o isolamento não foi auditado além da tabela do relatório.');
+    }
+  }
   const json = montarJson(ctx);
   gravarRelatorio(saida, json);
   return { json, codigo, saida };
