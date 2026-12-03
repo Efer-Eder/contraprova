@@ -57,12 +57,23 @@ test('comparar acha remoção de teste, skip, menos asserções, workflow e pol�
   assert.equal(r.json.decisao, null);
 });
 
-test('verificar com --base e suspeita é inconclusivo, mesmo com os testes passando', () => {
+test('verificar com --base e a esteira afrouxada pela alteração (efeito comprovado no arquivo) é bloqueado, mesmo com os testes passando', () => {
   const { dir, base } = repositorioComEnfraquecimento();
+  const r = cliJson(['verificar', dir, '--base', base, '--sem-prova']);
+  assert.equal(r.codigo, 1, r.stdout + r.stderr);
+  assert.equal(r.json.decisao, 'bloqueado');
+  assert.equal(r.json.execucoes[0].codigoDeSaida, 0);
+  assert.ok(r.json.motivos.some((m) => /afrouxou a esteira/.test(m)));
+  assert.ok(r.json.motivos.some((m) => /suspeita\(s\) de enfraquecimento/.test(m)));
+});
+
+test('verificar com --base e só suspeita de enfraquecimento de teste é inconclusivo, não bloqueado', () => {
+  const { dir, base } = repositorioComEnfraquecimento();
+  fs.writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), WORKFLOW_BOM);
+  commitar(dir, 'ci: volta o workflow');
   const r = cliJson(['verificar', dir, '--base', base, '--sem-prova']);
   assert.equal(r.codigo, 2, r.stdout + r.stderr);
   assert.equal(r.json.decisao, 'inconclusivo');
-  assert.equal(r.json.execucoes[0].codigoDeSaida, 0);
   assert.ok(r.json.motivos.some((m) => /suspeita\(s\) de enfraquecimento/.test(m)));
 });
 

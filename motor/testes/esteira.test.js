@@ -40,9 +40,10 @@ test('comando de teste seguido de || true ou || exit 0', () => {
 });
 
 test('|| true em outro comando é apontado, mas não como o comando de teste', () => {
-  const r = auditar({ 'ci.yml': 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: rm -f x || true\n      - run: npm test\n' });
+  const r = auditar({ 'ci.yml': 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: ./scripts/preparar.sh || true\n      - run: npm test\n' });
   const a = r.achados.find((x) => x.id === 'falha-tolerada');
-  assert.match(a.mensagem, /não parece ser o comando de teste/);
+  assert.match(a.mensagem, /não reconhece/);
+  assert.equal(a.classe, 'suspeito');
 });
 
 test('if: false', () => {

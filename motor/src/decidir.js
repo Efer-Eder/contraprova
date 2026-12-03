@@ -1,6 +1,7 @@
 import { REGRAS_SEM_PROVA_DA_ALTERACAO, ehMutanteValido, resumirMutantes } from './provar.js';
 import { adaptadorPorId, GENERICO } from './ecossistemas/index.js';
 import { rotuloDaUnidade } from './unidades.js';
+import { suspeitasContadas } from './comparar.js';
 
 export const NIVEL_DE_AUTORIDADE = 'consultivo local';
 export const FRASE_DE_AUTORIDADE = 'Nível de autoridade: consultivo local. Este resultado recomenda, não impede.';
@@ -9,7 +10,7 @@ export const FRASE_DE_APROVADO =
 
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
-  versao: 4,
+  versao: 5,
   natureza:
     'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste (único ou por unidade), tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
   regras: [
@@ -32,7 +33,7 @@ export const POLITICA_PADRAO = {
       'Unidade sem código-fonte próprio é ignorada e declarada no relatório. Com um comando único (--comando ou contraprova.json), as unidades não são executadas separadamente e o relatório diz isso.',
     'verificações independentes (comando "verificar"): critério de aceitação executável do contraprova.json que falha bloqueia; critério que não pôde rodar, suspeita (dependência importada e não declarada, import relativo para arquivo inexistente, pacote que o registro do npm diz não existir, go build que não compila, sinal de implementação simulada em arquivo com defeito sobrevivente ou sem teste, dado fixado), gerador de testes pedido que não produziu testes executáveis e testes gerados que falharam deixam inconclusivo; divergência de documentação, dependência não instalada e import Python não resolvido são observação e não mudam a decisão; testes gerados nunca aprovam nem bloqueiam.',
     'exceção autorizada: não implementada nesta versão.',
-    'Os achados da esteira não alteram a decisão nesta versão: são informados à parte.',
+    'esteira de publicação (comandos "verificar"): cada achado tem uma classe. Comprovado (o efeito está escrito no arquivo, por exemplo o job de teste com continue-on-error: true ou o comando de teste seguido de "|| true") e introduzido pela alteração (existe agora e não existia na base) bloqueia; comprovado que já existia na base, ou sem base para saber, deixa inconclusivo; suspeito e inconclusivo (âncoras de YAML, workflow reutilizável de outro repositório) deixam inconclusivo; informativo e legítimo não mudam a decisão. Uma alteração de workflow que não mexe em gatilho, comando de teste, condição nem tolerância a falha é só informativa.',
   ],
 };
 
@@ -50,14 +51,46 @@ function avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado 
     if (!comparacao || !comparacao.ok) {
       inconclusivos.push(`A comparação com a base "${base}" não pôde ser feita: ${comparacao?.erro ?? 'motivo não registrado'}`);
       naoVerificado.push(`Comparação com a base "${base}": não foi feita.`);
-    } else if (comparacao.suspeitas.length > 0) {
+    } else if (suspeitasContadas(comparacao).length > 0) {
       inconclusivos.push(
-        `A comparação com a base "${base}" encontrou ${comparacao.suspeitas.length} suspeita(s) de enfraquecimento de testes (suspeita não é condenação).`,
+        `A comparação com a base "${base}" encontrou ${suspeitasContadas(comparacao).length} suspeita(s) de enfraquecimento de testes (suspeita não é condenação).`,
       );
     }
   } else {
     naoVerificado.push('Enfraquecimento de testes em relação a uma versão anterior: sem --base, a comparação não foi feita.');
   }
+}
+
+/**
+ * A esteira de publicação classificada. Comprovado e introduzido pela alteração bloqueia; comprovado que já existia (ou sem base
+ * para saber), suspeito e inconclusivo deixam inconclusivo; informativo e legítimo só informam. Devolve se algo bloqueia.
+ */
+function avaliarEsteira(esteira, { inconclusivos, motivos, naoVerificado }) {
+  if (!esteira) return { bloqueado: false };
+  const achados = esteira.achados ?? [];
+  const mostrar = (a) => `${a.arquivo ? `${a.arquivo}${a.linha ? `:${a.linha}` : ''}: ` : ''}${a.mensagem}`;
+  const introduzidos = achados.filter((a) => a.classe === 'comprovado' && a.introduzido === true);
+  const preexistentes = achados.filter((a) => a.classe === 'comprovado' && a.introduzido === false);
+  const semBase = achados.filter((a) => a.classe === 'comprovado' && a.introduzido === null);
+  const suspeitos = achados.filter((a) => a.classe === 'suspeito');
+  const ilegiveis = achados.filter((a) => a.classe === 'inconclusivo');
+  if (introduzidos.length > 0) {
+    motivos.push(`A alteração afrouxou a esteira de publicação, e o efeito está escrito nos arquivos (${introduzidos.length}): ${introduzidos.slice(0, 3).map(mostrar).join(' | ')}`);
+  }
+  if (preexistentes.length > 0) {
+    inconclusivos.push(`A esteira tem ${preexistentes.length} problema(s) comprovado(s) que já existiam na base (não foram introduzidos por esta alteração, mas a esteira não protege): ${preexistentes.slice(0, 3).map(mostrar).join(' | ')}`);
+  }
+  if (semBase.length > 0) {
+    inconclusivos.push(`A esteira tem ${semBase.length} problema(s) comprovado(s) e não há base para saber se esta alteração os introduziu: ${semBase.slice(0, 3).map(mostrar).join(' | ')}`);
+  }
+  if (suspeitos.length > 0) {
+    inconclusivos.push(`A esteira tem ${suspeitos.length} achado(s) suspeito(s), que podem afrouxar a verificação (suspeita não é condenação): ${suspeitos.slice(0, 3).map(mostrar).join(' | ')}`);
+  }
+  if (ilegiveis.length > 0) {
+    inconclusivos.push(`A esteira tem ${ilegiveis.length} trecho(s) que o motor não conseguiu ler (falta de medição): ${ilegiveis.slice(0, 3).map(mostrar).join(' | ')}`);
+  }
+  naoVerificado.push('A esteira foi lida como texto, sem interpretar YAML: o motor não sabe se ela de fato roda, nem as regras de proteção do repositório.');
+  return { bloqueado: introduzidos.length > 0 };
 }
 
 /**
@@ -121,7 +154,7 @@ const TEXTO_DA_ORIGEM = {
  * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
  * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento, ignorarComparacao = false, independentes = null }) {
+export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento, ignorarComparacao = false, independentes = null, esteira = null }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
@@ -232,6 +265,7 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
 
   if (!ignorarComparacao) avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado });
   const independente = avaliarIndependentes(independentes, { inconclusivos, motivos, naoVerificado });
+  const daEsteira = avaliarEsteira(esteira, { inconclusivos, motivos, naoVerificado });
 
   naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
   if (ecossistemas?.genericoUsado) {
@@ -251,7 +285,7 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
   }
 
   let decisao;
-  if (falhou || independente.bloqueado) {
+  if (falhou || independente.bloqueado || daEsteira.bloqueado) {
     decisao = 'bloqueado';
     if (inconclusivos.length > 0) motivos.push(...inconclusivos.map((m) => `Além disso: ${m}`));
   } else if (inconclusivos.length > 0) {
@@ -401,7 +435,7 @@ function decisaoSemAdaptador(u) {
  * @param {object} p
  * @param {Array<object>} p.unidades As unidades de execução do plano, já com "execucao" e "prova" (null se não rodaram) e "comando".
  */
-export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, origemDoOrcamento, reconhecidosPeloNome = [], independentes = null }) {
+export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, origemDoOrcamento, reconhecidosPeloNome = [], independentes = null, esteira = null }) {
   const rotulo = rotuloDaUnidade;
   const executadas = unidades.filter((u) => u.executar);
   const ignoradas = unidades.filter((u) => !u.executar);
@@ -454,9 +488,10 @@ export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, 
   avaliarComparacao({ comparacao, base }, { inconclusivos: globais, naoVerificado });
   const motivosGlobais = [];
   const independente = avaliarIndependentes(independentes, { inconclusivos: globais, motivos: motivosGlobais, naoVerificado });
+  const daEsteira = avaliarEsteira(esteira, { inconclusivos: globais, motivos: motivosGlobais, naoVerificado });
   const bloqueadas = porUnidade.filter((p) => p.decisao === 'bloqueado');
   let decisao;
-  if (bloqueadas.length > 0 || independente.bloqueado) {
+  if (bloqueadas.length > 0 || independente.bloqueado || daEsteira.bloqueado) {
     decisao = 'bloqueado';
     if (bloqueadas.length > 0) motivos.unshift(`${bloqueadas.length} de ${executadas.length} unidade(s) bloqueada(s): ${bloqueadas.map((p) => rotulo(p.unidade)).join(', ')}.`);
     motivos.unshift(...motivosGlobais);

@@ -4,6 +4,7 @@ import { NOME_DO_ARQUIVO, enfraquecimentos, validarConfiguracao } from './config
 import { analisarArquivo, investigar } from './investigar.js';
 import { ehArquivoDeTeste, lerTexto } from './util.js';
 import { ehArquivoDoContraprova } from './base.js';
+import { classificarAlteracaoDeWorkflow, criarDetectorDeTeste } from './esteira.js';
 
 const NOMES_DE_POLITICA = new Set([
   NOME_DO_ARQUIVO,
@@ -20,6 +21,14 @@ function ehPolitica(rel) {
 
 function ehWorkflow(rel) {
   return /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(rel);
+}
+
+/** Classes de suspeita que não pesam na decisão: a mudança foi lida e não afrouxa nada por si só. */
+const CLASSES_SEM_PESO = new Set(['informativo', 'legitimo']);
+
+/** As suspeitas que contam para a decisão (as informativas ficam listadas, mas não pesam). */
+export function suspeitasContadas(comparacao) {
+  return (comparacao?.suspeitas ?? []).filter((s) => !CLASSES_SEM_PESO.has(s.classe));
 }
 
 function linhasDoDiff(dir, base, rel) {
@@ -145,15 +154,24 @@ export function compararComBase(dir, base) {
   const linhas = linhasAlteradasDesde(dir, base);
   const suspeitas = [];
   const add = (tipo, arquivo, descricao, evidencia) => suspeitas.push({ tipo, arquivo, descricao, evidencia });
-  let comandoDetectado;
-  const detectado = () => {
-    if (comandoDetectado === undefined) comandoDetectado = investigar(dir).comandoDeTeste?.comando ?? null;
-    return comandoDetectado;
+  let investigacaoDoProjeto;
+  const investigacao = () => {
+    investigacaoDoProjeto ??= investigar(dir);
+    return investigacaoDoProjeto;
   };
+  const detectado = () => investigacao().comandoDeTeste?.comando ?? null;
 
   for (const m of mudancas) {
     if (ehWorkflow(m.novo) || ehWorkflow(m.antigo)) {
-      add('workflow-alterado', m.novo, 'Um workflow da esteira foi alterado em relação à base.', linhasDoDiff(dir, base, m.novo));
+      const c = classificarAlteracaoDeWorkflow({
+        dir,
+        base,
+        antigo: ehWorkflow(m.antigo) && m.status !== 'A' ? m.antigo : null,
+        novo: m.status === 'D' ? null : m.novo,
+        ehLinhaDeTeste: criarDetectorDeTeste(investigacao()),
+      });
+      add('workflow-alterado', m.novo, 'Um workflow da esteira foi alterado em relação à base.', linhasDoDiff(dir, base, m.status === 'D' ? m.antigo : m.novo));
+      Object.assign(suspeitas[suspeitas.length - 1], { classe: c.classe, motivoDaClasse: c.motivo });
     }
     if (ehPolitica(m.novo) || ehPolitica(m.antigo)) {
       const achados = analisarConfiguracao(dir, base, m, detectado);
@@ -210,6 +228,7 @@ export function compararComBase(dir, base) {
     limites: [
       'Arquivos novos não rastreados entram na alteração (todas as linhas), mas não passam pela análise de enfraquecimento de testes, que compara versões.',
       'Uma alteração legítima de teste pode gerar suspeita; quem decide é uma pessoa.',
+      'Uma alteração de workflow só pesa na decisão quando mexe no gatilho, no comando de teste, em condição ou em tolerância a falha, ou quando não pôde ser lida; as demais ficam listadas como informativas.',
     ],
   };
 }

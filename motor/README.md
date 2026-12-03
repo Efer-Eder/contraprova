@@ -32,7 +32,7 @@ Verificado em 2026-11-28, no Windows 11 com Node 24, a partir da branch principa
 | `investigar` | Lê o projeto sem executar nada dele. Mostra o ecossistema, o comando de teste, o inventário de testes, os testes ignorados, os arquivos de teste sem asserção reconhecível, os workflows e os sinais de implementação incompleta ou simulada. Tudo isso são observações estáticas, rotuladas como não executadas. |
 | `verificar` (sinônimo `check`) | Faz `investigar`, executa o comando de teste, faz a prova de eficácia, audita a esteira e, com `--base`, compara com uma versão anterior. Emite a decisão. |
 | `provar` | Só a prova de eficácia. Não emite decisão. |
-| `esteira` | Lê `.github/workflows` como texto e aponta o que pode fazer falhas passarem. Não emite decisão. |
+| `esteira` | Lê `.github/workflows` como texto e classifica cada achado em comprovado, suspeito, informativo, legítimo ou inconclusivo (com `--base`, diz se foi a alteração que o introduziu). Não emite decisão. |
 | `comparar --base <ref>` | Procura enfraquecimento de testes com `git diff` entre `<ref>` e a árvore de trabalho. Não emite decisão. |
 
 Opções: `--comando "<cmd>"`, `--tempo-limite <segundos>` (padrão 600), `--mutantes <n>` (padrão 10), `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--isolamento <nenhum|conteiner>`, `--motor-de-conteiner <docker|podman>`, `--imagem <referência>` (as três últimas só em `verificar` e `provar`; veja "Isolamento por contêiner"), `--saida <pasta>`, `--json`, `--ajuda`, `--versao`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude` e `--sem-instrucoes`. Só no `verificar`: `--sem-base`, `--projeto-inteiro`, `--gerador "<comando>"` e `--consultar-registro` (veja "Verificações independentes"). Só no `aceitar`: `--sim`.
@@ -154,6 +154,24 @@ A política é fixa e está no código (`motor/src/decidir.js`). Não há nota n
 **Escopo da decisão.** O relatório diz a que a decisão se refere: `escopo.tipo` é `alteracao` (com base, os defeitos caem só nas linhas alteradas em relação a ela), `alteracao-sem-prova` (a alteração não tem código para provar; inconclusivo), `projeto-inteiro-amostra` (sem base: uma amostra de defeitos simples escolhidos por regra fixa, não o projeto inteiro) ou `projeto-por-unidade` (várias unidades, cada uma com a própria amostra). Veja "Base e foco na alteração".
 
 A decisão "exceção autorizada" do manifesto NÃO está implementada. Um erro interno do motor resulta sempre em inconclusivo. `investigar` e `esteira` saem com 0 e não emitem decisão. "Aprovado" vale só para o que foi executado.
+
+## Esteira de publicação classificada
+
+O `esteira` e o `verificar` leem `.github/workflows` como texto (sem interpretar YAML: jobs e passos são achados pela indentação) e dão a cada achado uma **classe**:
+
+| Classe | Significa | Efeito na decisão do `verificar` |
+|---|---|---|
+| `comprovado` | O efeito está escrito no arquivo: `continue-on-error: true` no job ou passo que executa o comando de teste, o comando de teste seguido de `\|\| true` ou `\|\| exit 0`, `if: false` no job ou passo de teste, ou o teste retirado da esteira em relação à base. | **Introduzido pela alteração** (existe agora e não existia na base): **bloqueado**. Já existia na base, ou não há base para saber: inconclusivo, com o motivo. |
+| `suspeito` | Pode afrouxar, mas depende de contexto que o motor não lê: job que parece de teste (pelo nome) ou tem comandos desconhecidos com `continue-on-error`, `\|\| true` num comando que o motor não reconhece, gatilho `pull_request` retirado, teste movido para outro workflow. | Inconclusivo. |
+| `inconclusivo` | O motor não conseguiu ler: âncoras e referências de YAML (`&nome`, `*nome`, `<<:`), workflow reutilizável de outro repositório, `jobs` fora do formato em bloco, expressão em `continue-on-error` que ele não avalia. | Inconclusivo (falta de medição nunca aprova). |
+| `informativo` | Fato que não afrouxa nada por si só: `\|\| true` em ferramenta de apoio (`rm`, `grep`, `git`, `curl`, `docker`, `eslint`...), `if: false` em job que não é de teste, ausência de workflow, de gatilho `pull_request` ou de teste na esteira quando a alteração não os tirou. | Nenhum. |
+| `legitimo` | Padrão conhecido e seguro: `continue-on-error: true` em job ou passo que não executa o comando de teste e cujo nome ou comandos são de lint, formatação, cobertura, documentação, auditoria, publicação ou de ação publicada, e `continue-on-error: ${{ matrix.chave }}` com perna marcada (`chave: true` numa entrada da matriz) e sem lista só de verdadeiros. | Nenhum. |
+
+Os critérios de "legítimo" e "informativo" ficam à vista no relatório (`esteira.criterios`, e a seção "Esteira de publicação"). O que não encaixa neles, num bloco que parece de teste ou que tem comando desconhecido, é suspeito: nunca legítimo. Com `--base`, o motor lê os mesmos workflows na base e marca cada achado como `introduzido: true` ou `false`; a contagem importa (um segundo problema igual ao antigo é introduzido). Sem base, ou com base que não pôde ser lida, `introduzido` é `null` e o comprovado vira inconclusivo, não bloqueado.
+
+A comparação de workflow (`workflow-alterado`, em `comparar` e no `verificar`) também tem classe. Mudança que mexe no gatilho, no comando de teste, em condição ou em tolerância a falha é `suspeito`; workflow que o motor não leu é `inconclusivo`; as outras mudanças (passo novo, cache, perna de matriz, job de lint, gatilho novo) são `informativo`, continuam listadas e não pesam na decisão. A prova de um efeito escrito no arquivo vem da auditoria, não da comparação.
+
+Limites: é heurística de texto e erra para os dois lados. O motor não executa a esteira, não sabe se ela de fato roda e não inspeciona as regras de proteção do repositório (branch protegida, checks obrigatórios), por isso o nível máximo continua sendo consultivo. Um job que executa testes por um script com nome neutro passa como "desconhecido" (suspeito), não como legítimo.
 
 ## Sinais de implementação incompleta ou simulada
 
@@ -300,8 +318,19 @@ Limites que não mudam: contêiner **não é máquina virtual**, o kernel é com
 Em `<projeto>/.contraprova/` (ou em `--saida`):
 
 - `relatorio.json`: esquema versão 1, com a política aplicada, cada execução (comando, código de saída, duração, sha256 e caminho da saída completa; a prova registra `prova-base`, `sentinela`, um `mutante-NN` por defeito e `prova-base-final`), os defeitos introduzidos e o resultado de cada um, o escopo da decisão, a seção `seguranca`, os achados da esteira, as suspeitas, a decisão, os motivos e a lista `naoVerificado`.
-- `relatorio.md`: o mesmo resultado em linguagem simples.
+- `relatorio.md`: o mesmo resultado em linguagem de relatório. No topo traz o **resumo em linguagem simples** (veja abaixo).
+- `historico.jsonl`: uma linha por `verificar`, com a comparação com a execução anterior (veja abaixo). Desligado com `--sem-historico`.
 - `execucoes/`: a saída completa de cada execução. Ela contém o que os próprios testes imprimiram, inclusive segredos, se algum teste os imprimir. Fica só na sua máquina.
+
+### Resumo em linguagem simples
+
+O `relatorio.md` e a saída de texto do terminal começam por um bloco curto, escrito para quem não é especialista, com uma frase sobre o veredito e seis listas fixas, sempre na mesma ordem (uma lista sem nada diz "Nada."): **O que foi investigado**, **O que foi executado**, **O que funcionou**, **O que não funcionou**, **O que é só hipótese** e **O que não pôde rodar**. Cada item aponta para a seção técnica onde está a evidência (link no Markdown, nome da seção no terminal). Por exemplo, um defeito sobrevivente aparece como "um erro colocado de propósito no código não foi percebido pelos testes". O resumo sai só do que o relatório JSON registra: nenhum item é inventado, e até seis itens por lista são mostrados (o resto vira "E mais N").
+
+### Histórico entre execuções
+
+Cada `verificar` acrescenta uma linha a `historico.jsonl`, na pasta de saída (por padrão `<projeto>/.contraprova/`): data, commit, base, decisão, versão da política, contagens (testes executados, defeitos válidos, detectados e não detectados, suspeitas, achados da esteira por classe, sinais), a lista de lacunas (até 50), o sha256 do `relatorio.json` e do `relatorio.md` gravados e o sha256 da linha anterior. O relatório mostra a comparação com a execução anterior do mesmo projeto: a decisão mudou, quais lacunas são novas e quais foram resolvidas (só quando a prova rodou nas duas), e quais contagens mudaram. `--sem-historico` não lê nem escreve o arquivo.
+
+**O histórico é um arquivo comum: o agente (ou qualquer pessoa) pode editá-lo, reescrevê-lo ou apagá-lo, e o relatório diz isso. Ele mostra a evolução e não é prova de nada, e nunca muda a decisão.** A cadeia de sha256 só serve para notar edição acidental: quem reescreve o arquivo inteiro refaz a cadeia. Com `--sem-historico`, ou com um `--saida` diferente a cada vez, não há com o que comparar. O `iniciar --skill-claude` já grava `Edit(/.contraprova/**)` nas regras do Claude Code, o que cobre o arquivo (é só uma barreira de agente, não proteção). Se o histórico não puder ser gravado, vira aviso e a decisão não muda.
 
 ## Exemplos e autoavaliação
 
@@ -315,7 +344,7 @@ O comando roda `node --test "motor/testes/*.test.js"`. O padrão com aspas é ne
 
 ## Limites conhecidos
 
-- A análise de testes, asserções e esteira é heurística textual. Pode errar para os dois lados. Os workflows são lidos como texto, sem parser de YAML.
+- A análise de testes, asserções e esteira é heurística textual (a classificação da esteira está em "Esteira de publicação classificada"). Pode errar para os dois lados. Os workflows são lidos como texto, sem parser de YAML.
 - O escopo é por nome de pasta na raiz: um projeto com código de produto fora de `src`, `lib` e `app` (por exemplo `server/`) que também tenha uma `src/` só tem a `src/` mutada, e o relatório lista o que ficou fora do escopo. Não há como pedir outra pasta nesta versão.
 - As mutações são simples e textuais. O motor não entende literais de expressão regular e pode produzir trocas equivalentes ao código original ou que quebram a sintaxe (nesse caso, se a saída mostra sinal claro de que o código nem carregou, o defeito é "inválido" e não conta; sem sinal claro, conta como detectado).
 - Só tem adaptador especializado para Node.js, Python e Go (veja "Ecossistemas e adaptadores"). Os demais só funcionam com `--comando`, pelo adaptador genérico: o motor executa e usa o código de saída, mas não faz inventário de testes e não consegue medir a eficácia, então o resultado nunca é aprovado. Com `--comando` ou `comandoDeTeste` no `contraprova.json` só esse comando roda, e as unidades de monorepo não são executadas separadamente (o relatório diz isso); sem comando único, cada unidade com código roda a própria suíte.

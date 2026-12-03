@@ -4,6 +4,9 @@ import { FRASE_DE_AUTORIDADE, NIVEL_DE_AUTORIDADE, POLITICA_PADRAO } from './dec
 import { resumirMutantes } from './provar.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { formatarDuracao } from './util.js';
+import { createHash } from 'node:crypto';
+import { suspeitasContadas } from './comparar.js';
+import { montarResumoSimples, resumoEmMarkdown } from './resumo.js';
 
 export const VERSAO_DO_ESQUEMA = 1;
 
@@ -50,6 +53,7 @@ export function montarJson(c) {
       : { executada: false, desligada: Boolean(c.provaDesligada) },
     esteira: c.esteira ?? null,
     comparacao: c.comparacao ?? null,
+    historico: c.historico ?? null,
     linhaDeBase: c.linhaDeBase ?? null,
     baseEscolhida: c.baseEscolhida ?? null,
     independentes: c.independentes ?? null,
@@ -350,9 +354,58 @@ function linhasDaProva(prova, h) {
   return L;
 }
 
+const ORDEM_DAS_CLASSES = ['comprovado', 'suspeito', 'inconclusivo', 'informativo', 'legitimo'];
+
+function secaoDaEsteira(e) {
+  const L = ['## Esteira de publicação', '', `Método: ${e.metodo}.`, ''];
+  const c = e.classes ?? {};
+  L.push(`Achados: ${e.achados.length}. Por classe: ${ORDEM_DAS_CLASSES.map((k) => `${k} ${c[k] ?? 0}`).join(', ')}.`, '');
+  if (e.base) L.push(e.base.lida ? `Comparada com a base "${e.base.ref}": cada achado diz se foi introduzido pela alteração ou se já existia.` : `Base: ${e.base.motivo}.`, '');
+  L.push('Como cada classe pesa na decisão:', '', ...ORDEM_DAS_CLASSES.map((k) => `- **${k}**: ${e.criterios?.classes?.[k] ?? ''}`), '');
+  if (e.achados.length === 0) L.push('Nenhum achado.', '');
+  const ordenados = [...e.achados].sort((a, b) => ORDEM_DAS_CLASSES.indexOf(a.classe) - ORDEM_DAS_CLASSES.indexOf(b.classe));
+  for (const a of ordenados) {
+    const origem = a.introduzido === true ? ', introduzido pela alteração' : a.introduzido === false ? ', já existia na base' : '';
+    L.push(`- **${a.classe}${origem}**, ${a.arquivo ? `\`${a.arquivo}${a.linha ? `:${a.linha}` : ''}\`: ` : ''}${a.mensagem}${a.motivoDaClasse ? ` Critério: ${a.motivoDaClasse}.` : ''}`);
+    if (a.evidencia) L.push(`  - \`${String(a.evidencia).replace(/`/g, "'")}\``);
+  }
+  L.push('');
+  if (e.criterios?.legitimidade) L.push('Critérios usados para reconhecer o que é legítimo ou só informativo:', '', ...e.criterios.legitimidade.map((x) => `- ${x}`), '');
+  L.push(e.autoridade, '');
+  return L;
+}
+
+function secaoDoHistorico(h) {
+  const L = ['## Histórico entre execuções', ''];
+  if (!h.ativo) return [...L, `Desligado: ${h.motivo}.`, ''];
+  L.push(`**${h.aviso}**`, '');
+  if (h.cadeiaQuebrada) L.push('Atenção: a cadeia de sha256 do histórico está quebrada, ou seja, alguma linha foi editada, removida ou reordenada depois de gravada.', '');
+  if (h.linhasInvalidas > 0) L.push(`${h.linhasInvalidas} linha(s) do histórico não puderam ser lidas e foram ignoradas.`, '');
+  if (h.primeiraExecucao) {
+    L.push(`Primeira execução deste projeto registrada em \`${h.arquivo}\`: não há com o que comparar.`, '');
+    return L;
+  }
+  const a = h.anterior;
+  L.push(`Comparação com a execução anterior (${a.geradoEm}, commit ${a.commit ? a.commit.slice(0, 12) : 'desconhecido'}), entre ${h.linhasAnteriores} registrada(s):`, '');
+  L.push(`- Decisão: ${h.decisaoMudou ? `mudou de ${a.decisao} para a atual` : `a mesma (${a.decisao})`}.`);
+  if (h.politicaMudou) L.push('- A versão da política de decisão mudou entre as duas execuções: a comparação entre decisões não é direta.');
+  if (h.lacunasComparaveis) {
+    L.push(`- Lacunas novas: ${h.lacunasNovas.length === 0 ? 'nenhuma' : h.lacunasNovas.map((x) => `\`${x}\``).join(', ')}.`);
+    L.push(`- Lacunas resolvidas: ${h.lacunasResolvidas.length === 0 ? 'nenhuma' : h.lacunasResolvidas.map((x) => `\`${x}\``).join(', ')}.`);
+  } else {
+    L.push(`- Lacunas: não comparáveis, porque ${h.motivoSemLacunas}.`);
+  }
+  const mudou = Object.entries(h.contagensQueMudaram);
+  if (mudou.length === 0) L.push('- Contagens: sem mudança.');
+  for (const [k, v] of mudou) L.push(`- ${k}: ${JSON.stringify(v.antes)} para ${JSON.stringify(v.depois)}.`);
+  L.push('');
+  return L;
+}
+
 export function montarMarkdown(r) {
   const L = [];
   L.push('# Relatório do Contraprova', '');
+  L.push(...resumoEmMarkdown(montarResumoSimples(r)));
   if (r.decisao) {
     L.push(`## Decisão: ${ROTULO_DECISAO[r.decisao]}`, '', EXPLICACAO_DECISAO[r.decisao], '');
     if (r.escopo) L.push(`Escopo da decisão: ${r.escopo.descricao}.`, '');
@@ -427,7 +480,7 @@ export function montarMarkdown(r) {
   if (r.prova?.mutantes?.some((m) => m.resultado === 'não detectado')) {
     fazer.push('Para cada lacuna da prova de eficácia, decida se falta um teste ou se a alteração não muda o comportamento (equivalente).');
   }
-  if (r.comparacao?.ok && r.comparacao.suspeitas.length > 0) {
+  if (r.comparacao?.ok && suspeitasContadas(r.comparacao).length > 0) {
     fazer.push('Revise cada suspeita de enfraquecimento de testes: algumas podem ser mudanças legítimas, e quem decide é uma pessoa.');
   }
   if (r.independentes?.suspeitas > 0) {
@@ -439,8 +492,8 @@ export function montarMarkdown(r) {
   if (inv?.sinais?.total > 0) {
     fazer.push('Olhe os sinais de implementação incompleta ou simulada: funções vazias, "não implementado", marcadores e dados de mentira em código de produção podem ser trabalho que só parece pronto.');
   }
-  if (r.esteira?.achados?.length > 0) {
-    fazer.push('Revise os avisos da esteira de publicação: eles podem estar fazendo falhas parecerem sucesso.');
+  if (r.esteira?.achados?.some((a) => ['comprovado', 'suspeito', 'inconclusivo'].includes(a.classe))) {
+    fazer.push('Revise os achados comprovados, suspeitos e inconclusivos da esteira de publicação: eles podem estar fazendo falhas parecerem sucesso. Os informativos e legítimos só estão listados.');
   }
   if (r.decisao === 'aprovado') {
     fazer.push('Leia a seção de lacunas e a de itens não verificados antes de publicar. Aprovado vale só para o escopo descrito aqui.');
@@ -508,12 +561,9 @@ export function montarMarkdown(r) {
     L.push(...linhasDaProva(r.prova, '##'));
   }
 
-  if (r.esteira) {
-    L.push('## Esteira de publicação', '', `Método: ${r.esteira.metodo}.`, '', ...lista(
-      r.esteira.achados.map((a) => `${a.arquivo ? `\`${a.arquivo}${a.linha ? `:${a.linha}` : ''}\`: ` : ''}${a.mensagem}`),
-    ));
-    L.push(r.esteira.autoridade, '');
-  }
+  if (r.esteira) L.push(...secaoDaEsteira(r.esteira));
+
+  if (r.historico) L.push(...secaoDoHistorico(r.historico));
 
   if (r.baseEscolhida && !r.comparacao) {
     L.push('## Base da comparação', '', `Base: ${r.baseEscolhida.explicacao}.`, '');
@@ -528,7 +578,7 @@ export function montarMarkdown(r) {
       if (r.baseEscolhida) L.push(`Base: ${r.baseEscolhida.explicacao}.`, '');
       if (r.comparacao.suspeitas.length === 0) L.push('Nenhuma suspeita encontrada pelas regras desta versão.', '');
       for (const s of r.comparacao.suspeitas) {
-        L.push(`- \`${s.arquivo}\`: ${s.descricao}`);
+        L.push(`- ${s.classe ? `**${s.classe}**, ` : ''}\`${s.arquivo}\`: ${s.descricao}${s.motivoDaClasse ? ` (${s.motivoDaClasse})` : ''}`);
         for (const e of s.evidencia) L.push(`  - \`${e.replace(/`/g, "'")}\``);
       }
       L.push('', ...r.comparacao.limites.map((l) => `- Limite: ${l}`), '');
@@ -584,8 +634,13 @@ export function montarMarkdown(r) {
   return L.join('\n');
 }
 
+/** Grava relatorio.json e relatorio.md e devolve o sha256 de cada um (o histórico guarda os dois). */
 export function gravarRelatorio(dirSaida, json) {
   fs.mkdirSync(dirSaida, { recursive: true });
-  fs.writeFileSync(path.join(dirSaida, 'relatorio.json'), `${JSON.stringify(json, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(dirSaida, 'relatorio.md'), montarMarkdown(json), 'utf8');
+  const textoJson = `${JSON.stringify(json, null, 2)}\n`;
+  const textoMd = montarMarkdown(json);
+  fs.writeFileSync(path.join(dirSaida, 'relatorio.json'), textoJson, 'utf8');
+  fs.writeFileSync(path.join(dirSaida, 'relatorio.md'), textoMd, 'utf8');
+  const sha = (t) => createHash('sha256').update(t).digest('hex');
+  return { json: sha(textoJson), md: sha(textoMd) };
 }
