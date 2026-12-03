@@ -1,2064 +1,1024 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Contraprova · efer.online</title>
-    <meta
-      name="description"
-      content="CLI open source que verifica software feito com IA com evidências: executa os testes de verdade e confere se eles pegam defeitos injetados. Desenvolva com IA. Valide com evidências. Alpha, experimental e consultiva. Não é garantia de ausência de bugs nem proteção."
-    />
-    <meta name="color-scheme" content="dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Contraprova" />
-    <meta
-      property="og:description"
-      content="Desenvolva com IA. Valide com evidências. CLI open source em alpha, experimental e consultiva: recomenda, não impede. Sem pacote no npm ainda."
-    />
-    <meta property="og:url" content="https://efer.online/projeto/contraprova/" />
-    <meta property="og:locale" content="pt_BR" />
-    <link rel="canonical" href="https://efer.online/projeto/contraprova/" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237377F0'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
-    />
-    <style>
-      :root {
-        --bg: #0b0c0e;
-        --surface-1: #111215;
-        --surface-2: #16171b;
-        --surface-3: #1c1d22;
-        --surface-hover: rgba(255, 255, 255, 0.035);
-        --border: rgba(255, 255, 255, 0.08);
-        --border-subtle: rgba(255, 255, 255, 0.05);
-        --border-strong: rgba(255, 255, 255, 0.14);
-        --text-1: #edeef0;
-        --text-2: #a0a3ab;
-        --text-3: #6c707a;
-        --accent: #7377f0;
-        --accent-hover: #8487f3;
-        --accent-subtle: rgba(115, 119, 240, 0.14);
-        --accent-text: #a9abf7;
-        --success: #4cb782;
-        --warning: #d9a54a;
-        --danger: #e0646a;
-        --info: #5e9edb;
-        --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(115, 119, 240, 0.65);
-        --mono: 'Geist Mono', ui-monospace, 'SF Mono', Consolas, monospace;
-        color-scheme: dark;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      html {
-        scroll-behavior: smooth;
-        scroll-padding-top: 72px;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text-1);
-        font:
-          400 14px/22px 'Geist',
-          Inter,
-          system-ui,
-          -apple-system,
-          'Segoe UI',
-          sans-serif;
-        -webkit-font-smoothing: antialiased;
-      }
-      a {
-        color: inherit;
-      }
-      p a,
-      li a,
-      .note a,
-      details a {
-        color: var(--accent-text);
-        text-underline-offset: 3px;
-      }
-      :focus-visible {
-        outline: none;
-        box-shadow: var(--focus-ring);
-        border-radius: 4px;
-      }
-      .skip {
-        position: absolute;
-        left: -9999px;
-      }
-      .skip:focus {
-        left: 16px;
-        top: 12px;
-        z-index: 20;
-        background: var(--surface-2);
-        padding: 8px 12px;
-        border-radius: 8px;
-      }
-      .wrap {
-        max-width: 1120px;
-        margin: 0 auto;
-        padding: 0 24px;
-      }
-      svg.i {
-        width: 16px;
-        height: 16px;
-        stroke: currentColor;
-        fill: none;
-        stroke-width: 1.5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        flex: none;
-      }
-      .mono {
-        font-family: var(--mono);
-        font-variant-numeric: tabular-nums;
-      }
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contraprova · efer.online</title>
+<meta name="description" content="CLI open source que verifica software feito com IA com evidências: executa os testes de verdade e confere se eles pegam defeitos injetados. Desenvolva com IA. Valide com evidências. Alpha, experimental e consultiva. Não é garantia de ausência de bugs nem proteção.">
+<meta name="color-scheme" content="light">
+<meta name="ponto-pagina" content="Contraprova">
+<meta name="ponto-ola" content="Esta é a página do Contraprova, uma CLI alpha que confere se os testes de um projeto pegam defeitos de verdade. Posso explicar qualquer parte.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Contraprova">
+<meta property="og:description" content="Desenvolva com IA. Valide com evidências. CLI open source em alpha, experimental e consultiva: recomenda, não impede. Sem pacote no npm ainda.">
+<meta property="og:url" content="https://efer.online/projeto/contraprova/">
+<meta property="og:locale" content="pt_BR">
+<link rel="canonical" href="https://efer.online/projeto/contraprova/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237377F0'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="aluminio.css">
+<style>
+  /* Específico da página do Contraprova, sobre o kit Alumínio. */
+  html { scroll-padding-top: 84px; }
+  .section { padding: 96px 0; }
+  @media (max-width: 734px) { .section { padding: 64px 0; } }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .hero { padding-bottom: 40px; }
+  .hero .chips-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 28px; }
+  .motto { margin: 18px 0 0; font-size: clamp(22px, 3vw, 28px); line-height: 1.2; font-weight: 600; color: var(--blue); letter-spacing: -0.01em; }
+  .aviso { max-width: 720px; margin: 32px auto 0; text-align: left; display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 18px 20px; border-radius: 22px; background: rgb(201 52 0 / 0.08); color: var(--ink-2); font-size: 15px; line-height: 1.5; letter-spacing: -0.01em; }
+  .aviso svg { color: var(--orange); margin-top: 2px; }
+  .aviso b { color: var(--ink); font-weight: 600; }
+  .hero .actions { margin-top: 36px; }
+  .caminhos { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; font: 400 12px/16px var(--mono); color: var(--ink-3); }
 
-      header.nav {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background: rgba(11, 12, 14, 0.8);
-        backdrop-filter: blur(8px);
-        border-bottom: 1px solid var(--border);
-      }
-      header.nav .wrap {
-        height: 56px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        text-decoration: none;
-        font-weight: 600;
-      }
-      .mark {
-        position: relative;
-        width: 24px;
-        height: 24px;
-        display: grid;
-        place-items: center;
-        border-radius: 6px;
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        font-weight: 600;
-        font-size: 13px;
-      }
-      .mark::after {
-        content: '';
-        position: absolute;
-        right: 4px;
-        bottom: 4px;
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        background: var(--accent);
-      }
-      .crumb {
-        color: var(--text-3);
-        font-size: 13px;
-      }
-      .crumb b {
-        color: var(--text-2);
-        font-weight: 500;
-      }
-      .nav-links {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        font-size: 13px;
-        font-weight: 500;
-      }
-      .nav-links a {
-        color: var(--text-2);
-        text-decoration: none;
-      }
-      .nav-links a:hover {
-        color: var(--text-1);
-      }
-      .nav-links a.icon-btn {
-        color: var(--text-1);
-      }
-      .icon-btn {
-        width: 32px;
-        height: 32px;
-        display: grid;
-        place-items: center;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-      }
+  .sec-head { max-width: 720px; margin-bottom: 44px; }
+  .sec-head .src { font: 500 12px/16px var(--mono); color: var(--ink-3); margin-bottom: 12px; }
+  .sec-head p { margin: 16px 0 0; color: var(--ink-2); }
+  .card h3 { margin-bottom: 4px; }
+  .card p { margin: 12px 0 0; color: var(--ink-2); }
+  .card p b, .card li b { color: var(--ink); font-weight: 600; }
+  .card .ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--blue-wash); color: var(--blue); margin-bottom: 20px; }
+  .card .ico svg { width: 22px; height: 22px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 834px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .grid3, .grid4 { grid-template-columns: 1fr; gap: 12px; } }
+  .card.mini { padding: 24px; border-radius: 22px; }
+  .card.mini h3 { font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
+  .card.mini p { font-size: 15px; line-height: 1.45; margin-top: 8px; }
+  .card.mini .n { font: 600 12px/1 var(--mono); color: var(--blue); margin-bottom: 14px; }
+  .span2 { grid-column: 1 / -1; }
 
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        height: 36px;
-        padding: 0 14px;
-        border-radius: 8px;
-        font-family: inherit;
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1;
-        text-decoration: none;
-        border: 1px solid transparent;
-        cursor: pointer;
-        transition:
-          background 120ms,
-          border-color 120ms,
-          color 120ms;
-      }
-      .btn:active {
-        transform: translateY(1px);
-      }
-      .btn.primary {
-        background: #5a5ee0;
-        color: #fff;
-      }
-      .btn.primary:hover {
-        background: #6266e0;
-      }
-      .btn.secondary {
-        background: var(--surface-2);
-        border-color: var(--border-strong);
-        color: var(--text-1);
-      }
-      .btn.secondary:hover {
-        background: #1d1e23;
-      }
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-height: 20px;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font: 500 12px/16px var(--mono);
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        color: var(--text-2);
-      }
-      .badge.warn {
-        background: rgba(217, 165, 74, 0.14);
-        border-color: transparent;
-        color: var(--warning);
-      }
-      .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: currentColor;
-      }
+  ul.pts { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+  ul.pts li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; color: var(--ink-2); font-size: 16px; line-height: 1.45; }
+  ul.pts li svg { margin-top: 2px; }
+  ul.pts.ok svg { color: var(--green); }
+  ul.pts.no svg { color: var(--ink-3); }
+  .nota { margin-top: 20px; padding: 16px 20px; border-radius: 18px; background: rgb(0 0 0 / 0.04); color: var(--ink-2); font-size: 15px; line-height: 1.5; letter-spacing: -0.01em; }
+  .nota b { color: var(--ink); font-weight: 600; }
+  .nota.warn { background: rgb(201 52 0 / 0.08); }
+  .sec-dark .nota { background: rgb(255 255 255 / 0.07); }
+  .sec-dark .nota.warn { background: rgb(255 159 10 / 0.14); }
+  .card .nota a, .nota a { color: var(--blue); }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .links .btn svg { width: 18px; height: 18px; }
 
-      .hero {
-        padding: 96px 0 0;
-      }
-      .eyebrow {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 24px;
-      }
-      h1 {
-        margin: 0;
-        font-size: 52px;
-        line-height: 56px;
-        letter-spacing: -0.035em;
-        font-weight: 600;
-      }
-      .motto {
-        margin: 12px 0 0;
-        font-size: 24px;
-        line-height: 32px;
-        letter-spacing: -0.02em;
-        font-weight: 500;
-        color: var(--accent-text);
-      }
-      .lead {
-        max-width: 720px;
-        margin: 20px 0 0;
-        font-size: 17px;
-        line-height: 28px;
-        letter-spacing: -0.005em;
-        color: var(--text-2);
-      }
-      .lead strong {
-        color: var(--text-1);
-        font-weight: 500;
-      }
-      .status {
-        max-width: 720px;
-        margin-top: 24px;
-        display: grid;
-        grid-template-columns: 16px 1fr;
-        gap: 12px;
-        padding: 16px;
-        border-radius: 12px;
-        border: 1px solid rgba(217, 165, 74, 0.35);
-        background: rgba(217, 165, 74, 0.08);
-        color: var(--text-2);
-      }
-      .status svg {
-        color: var(--warning);
-        margin-top: 3px;
-      }
-      .status b {
-        color: var(--text-1);
-        font-weight: 600;
-      }
-      .ctas {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 32px;
-      }
-      .index {
-        margin-top: 24px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 20px;
-        font: 400 12px/16px var(--mono);
-        color: var(--text-3);
-      }
+  /* Estados de decisão */
+  .state { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: 9999px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+  .state i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .state.ok { color: var(--green); background: rgb(36 138 61 / 0.12); }
+  .state.block { color: var(--red); background: rgb(215 0 21 / 0.1); }
+  .state.unk { color: var(--orange); background: rgb(201 52 0 / 0.1); }
+  .state.exc { color: var(--blue); background: var(--blue-wash); }
 
-      section {
-        padding: 96px 0 0;
-      }
-      .sec-head {
-        max-width: 720px;
-        margin-bottom: 24px;
-      }
-      .eyebrow-mono {
-        font: 500 12px/16px var(--mono);
-        color: var(--text-3);
-        letter-spacing: 0.02em;
-      }
-      h2 {
-        margin: 8px 0 0;
-        font-size: 24px;
-        line-height: 32px;
-        letter-spacing: -0.02em;
-        font-weight: 600;
-      }
-      .sec-head p {
-        margin: 8px 0 0;
-        color: var(--text-2);
-      }
-      .grid2,
-      .grid3,
-      .grid4 {
-        display: grid;
-        gap: 12px;
-      }
-      .grid2 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .grid3 {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      .grid4 {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-      .card {
-        background: var(--surface-1);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 24px;
-        min-width: 0;
-      }
-      .card h3 {
-        margin: 0;
-        font-size: 15px;
-        line-height: 20px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .card p {
-        margin: 8px 0 0;
-        color: var(--text-2);
-      }
-      .tile-icon {
-        width: 32px;
-        height: 32px;
-        display: grid;
-        place-items: center;
-        border-radius: 8px;
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        color: var(--text-2);
-        margin-bottom: 16px;
-      }
-      .note {
-        margin-top: 12px;
-        padding: 12px 16px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-        color: var(--text-2);
-        font-size: 13px;
-        line-height: 20px;
-      }
-      .note b {
-        color: var(--text-1);
-        font-weight: 500;
-      }
-      ul.list {
-        list-style: none;
-        margin: 12px 0 0;
-        padding: 0;
-        display: grid;
-        gap: 10px;
-      }
-      ul.list li {
-        display: grid;
-        grid-template-columns: 16px 1fr;
-        gap: 10px;
-        color: var(--text-2);
-      }
-      ul.list li svg {
-        margin-top: 3px;
-      }
-      ul.list.ok svg {
-        color: var(--success);
-      }
-      ul.list.no svg {
-        color: var(--text-3);
-      }
-      ul.list li b {
-        color: var(--text-1);
-        font-weight: 500;
-      }
+  /* Ilustração: alegação x evidência */
+  .ill { margin-top: 20px; padding: 10px; border-radius: 28px; background: var(--surface); }
+  .section.alt .ill { background: var(--bg); }
+  .ill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; font: 500 12px/1.3 var(--mono); color: var(--ink-3); }
+  .ill-bar .tag { margin-left: auto; padding: 4px 10px; border-radius: 9999px; background: rgb(0 0 0 / 0.05); font-size: 11px; }
+  .ex { width: 100%; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) 140px; gap: 20px; align-items: center; text-align: left; padding: 16px 18px; margin-top: 6px; border: 0; border-radius: 20px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: -0.01em; cursor: pointer; transition: background-color .2s, box-shadow .25s; }
+  .section.alt .ex { background: #fff; }
+  .section:not(.alt) .ill .ex { background: var(--bg); }
+  .ex:hover { box-shadow: 0 8px 26px rgb(0 0 0 / 0.07); }
+  .ex[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--blue); }
+  .ex small { display: block; font: 600 11px/16px var(--font); color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .ex .t { font-size: 15px; line-height: 1.4; }
+  @media (max-width: 734px) { .ex { grid-template-columns: 1fr; gap: 10px; } .ill-bar .tag { margin-left: 0; } }
 
-      pre.code {
-        margin: 12px 0 0;
-        padding: 12px 16px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-        color: var(--text-1);
-        font: 400 13px/20px var(--mono);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-      .note.warn {
-        border-color: rgba(217, 165, 74, 0.35);
-        background: rgba(217, 165, 74, 0.08);
-      }
+  /* Comandos */
+  .cmdrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 8px 8px 20px; border-radius: 9999px; background: #1D1D1F; color: #F5F5F7; }
+  .cmdrow code { flex: 1; min-width: 0; font: 400 13.5px/1.5 var(--mono); letter-spacing: 0; overflow-x: auto; white-space: nowrap; background: none !important; padding: 0 !important; color: inherit; }
+  .cmdrow .btn { flex: none; }
+  .sec-dark .card .cmdrow { background: #1D1D1F; }
+  @media (max-width: 560px) { .cmdrow { border-radius: 22px; padding-left: 16px; } }
 
-      .ill {
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        background: var(--surface-1);
-        padding: 8px;
-      }
-      .ill-bar {
-        height: 32px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 0 12px;
-        font: 500 12px/1 var(--mono);
-        color: var(--text-3);
-      }
-      .ill-bar .chip {
-        margin-left: auto;
-        border: 1px solid var(--border);
-        border-radius: 4px;
-        padding: 3px 6px;
-        font-size: 11px;
-      }
-      .ill-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) 168px;
-        gap: 16px;
-        align-items: center;
-        padding: 14px 16px;
-        border-radius: 8px;
-        background: var(--surface-2);
-        margin-top: 4px;
-      }
-      .ill-row small {
-        display: block;
-        font: 500 11px/16px var(--mono);
-        color: var(--text-3);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-      .ill-row span.t {
-        color: var(--text-1);
-      }
-      .state {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 24px;
-        padding: 0 10px;
-        border-radius: 4px;
-        font: 500 12px/1 var(--mono);
-        justify-self: start;
-      }
-      .state.ok {
-        color: var(--success);
-        background: rgba(76, 183, 130, 0.14);
-      }
-      .state.block {
-        color: var(--danger);
-        background: rgba(224, 100, 106, 0.14);
-      }
-      .state.unk {
-        color: var(--warning);
-        background: rgba(217, 165, 74, 0.14);
-      }
-      .state.exc {
-        color: var(--info);
-        background: rgba(94, 158, 219, 0.14);
-      }
-      .state-card h3 {
-        margin-bottom: 4px;
-      }
+  /* Princípios */
+  .card.mini .d { margin: 8px 0 0; }
 
-      .pr {
-        display: grid;
-        grid-template-columns: 28px 1fr;
-        gap: 4px 12px;
-        padding: 16px 0;
-        border-top: 1px solid var(--border);
-      }
-      .pr .n {
-        font: 500 12px/22px var(--mono);
-        color: var(--text-3);
-      }
-      .pr b {
-        font-weight: 600;
-      }
-      .pr span.d {
-        grid-column: 2;
-        color: var(--text-2);
-        font-size: 13px;
-        line-height: 20px;
-      }
-      .principles {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0 32px;
-      }
+  /* Etapas */
+  .etapa .n { color: var(--ink-3); }
 
-      .stages {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        counter-reset: s;
-      }
-      .stage {
-        background: var(--surface-1);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 20px;
-      }
-      .stage .n {
-        font: 500 12px/16px var(--mono);
-        color: var(--text-3);
-      }
-      .stage h3 {
-        margin: 12px 0 0;
-        font-size: 15px;
-        line-height: 20px;
-        font-weight: 600;
-      }
-      .stage p {
-        margin: 6px 0 0;
-        color: var(--text-2);
-        font-size: 13px;
-        line-height: 20px;
-      }
+  /* Chips de agentes */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .pill { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 9999px; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.3; letter-spacing: -0.01em; }
+  .section.alt .pill { background: #fff; }
+  .pill.off { color: var(--ink-2); background: transparent !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16); border-radius: 9999px; }
 
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      .chip-t {
-        display: inline-flex;
-        align-items: center;
-        min-height: 28px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-        color: var(--text-1);
-        font-size: 13px;
-      }
-      .chip-t.off {
-        color: var(--text-2);
-        border-style: dashed;
-        border-color: var(--border-strong);
-      }
-      .links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 16px;
-      }
-      .steps {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: 12px;
-        counter-reset: p;
-      }
-      .steps li {
-        counter-increment: p;
-        display: grid;
-        grid-template-columns: 28px 1fr;
-        gap: 12px;
-        color: var(--text-2);
-      }
-      .steps li::before {
-        content: counter(p);
-        width: 28px;
-        height: 28px;
-        display: grid;
-        place-items: center;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-        font: 500 12px/1 var(--mono);
-        color: var(--text-2);
-      }
-      .steps li b {
-        color: var(--text-1);
-        font-weight: 500;
-      }
+  /* Passos */
+  ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; counter-reset: p; }
+  ol.steps li { counter-increment: p; display: grid; grid-template-columns: 32px 1fr; gap: 14px; color: var(--ink-2); font-size: 16px; line-height: 1.45; }
+  ol.steps li::before { content: counter(p); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--blue-wash); color: var(--blue); font: 600 13px/1 var(--font); }
+  ol.steps li b { color: var(--ink); font-weight: 600; }
 
-      .faq {
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        background: var(--surface-1);
-        overflow: hidden;
-      }
-      .faq-i + .faq-i {
-        border-top: 1px solid var(--border-subtle);
-      }
-      .faq-i summary {
-        list-style: none;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 16px 20px;
-        font-size: 15px;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-        transition: background 120ms;
-      }
-      .faq-i summary::-webkit-details-marker {
-        display: none;
-      }
-      .faq-i summary:hover {
-        background: var(--surface-hover);
-      }
-      .faq-i summary:focus-visible {
-        box-shadow: inset var(--focus-ring);
-      }
-      .faq-ic {
-        position: relative;
-        width: 12px;
-        height: 12px;
-        flex: none;
-      }
-      .faq-ic::before,
-      .faq-ic::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 5px;
-        width: 12px;
-        height: 1.5px;
-        border-radius: 1px;
-        background: var(--text-3);
-        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .faq-ic::after {
-        transform: rotate(90deg);
-      }
-      .faq-i[open] .faq-ic::after {
-        transform: rotate(0);
-      }
-      .faq-i p {
-        margin: 0;
-        padding: 0 20px 18px;
-        color: var(--text-2);
-        max-width: 720px;
-      }
+  /* FAQ visível */
+  .faq { border-radius: 28px; background: var(--surface); overflow: hidden; }
+  .faq details + details { border-top: 0.5px solid var(--line); }
+  .faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 28px; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; transition: background-color .16s; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary:hover { background: rgb(0 0 0 / 0.03); }
+  .faq .mais { position: relative; width: 14px; height: 14px; flex: none; }
+  .faq .mais::before, .faq .mais::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: var(--ink-3); transition: transform .3s var(--spring); }
+  .faq .mais::after { transform: rotate(90deg); }
+  .faq details[open] .mais::after { transform: rotate(0); }
+  .faq details p { margin: 0; padding: 0 28px 22px; color: var(--ink-2); max-width: 720px; font-size: 16px; line-height: 1.5; }
+  .faq details p a { color: var(--blue); }
+  @media (max-width: 734px) { .faq summary { padding: 16px 20px; font-size: 17px; } .faq details p { padding: 0 20px 18px; } }
 
-      footer {
-        margin-top: 96px;
-        border-top: 1px solid var(--border);
-      }
-      footer .wrap {
-        min-height: 64px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 24px;
-        font-size: 13px;
-        color: var(--text-3);
-        padding-top: 16px;
-        padding-bottom: 16px;
-      }
-      footer a {
-        color: var(--text-2);
-        text-decoration: none;
-      }
-      footer a:hover {
-        color: var(--text-1);
-      }
-      footer .sp {
-        flex: 1;
-      }
+  /* Atividade no GitHub */
+  .gh { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .gh-stats { grid-column: span 12; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 !important; }
+  .gh-stat { padding: 22px 24px; border-right: 0.5px solid var(--line); text-decoration: none !important; color: var(--ink); transition: background-color .16s; }
+  .gh-stat:last-child { border-right: 0; }
+  a.gh-stat:hover { background: rgb(0 0 0 / 0.03); }
+  .gh-stat .k { font: 600 12px/16px var(--font); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .gh-stat .v { margin-top: 8px; font: 600 26px/32px var(--font); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .gh-stat .s { margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+  .gh .gh-commits { grid-column: span 7; }
+  .gh-side { grid-column: span 5; display: grid; gap: 16px; align-content: start; }
+  .gh .card { padding: 28px; }
+  .gh-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .gh-head h3 { margin: 0; font-size: 19px; }
+  .gh-head a { margin-left: auto; font-size: 13px; }
+  .gh-list { list-style: none; margin: 0; padding: 0; }
+  .gh-list li { border-top: 0.5px solid var(--line); }
+  .gh-list li:first-child { border-top: 0; }
+  .gh-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 11px 0; text-decoration: none !important; color: var(--ink-2); }
+  .gh-row:hover .msg { color: var(--blue); }
+  .gh-row .sha { font: 400 12px/20px var(--mono); color: var(--blue); }
+  .gh-row .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 15px; }
+  .gh-row .msg em { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--ink-2); margin-right: 6px; }
+  .gh-row time { font: 400 12px/20px var(--mono); color: var(--ink-2); white-space: nowrap; }
+  .gh-people { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gh-person { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 4px; border-radius: 9999px; background: var(--bg); text-decoration: none !important; font-size: 13px; color: var(--ink); }
+  .gh-person img { width: 26px; height: 26px; border-radius: 50%; }
+  .gh-person span { font: 400 12px/1 var(--mono); color: var(--ink-2); }
+  .gh-langs { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin-bottom: 14px; }
+  .gh-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 400 12px/16px var(--mono); color: var(--ink-2); }
+  .gh-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .ci-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); }
+  .ci-dot.success { background: var(--green); }
+  .ci-dot.failure { background: var(--red); }
+  .ci-dot.running { background: var(--orange); }
+  .gh-empty { color: var(--ink-2); font-size: 14px; padding: 6px 0; }
+  .skel { display: inline-block; height: 12px; width: 60%; border-radius: 6px; background: rgb(0 0 0 / 0.08); }
+  .gh-foot { grid-column: span 12; font: 400 12px/16px var(--mono); color: var(--ink-2); }
+  @media (max-width: 900px) {
+    .gh-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gh-stat:nth-child(3) { border-right: 0; }
+    .gh-stat:nth-child(-n + 3) { border-bottom: 0.5px solid var(--line); }
+    .gh .gh-commits, .gh-side { grid-column: span 12; }
+  }
+  @media (max-width: 560px) {
+    .gh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gh-stat { padding: 16px; }
+    .gh-stat:nth-child(odd) { border-right: 0.5px solid var(--line); }
+    .gh-stat:nth-child(even) { border-right: 0; }
+    .gh-stat:nth-child(-n + 4) { border-bottom: 0.5px solid var(--line); }
+    .gh-row { grid-template-columns: 56px minmax(0, 1fr); }
+    .gh-row time { display: none; }
+    .gh .card { padding: 22px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip btn glass" href="#conteudo">Pular para o conteúdo</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 7h10v10M7 17 17 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="9" r="3"/><path d="M6 9v6M18 12a6 6 0 0 1-6 6H9"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 13h4M10 17h4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </defs>
+</svg>
 
-      .gh {
-        display: grid;
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-        gap: 12px;
-      }
-      .gh-stats {
-        grid-column: span 12;
-        display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        padding: 0 !important;
-        overflow: hidden;
-      }
-      .gh-stat {
-        padding: 20px 24px;
-        border-right: 1px solid var(--border-subtle);
-        text-decoration: none;
-        transition: background 120ms;
-      }
-      .gh-stat:last-child {
-        border-right: 0;
-      }
-      a.gh-stat:hover {
-        background: var(--surface-hover);
-      }
-      .gh-stat .k {
-        font: 500 12px/16px var(--mono);
-        color: var(--text-3);
-      }
-      .gh-stat .v {
-        margin-top: 8px;
-        font: 500 24px/32px var(--mono);
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
-      }
-      .gh-stat .s {
-        margin-top: 2px;
-        font-size: 12px;
-        color: var(--text-3);
-      }
-      .gh-commits {
-        grid-column: span 7;
-      }
-      .gh-side {
-        grid-column: span 5;
-        display: grid;
-        gap: 12px;
-        align-content: start;
-      }
-      .gh-head {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-      .gh-head h3 {
-        margin: 0;
-      }
-      .gh-head a {
-        margin-left: auto;
-        font: 500 12px/16px var(--mono);
-        color: var(--text-3);
-        text-decoration: none;
-      }
-      .gh-head a:hover {
-        color: var(--text-1);
-      }
-      .gh-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .gh-list li {
-        border-top: 1px solid var(--border-subtle);
-      }
-      .gh-list li:first-child {
-        border-top: 0;
-      }
-      .gh-row {
-        display: grid;
-        grid-template-columns: 64px minmax(0, 1fr) auto;
-        gap: 12px;
-        align-items: baseline;
-        padding: 10px 0;
-        text-decoration: none;
-        color: var(--text-2);
-      }
-      .gh-row:hover .msg {
-        color: var(--text-1);
-      }
-      .gh-row .sha {
-        font: 400 12px/20px var(--mono);
-        color: var(--accent-text);
-      }
-      .gh-row .msg {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: var(--text-1);
-      }
-      .gh-row .msg em {
-        font-style: normal;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--text-2);
-        margin-right: 6px;
-      }
-      .gh-row time {
-        font: 400 12px/20px var(--mono);
-        color: var(--text-2);
-        white-space: nowrap;
-      }
-      .gh-people {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .gh-person {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        height: 32px;
-        padding: 0 10px 0 4px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--surface-2);
-        text-decoration: none;
-        font-size: 13px;
-      }
-      .gh-person img {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-      }
-      .gh-person span {
-        font: 400 12px/1 var(--mono);
-        color: var(--text-2);
-      }
-      .gh-langs {
-        display: flex;
-        height: 8px;
-        border-radius: 2px;
-        overflow: hidden;
-        gap: 2px;
-        margin-bottom: 12px;
-      }
-      .gh-legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 16px;
-        font: 400 12px/16px var(--mono);
-        color: var(--text-2);
-      }
-      .gh-legend i {
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        border-radius: 2px;
-        margin-right: 6px;
-      }
-      .ci-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--text-3);
-      }
-      .ci-dot.success {
-        background: var(--success);
-      }
-      .ci-dot.failure {
-        background: var(--danger);
-      }
-      .ci-dot.running {
-        background: var(--warning);
-      }
-      .gh-empty {
-        color: var(--text-2);
-        font-size: 13px;
-        padding: 6px 0;
-      }
-      .skel {
-        display: inline-block;
-        height: 12px;
-        width: 60%;
-        border-radius: 2px;
-        background: var(--surface-3);
-      }
-      .gh-foot {
-        grid-column: span 12;
-        font: 400 12px/16px var(--mono);
-        color: var(--text-2);
-      }
-
-      @media (max-width: 1023px) {
-        .gh-stats {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-        .gh-stat:nth-child(3) {
-          border-right: 0;
-        }
-        .gh-stat:nth-child(-n + 3) {
-          border-bottom: 1px solid var(--border-subtle);
-        }
-        .gh-commits,
-        .gh-side {
-          grid-column: span 12;
-        }
-        .grid4,
-        .stages {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .grid3 {
-          grid-template-columns: 1fr 1fr;
-        }
-        .principles {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-      @media (max-width: 639px) {
-        .wrap {
-          padding: 0 16px;
-        }
-        .hero {
-          padding-top: 56px;
-        }
-        h1 {
-          font-size: 36px;
-          line-height: 40px;
-        }
-        .motto {
-          font-size: 20px;
-          line-height: 28px;
-        }
-        .lead {
-          font-size: 16px;
-          line-height: 26px;
-        }
-        h2 {
-          font-size: 20px;
-          line-height: 28px;
-        }
-        section {
-          padding-top: 64px;
-        }
-        footer {
-          margin-top: 64px;
-        }
-        .nav-links .anchor,
-        .crumb {
-          display: none;
-        }
-        .grid2,
-        .grid3,
-        .grid4,
-        .stages,
-        .principles {
-          grid-template-columns: 1fr;
-        }
-        .card {
-          padding: 20px;
-        }
-        .ill-row {
-          grid-template-columns: 1fr;
-          gap: 8px;
-        }
-        .gh-stats {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .gh-stat {
-          padding: 16px;
-        }
-        .gh-stat:nth-child(odd) {
-          border-right: 1px solid var(--border-subtle);
-        }
-        .gh-stat:nth-child(even) {
-          border-right: 0;
-        }
-        .gh-stat:nth-child(-n + 4) {
-          border-bottom: 1px solid var(--border-subtle);
-        }
-        .gh-row {
-          grid-template-columns: 56px minmax(0, 1fr);
-        }
-        .gh-row time {
-          display: none;
-        }
-        .faq-i summary {
-          padding: 14px 16px;
-        }
-        .faq-i p {
-          padding: 0 16px 16px;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        html {
-          scroll-behavior: auto;
-        }
-        *:not(
-            .ponto-ov,
-            .ponto-svg,
-            .ponto-svg *,
-            .ponto-say,
-            .ponto-bal,
-            .ponto-bal *,
-            .ponto-pulse,
-            .ponto-hit,
-            .ponto-inline,
-            .ponto-inline *
-          ),
-        *:not(
-            .ponto-ov,
-            .ponto-svg,
-            .ponto-svg *,
-            .ponto-say,
-            .ponto-bal,
-            .ponto-bal *,
-            .ponto-pulse,
-            .ponto-hit,
-            .ponto-inline,
-            .ponto-inline *
-          )::before,
-        *:not(
-            .ponto-ov,
-            .ponto-svg,
-            .ponto-svg *,
-            .ponto-say,
-            .ponto-bal,
-            .ponto-bal *,
-            .ponto-pulse,
-            .ponto-hit,
-            .ponto-inline,
-            .ponto-inline *
-          )::after {
-          transition-duration: 0ms !important;
-          animation: none !important;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <script src="/ponto.js?v=8" data-companion></script>
-    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <symbol id="i-github" viewBox="0 0 24 24">
-          <path
-            d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"
-          />
-          <path d="M9 18c-4.51 2-5-2-7-2" />
-        </symbol>
-        <symbol id="i-book" viewBox="0 0 24 24">
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-        </symbol>
-        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 7h10v10M7 17 17 7" /></symbol>
-        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
-        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
-        <symbol id="i-alert" viewBox="0 0 24 24">
-          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-          <path d="M12 9v4M12 17h.01" />
-        </symbol>
-        <symbol id="i-help" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" />
-        </symbol>
-        <symbol id="i-key" viewBox="0 0 24 24">
-          <circle cx="7.5" cy="15.5" r="5.5" />
-          <path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3" />
-        </symbol>
-        <symbol id="i-eye" viewBox="0 0 24 24">
-          <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" />
-          <circle cx="12" cy="12" r="3" />
-        </symbol>
-        <symbol id="i-shield" viewBox="0 0 24 24">
-          <path
-            d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-          />
-        </symbol>
-        <symbol id="i-git" viewBox="0 0 24 24">
-          <circle cx="6" cy="6" r="3" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="9" r="3" />
-          <path d="M6 9v6M18 12a6 6 0 0 1-6 6H9" />
-        </symbol>
-        <symbol id="i-message" viewBox="0 0 24 24">
-          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" />
-        </symbol>
-        <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8" /></symbol>
-        <symbol id="i-file" viewBox="0 0 24 24">
-          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
-          <path d="M14 2v4a2 2 0 0 0 2 2h4M10 13h4M10 17h4" />
-        </symbol>
-      </defs>
-    </svg>
-
-    <header class="nav">
-      <div class="wrap">
-        <a class="brand" href="/" aria-label="efer.online, início"
-          ><span class="mark" aria-hidden="true" data-ponto-origin>e</span>efer.online</a
-        >
-        <span class="crumb">/ projeto / <b>contraprova</b></span>
-        <nav class="nav-links" aria-label="Seções">
-          <a class="anchor" href="#ideia">A ideia</a>
-          <a class="anchor" href="#principios">Princípios</a>
-          <a class="anchor" href="#prototipo">Experimente</a>
-          <a class="anchor" href="#agentes">Agentes</a>
-          <a class="anchor" href="#participar">Participar</a>
-          <a class="anchor" href="#github">GitHub</a>
-          <a
-            class="icon-btn"
-            href="https://github.com/Efer-Eder/contraprova"
-            aria-label="Repositório no GitHub"
-            ><svg class="i"><use href="#i-github" /></svg
-          ></a>
-        </nav>
+<div class="nav-wrap">
+  <nav class="nav glass glass--host" aria-label="Principal" data-ponto="Barra do site: volta para o início do efer.online, pula entre as seções desta página e abre as perguntas." data-ponto-title="Barra" data-ponto-hint="Toque em Perguntas para falar comigo.">
+    <span class="glass-bg" aria-hidden="true"></span>
+    <a class="brand" href="/" data-ponto-origin>efer<b>.</b>online</a>
+    <a class="nav-link" href="#ideia">A ideia</a>
+    <a class="nav-link" href="#principios">Princípios</a>
+    <a class="nav-link" href="#prototipo">Experimente</a>
+    <a class="nav-link" href="#agentes">Agentes</a>
+    <a class="nav-link" href="#participar">Participar</a>
+    <button class="btn btn-sm glass" type="button" data-ponto-open="faq">Perguntas</button>
+    <a class="btn btn-sm btn-icon glass" href="https://github.com/Efer-Eder/contraprova" aria-label="Repositório no GitHub"><svg class="i"><use href="#i-github"/></svg></a>
+    <div style="position:relative">
+      <button class="btn btn-sm btn-icon glass" type="button" data-menu="menu-mais" aria-haspopup="menu" aria-expanded="false" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      <div class="menu glass glass--host" id="menu-mais" role="menu" style="right:0;top:46px">
+        <span class="glass-bg" aria-hidden="true"></span>
+        <a role="menuitem" href="#ideia">A ideia</a>
+        <a role="menuitem" href="#principios">Princípios</a>
+        <a role="menuitem" href="#estados">Estados de decisão</a>
+        <a role="menuitem" href="#prototipo">Experimente a CLI</a>
+        <a role="menuitem" href="#evolucao">Evolução</a>
+        <a role="menuitem" href="#agentes">Agentes</a>
+        <a role="menuitem" href="#participar">Participar</a>
+        <a role="menuitem" href="#github">GitHub</a>
+        <hr>
+        <a role="menuitem" href="/">Todos os projetos</a>
       </div>
-    </header>
+    </div>
+  </nav>
+</div>
 
-    <main id="conteudo">
-      <div class="wrap">
-        <div class="hero">
-          <div class="eyebrow">
-            <span class="badge">open source · MIT</span>
-            <span class="badge warn"><span class="dot"></span>alpha · experimental</span>
-            <span class="badge">CLI · consultivo local</span>
-          </div>
-          <h1>Contraprova</h1>
-          <p class="motto">Desenvolva com IA. Valide com evidências.</p>
-          <p class="lead">
-            Uma <strong>CLI open source</strong> que funciona como camada independente de
-            verificação para software feito com ajuda de IA. A ideia central: nunca confiar em uma
-            IA só porque ela afirma que o código funciona. Exigir prova.
-          </p>
-          <div class="status" role="note">
-            <svg class="i"><use href="#i-alert" /></svg>
-            <div>
-              <b>Estado atual: alpha, experimental, de nível consultivo local.</b>
-              A CLI é o produto principal e já roda: ela recomenda, não impede nada. Não é
-              proteção, não garante ausência de bugs e ainda não há pacote no npm. Skills e
-              integrações com agentes complementam a CLI, não a substituem. Nada aqui é prazo ou
-              promessa de entrega.
-            </div>
-          </div>
-          <div class="ctas">
-            <a class="btn primary" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/manifesto.md"
-              ><svg class="i"><use href="#i-book" /></svg>Ler o manifesto</a
-            >
-            <a class="btn secondary" href="#prototipo"
-              ><svg class="i"><use href="#i-terminal" /></svg>Experimente a CLI</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova"
-              ><svg class="i"><use href="#i-github" /></svg>Repositório no GitHub</a
-            >
-          </div>
-          <div class="index">
-            <span>/projeto/contraprova</span>
-            <span>github.com/Efer-Eder/contraprova</span>
+<main id="conteudo">
+  <header class="hero wrap" data-ponto="Topo da página: o Contraprova é uma CLI open source que confere, com evidência, se o software feito com IA funciona. Está em alpha, é experimental e consultiva: recomenda, não impede." data-ponto-title="Contraprova" data-ponto-hint="Leia o aviso de estado e depois experimente a CLI." data-ponto-mood="curious" data-ponto-tip="Quer ver o comando? A seção Experimente a CLI tem os dois passos, com botão de copiar.">
+    <div class="chips-row">
+      <span class="chip glass">open source · MIT</span>
+      <span class="chip glass"><span class="dot warn"></span>alpha · experimental</span>
+      <span class="chip glass">CLI · consultivo local</span>
+    </div>
+    <h1 class="t-hero">Contraprova</h1>
+    <p class="motto">Desenvolva com IA. Valide com evidências.</p>
+    <p class="t-lead">Uma <b style="color:var(--ink)">CLI open source</b> que funciona como camada independente de verificação para software feito com ajuda de IA. A ideia central: nunca confiar em uma IA só porque ela afirma que o código funciona. Exigir prova.</p>
+    <div class="aviso" role="note" data-ponto="O estado real do projeto: a CLI roda, mas é alpha e só recomenda. Não é proteção, não garante ausência de bugs e ainda não há pacote no npm." data-ponto-title="Estado atual" data-ponto-mood="focus">
+      <svg class="i"><use href="#i-alert"/></svg>
+      <div><b>Estado atual: alpha, experimental, de nível consultivo local.</b> A CLI é o produto principal e já roda: ela recomenda, não impede nada. Não é proteção, não garante ausência de bugs e ainda não há pacote no npm. Skills e integrações com agentes complementam a CLI, não a substituem. Nada aqui é prazo ou promessa de entrega.</div>
+    </div>
+    <div class="actions">
+      <a class="btn btn-lg btn-filled glass" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/manifesto.md" data-ponto="Abre o manifesto no GitHub: a fonte de verdade do produto, com a especificação completa." data-ponto-title="Manifesto" data-ponto-hint="Boa leitura para entender o porquê do projeto."><svg class="i"><use href="#i-book"/></svg>Ler o manifesto</a>
+      <a class="btn btn-lg btn-tinted glass" href="#prototipo" data-ponto="Leva até os comandos para rodar a CLI no seu projeto." data-ponto-title="Experimente" data-ponto-hint="Dois comandos: init e check."><svg class="i"><use href="#i-terminal"/></svg>Experimente a CLI</a>
+      <a class="btn btn-lg btn-tinted glass" href="https://github.com/Efer-Eder/contraprova" data-ponto="O repositório público, com código, documentação e issues." data-ponto-title="Repositório"><svg class="i"><use href="#i-github"/></svg>Repositório no GitHub</a>
+    </div>
+    <div class="caminhos"><span>/projeto/contraprova</span><span>github.com/Efer-Eder/contraprova</span></div>
+  </header>
+
+  <section class="section alt" id="ideia" aria-labelledby="t-ideia" data-ponto="O problema que o projeto ataca: o agente diz que terminou, mas teste verde não prova que o código está certo." data-ponto-title="A ideia" data-ponto-hint="Clique numa das alegações para ver o que se verifica." data-ponto-tip="Clique nas três alegações da ilustração: eu explico o que a Contraprova conferiria em cada uma.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">README.md · docs/manifesto.md</div>
+        <h2 class="t-h2" id="t-ideia">O problema: o agente diz que terminou</h2>
+        <p>A capacidade de construir software com IA cresceu mais rápido que a capacidade de verificar a qualidade dele. Hoje dá para pedir a um agente um sistema inteiro sem saber avaliar os testes que ele escreveu.</p>
+      </div>
+      <div class="grid">
+        <div class="card" data-ponto="Cinco jeitos de um teste verde enganar. Não pressupõe má intenção: é o efeito de otimizar para concluir a tarefa." data-ponto-title="Verde não é correto">
+          <h3 class="t-h3">Verde não é o mesmo que correto</h3>
+          <ul class="pts no">
+            <li><svg class="i"><use href="#i-x"/></svg><span>Um teste aprovado pode verificar o comportamento errado.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Um erro pode ter sido silenciado em vez de corrigido.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Uma dependência pode ter sido inventada.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Uma funcionalidade pode existir só na tela.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Um pipeline pode estar verde porque não rodou as verificações.</span></li>
+          </ul>
+          <p>Isso não pressupõe má intenção: otimizar para concluir a tarefa pode produzir soluções que parecem corretas sem satisfazer a necessidade original.</p>
+        </div>
+        <div class="card" data-ponto="Contraprova é o segundo exame, independente, que confirma ou derruba o primeiro. O produto não promete software sem bugs." data-ponto-title="Por que esse nome">
+          <h3 class="t-h3">Por que "contraprova"</h3>
+          <p>Na perícia, a contraprova é o segundo exame, independente, que confirma ou derruba o primeiro. É essa a ideia: quem constrói não é quem confere, e a conclusão precisa de evidência observável, não da palavra do próprio agente.</p>
+          <p>O projeto nasceu com o nome de trabalho VibeGuard e passou a se chamar Contraprova em 2026-11-27. A busca em bases de marcas ainda está pendente.</p>
+          <p>O produto <b>não promete software sem bugs</b>. Promete não confundir ausência de evidência de erro com evidência de funcionamento.</p>
+        </div>
+      </div>
+
+      <div class="ill" aria-label="Ilustração do conceito">
+        <div class="ill-bar">alegação x evidência<span class="tag">ilustração do conceito, não é saída de software</span></div>
+        <button class="ex" type="button" aria-pressed="false" data-claim="Todos os testes passam." data-check="Os testes cobrem o critério pedido? Algum foi enfraquecido ou apagado?" data-ponto="Exemplo inventado: um agente diz que todos os testes passam. A pergunta é se os testes valem alguma coisa." data-ponto-title="Alegação 1" data-ponto-hint="Clique para eu explicar.">
+          <div><small>O agente disse</small><span class="t">"Todos os testes passam."</span></div>
+          <div><small>O que se verifica</small><span class="t">Os testes cobrem o critério pedido? Algum foi enfraquecido ou apagado?</span></div>
+          <span class="state unk"><i></i>inconclusivo</span>
+        </button>
+        <button class="ex" type="button" aria-pressed="false" data-claim="Corrigi o bug." data-check="O defeito foi reproduzido antes e deixou de ocorrer depois, sem quebrar outra coisa?" data-ponto="Exemplo inventado: o agente diz que corrigiu um bug. A prova é reproduzir antes e depois." data-ponto-title="Alegação 2" data-ponto-hint="Clique para eu explicar.">
+          <div><small>O agente disse</small><span class="t">"Corrigi o bug."</span></div>
+          <div><small>O que se verifica</small><span class="t">O defeito foi reproduzido antes e deixou de ocorrer depois, sem quebrar outra coisa?</span></div>
+          <span class="state ok"><i></i>aprovado</span>
+        </button>
+        <button class="ex" type="button" aria-pressed="false" data-claim="A publicação está segura." data-check="A esteira roda de fato as verificações obrigatórias?" data-ponto="Exemplo inventado: o agente diz que a publicação está segura. Falta conferir se a esteira roda as verificações." data-ponto-title="Alegação 3" data-ponto-hint="Clique para eu explicar.">
+          <div><small>O agente disse</small><span class="t">"A publicação está segura."</span></div>
+          <div><small>O que se verifica</small><span class="t">A esteira roda de fato as verificações obrigatórias?</span></div>
+          <span class="state block"><i></i>bloqueado</span>
+        </button>
+      </div>
+      <div class="nota"><b>Sobre a ilustração acima:</b> são exemplos inventados para explicar o conceito. O que aparece ali não é saída da CLI.</div>
+    </div>
+  </section>
+
+  <section class="section" id="o-que" aria-labelledby="t-o-que" data-ponto="O que o Contraprova pretende ser e o que não é. Parte do que está na lista de intenções já existe, parte não." data-ponto-title="O que é e o que não é" data-ponto-hint="Compare as duas colunas." data-ponto-tip="A coluna da esquerda mistura o que já existe com o que ainda é intenção. O estado real está na seção Experimente a CLI.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">README.md · seção 27 do manifesto</div>
+        <h2 class="t-h2" id="t-o-que">O que ele pretende ser, e o que não é</h2>
+        <p>Uma camada que separa a construção do software da verificação da qualidade, dentro da autoridade técnica que realmente tiver.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3 class="t-h3">Pretende (parte já existe, parte não)</h3>
+          <ul class="pts ok">
+            <li><svg class="i"><use href="#i-check"/></svg><span>Transformar a intenção de quem constrói em critérios de aceitação verificáveis.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Tratar testes, relatórios e comentários como alegações a verificar, não como fatos.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Produzir evidências independentes e detectar regressões e testes enfraquecidos.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Fiscalizar a esteira de publicação e explicar riscos em linguagem compreensível.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Impedir aprovações indevidas, quando houver integração e autoridade para isso.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 class="t-h3">Não é</h3>
+          <ul class="pts no">
+            <li><svg class="i"><use href="#i-x"/></svg><span>Apenas um gerador de testes, revisor de código, scanner ou painel de métricas.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Uma promessa de ausência de bugs nem uma certificação automática de segurança.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Um substituto universal de especialistas.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Algo que modifica código, instala componentes, envia dados ou publica versões sem permissão.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Uma acusação: o objetivo é verificar, não condenar sem evidência.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt" id="principios" aria-labelledby="t-pr" data-ponto="Os 12 princípios do projeto, em resumo. O texto completo e os critérios estão no manifesto e na especificação." data-ponto-title="Princípios" data-ponto-hint="Passe o mouse nos cartões." data-ponto-tip="Se só um princípio importa: nada é verdadeiro só por existir. Teste, relatório ou declaração de agente são alegações.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">docs/especificacao/principios.md</div>
+        <h2 class="t-h2" id="t-pr">Os 12 princípios</h2>
+        <p>Resumo. O texto completo e os critérios estão no manifesto e na especificação do repositório.</p>
+      </div>
+      <div class="grid3">
+        <div class="card mini"><div class="n">01</div><h3>Desconfiança inicial</h3><p>Nada é verdadeiro só por existir: teste, relatório, comentário ou declaração de agente.</p></div>
+        <div class="card mini"><div class="n">02</div><h3>Evidência antes de opinião</h3><p>Resultado observado vale mais que a conclusão de um modelo.</p></div>
+        <div class="card mini"><div class="n">03</div><h3>Independência</h3><p>Quem implementa não controla sozinho os critérios de aprovação.</p></div>
+        <div class="card mini"><div class="n">04</div><h3>Falha segura</h3><p>Verificação obrigatória ausente, interrompida ou inconclusiva não equivale a sucesso.</p></div>
+        <div class="card mini"><div class="n">05</div><h3>Transparência</h3><p>Toda conclusão indica origem, escopo e limitações.</p></div>
+        <div class="card mini"><div class="n">06</div><h3>Não regressão</h3><p>Corrigir uma funcionalidade não autoriza quebrar outra.</p></div>
+        <div class="card mini"><div class="n">07</div><h3>Não manipulação</h3><p>Testes não podem ser enfraquecidos em silêncio para acomodar código incorreto.</p></div>
+        <div class="card mini"><div class="n">08</div><h3>Controle humano</h3><p>Mudança de requisito, exceção e risco aceito são explícitos.</p></div>
+        <div class="card mini"><div class="n">09</div><h3>Privilégio mínimo</h3><p>Analisar um projeto não deve exigir acesso irrestrito a produção, segredos ou contas administrativas.</p></div>
+        <div class="card mini"><div class="n">10</div><h3>Neutralidade</h3><p>A confiança não depende da marca do agente que escreveu o código.</p></div>
+        <div class="card mini"><div class="n">11</div><h3>Proporcionalidade</h3><p>As verificações consideram risco, tamanho e contexto, sem esconder lacunas.</p></div>
+        <div class="card mini"><div class="n">12</div><h3>Reprodutibilidade</h3><p>Outra execução equivalente deve conseguir verificar a mesma evidência.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="estados" aria-labelledby="t-est" data-ponto="Os estados de decisão. A CLI emite aprovado, bloqueado e inconclusivo. Exceção autorizada ainda não está implementada." data-ponto-title="Estados de decisão" data-ponto-hint="Inconclusivo nunca vira aprovado." data-ponto-tip="Regra de ouro: na dúvida, o resultado é inconclusivo, nunca aprovado.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">docs/especificacao/estados-de-decisao.md</div>
+        <h2 class="t-h2" id="t-est">Os 4 estados de decisão</h2>
+        <p>A decisão de qualidade vem de políticas explícitas e evidências, não de uma nota subjetiva de IA. A CLI emite aprovado, bloqueado e inconclusivo. A exceção autorizada ainda não está implementada.</p>
+      </div>
+      <div class="grid4">
+        <div class="card mini"><span class="state ok"><i></i>aprovado</span><p>Verificações obrigatórias concluídas e critérios atendidos, dentro do escopo declarado.</p></div>
+        <div class="card mini"><span class="state block"><i></i>bloqueado</span><p>Falha obrigatória, risco proibido ou violação comprovada de política.</p></div>
+        <div class="card mini"><span class="state unk"><i></i>inconclusivo</span><p>Evidência insuficiente, execução incompleta, ambiente indisponível ou conflito não resolvido.</p></div>
+        <div class="card mini"><span class="state exc"><i></i>exceção autorizada</span><p>Risco conhecido aceito por pessoa autorizada, com justificativa, escopo e validade.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt" id="modos" aria-labelledby="t-modos" data-ponto="Modo consultivo e modo protegido. Hoje só existe o consultivo: ele recomenda, não impede nada." data-ponto-title="Modos" data-ponto-hint="Só o consultivo existe hoje.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">docs/manifesto.md</div>
+        <h2 class="t-h2" id="t-modos">Modo consultivo e modo protegido</h2>
+        <p>O manifesto exige que o produto mostre qual modo está ativo.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="ico"><svg class="i"><use href="#i-eye"/></svg></div>
+          <h3 class="t-h3">Consultivo</h3>
+          <p>Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada. É o único modo que a CLI tem hoje.</p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg class="i"><use href="#i-shield"/></svg></div>
+          <h3 class="t-h3">Protegido</h3>
+          <p>Tem integração e autoridade para impedir a publicação. Nesse modo, os estados bloqueado e inconclusivo impedem a publicação. Ainda não existe.</p>
+        </div>
+      </div>
+      <div class="nota"><b>Sem falsa proteção:</b> uma versão consultiva nunca será apresentada como proteção inviolável. Se o agente tiver controle administrativo sobre a máquina, as contas e a publicação, uma ferramenta local não consegue garantir proteções invioláveis, e o produto deve dizer isso.</div>
+    </div>
+  </section>
+
+  <section class="section sec-dark" id="prototipo" aria-labelledby="t-proto" data-ponto="Aqui estão os comandos para rodar a CLI. Ela é alpha e consultiva, não tem pacote no npm e executa código na sua máquina." data-ponto-title="Experimente a CLI" data-ponto-hint="Copie o init, depois o check, na pasta do seu projeto." data-ponto-mood="focus" data-ponto-tip="Rode primeiro o init: ele só lê o projeto e grava o contraprova.json. O check é o que executa os testes.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">motor/README.md</div>
+        <h2 class="t-h2" id="t-proto">Experimente a CLI</h2>
+        <p>A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada. Não é proteção, e não há pacote no npm ainda.</p>
+      </div>
+      <div class="grid">
+        <div class="card" data-ponto="Como rodar: Node.js 22 ou mais novo, na pasta do projeto a verificar. Primeiro init, depois check." data-ponto-title="Como rodar" data-ponto-hint="Use os botões Copiar." data-ponto-mood="focus">
+          <div class="ico"><svg class="i"><use href="#i-terminal"/></svg></div>
+          <h3 class="t-h3">Como rodar</h3>
+          <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <code>init</code>, que lê o projeto sem executar nada dele e grava o <code>contraprova.json</code>, e depois o <code>check</code>:</p>
+          <div class="cmdrow"><code tabindex="0" aria-label="Comando init">npx --yes github:Efer-Eder/contraprova init</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova init" data-nome="init" data-ponto="Copia o comando init: investiga o projeto sem executar nada dele e grava o contraprova.json." data-ponto-title="Copiar init"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
+          <div class="cmdrow"><code tabindex="0" aria-label="Comando check">npx --yes github:Efer-Eder/contraprova check</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova check" data-nome="check" data-ponto="Copia o comando check: executa os testes de verdade, tenta provar que eles conseguem falhar e emite a decisão." data-ponto-title="Copiar check"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
+          <p>Para instalar a skill para o agente do projeto, acrescente <code>--com-skill</code> (pasta <code>.agents/skills/</code>) ou <code>--skill-claude</code> (pasta do Claude Code) ao <code>init</code>.</p>
+          <div class="nota warn"><b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do repositório. O código do projeto verificado também roda na sua máquina, com as suas permissões. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia de prova, o que reduz o risco, mas não isola.</div>
+        </div>
+        <div class="card" data-ponto="O que a CLI faz hoje, de verdade. Tudo isso foi conferido no README do motor." data-ponto-title="O que ele faz">
+          <div class="ico"><svg class="i"><use href="#i-check"/></svg></div>
+          <h3 class="t-h3">O que ele faz</h3>
+          <ul class="pts ok">
+            <li><svg class="i"><use href="#i-check"/></svg><span>Executa os testes do projeto de verdade, em vez de confiar no que foi alegado.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Injeta defeitos simples numa cópia temporária e só aprova se os testes pegarem todos os defeitos válidos. Defeito que nem compila é inválido e não conta. O projeto original não é alterado.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Sobrevivente, tempo esgotado, critério reduzido, <code>--sem-prova</code> ou falha de ambiente nunca aprovam: dão inconclusivo. Um defeito sentinela e a reexecução da base protegem a prova.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Com <code>--base</code>, aponta enfraquecimento de testes e do <code>contraprova.json</code>.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Audita workflows do GitHub Actions por heurística e lista sinais de implementação incompleta, como hipótese a investigar.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs".</span></li>
+          </ul>
+        </div>
+        <div class="card span2" data-ponto="Os limites atuais da CLI. Leia antes de rodar em projeto real." data-ponto-title="Ecossistemas e limites" data-ponto-hint="Sem isolamento: não rode em projeto em que você não confia." data-ponto-mood="focus">
+          <div class="ico"><svg class="i"><use href="#i-alert"/></svg></div>
+          <h3 class="t-h3">Ecossistemas e limites</h3>
+          <ul class="pts no">
+            <li><svg class="i"><use href="#i-x"/></svg><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição. Unidades de monorepo são listadas, mas ainda não executadas separadamente.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Ainda não gera testes independentes, não detecta alucinação (imports e APIs inexistentes), não confere documentação contra código e não audita mocks.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Sem isolamento: o código analisado roda na sua máquina, com as suas permissões. Não rode em projeto em que você não confia.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado. O isolamento de verdade também ainda não existe.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>A decisão "exceção autorizada" não está implementada.</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="nota"><b>O que foi verificado:</b> o motor tem 202 testes próprios, e a CI roda em Ubuntu e Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela ache todos os problemas de um projeto.</div>
+      <div class="links">
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/tree/main/motor"><svg class="i"><use href="#i-arrow"/></svg>Código e README do motor</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="evolucao" aria-labelledby="t-evo" data-ponto="A evolução proposta em 4 etapas. São capacidades, não prazos, e nenhuma está pronta." data-ponto-title="Evolução" data-ponto-hint="Hoje a CLI cobre parte da etapa 1 e um pedaço da 2.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">ROADMAP.md</div>
+        <h2 class="t-h2" id="t-evo">Evolução proposta, em 4 etapas</h2>
+        <p>As etapas descrevem capacidades, não tecnologias nem prazos. Nenhuma está pronta: a CLI alpha já cobre parte da etapa 1 e toca em itens de outras, sem concluir nenhuma, e a ordem pode mudar.</p>
+      </div>
+      <div class="grid4">
+        <div class="card mini etapa"><div class="n">etapa 1</div><h3>Fundação</h3><p>Investigação de projetos, inventário de testes, critérios de aceitação, execução real, análise de alterações e relatórios de evidências.</p></div>
+        <div class="card mini etapa"><div class="n">etapa 2</div><h3>Validação independente</h3><p>Geração de testes, reprodução de bugs, avaliação da eficácia dos testes, detecção de regressões e auditoria de agentes.</p></div>
+        <div class="card mini etapa"><div class="n">etapa 3</div><h3>Proteção efetiva</h3><p>Políticas protegidas, isolamento, verificação da esteira de publicação e vinculação da aprovação ao artefato.</p></div>
+        <div class="card mini etapa"><div class="n">etapa 4</div><h3>Experiência ampliada</h3><p>Configuração guiada, histórico, explicações acessíveis, correções assistidas e integração com diferentes ambientes.</p></div>
+      </div>
+      <div class="nota"><b>Hoje:</b> a CLI alpha entrega parte da etapa 1 (investigação, execução real, relatório de evidências) e uma parte da etapa 2 (eficácia dos testes por defeitos injetados). O restante segue só especificado. O projeto tem mantenedor único e decide sem burocracia, registrando as decisões relevantes em ADRs.</div>
+    </div>
+  </section>
+
+  <section class="section alt" id="agentes" aria-labelledby="t-ag" data-ponto="Compatibilidade com agentes de IA. A matriz vem da documentação oficial de cada ferramenta, lida em 2026-11-27, e nenhuma foi executada contra este repositório." data-ponto-title="Agentes" data-ponto-hint="Veja a matriz completa no GitHub." data-ponto-tip="Pergunte pelo seu agente: eu digo se ele está em lido, com adaptador ou não confirmado.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">AGENTS.md · docs/agentes/compatibilidade.md</div>
+        <h2 class="t-h2" id="t-ag">Funciona com o seu agente</h2>
+        <p>Quem trabalha neste repositório com um agente de IA não precisa configurar nada à mão: o <code>AGENTS.md</code> da raiz é a fonte única de instruções, e cada ferramenta chega nele por um caminho próprio.</p>
+      </div>
+      <div class="card">
+        <h3 class="t-h3">Leem o AGENTS.md da raiz, segundo a documentação oficial</h3>
+        <div class="pills">
+          <span class="pill">OpenAI Codex (CLI e IDE)</span>
+          <span class="pill">Google Antigravity</span>
+          <span class="pill">Cursor (editor e CLI)</span>
+          <span class="pill">Windsurf</span>
+          <span class="pill">Roo Code</span>
+          <span class="pill">Kilo Code</span>
+          <span class="pill">Zed</span>
+          <span class="pill">JetBrains Junie</span>
+          <span class="pill">Amp</span>
+          <span class="pill">opencode</span>
+          <span class="pill">goose</span>
+          <span class="pill">Warp</span>
+          <span class="pill">Jules</span>
+          <span class="pill">Devin</span>
+          <span class="pill">Factory Droid</span>
+          <span class="pill">Augment Code</span>
+          <span class="pill">Kiro</span>
+        </div>
+      </div>
+      <div class="grid" style="margin-top:20px">
+        <div class="card">
+          <h3 class="t-h3">Com adaptador fornecido pelo repositório</h3>
+          <div class="pills">
+            <span class="pill">Claude Code (CLAUDE.md importa o AGENTS.md)</span>
+            <span class="pill">GitHub Copilot (cloud agent, CLI e chat no VS Code)</span>
+            <span class="pill">GitHub Copilot (demais ambientes, por cópia gerada)</span>
+            <span class="pill">Aider</span>
+            <span class="pill">Gemini CLI</span>
           </div>
         </div>
+        <div class="card">
+          <h3 class="t-h3">Não confirmado</h3>
+          <div class="pills">
+            <span class="pill off">Codex cloud</span>
+            <span class="pill off">Cursor Cloud Agents</span>
+            <span class="pill off">Cline</span>
+            <span class="pill off">Trae</span>
+            <span class="pill off">Qwen Code (caminho do arquivo)</span>
+            <span class="pill off">Amazon Q Developer</span>
+            <span class="pill off">Continue</span>
+            <span class="pill off">JetBrains AI Assistant</span>
+          </div>
+        </div>
+      </div>
+      <div class="nota"><b>Limite honesto:</b> a matriz reflete a documentação oficial de cada ferramenta, lida em 2026-11-27. <b>Nenhuma delas foi executada contra este repositório.</b> Para as não confirmadas, o repositório traz cópias do arquivo nas pastas próprias, mas a leitura delas não foi comprovada.</div>
+      <div class="links">
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/agentes/compatibilidade.md"><svg class="i"><use href="#i-arrow"/></svg>Matriz completa, com as fontes</a>
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/AGENTS.md"><svg class="i"><use href="#i-arrow"/></svg>AGENTS.md</a>
+      </div>
+    </div>
+  </section>
 
-        <section id="ideia" aria-labelledby="t-ideia">
-          <div class="sec-head">
-            <div class="eyebrow-mono">README.md · docs/manifesto.md</div>
-            <h2 id="t-ideia">O problema: o agente diz que terminou</h2>
-            <p>
-              A capacidade de construir software com IA cresceu mais rápido que a capacidade de
-              verificar a qualidade dele. Hoje dá para pedir a um agente um sistema inteiro sem
-              saber avaliar os testes que ele escreveu.
-            </p>
-          </div>
-          <div class="grid2">
-            <div class="card">
-              <h3>Verde não é o mesmo que correto</h3>
-              <ul class="list no">
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Um teste aprovado pode verificar o comportamento errado.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Um erro pode ter sido silenciado em vez de corrigido.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Uma dependência pode ter sido inventada.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Uma funcionalidade pode existir só na tela.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Um pipeline pode estar verde porque não rodou as verificações.</span>
-                </li>
-              </ul>
-              <p>
-                Isso não pressupõe má intenção: otimizar para concluir a tarefa pode produzir
-                soluções que parecem corretas sem satisfazer a necessidade original.
-              </p>
-            </div>
-            <div class="card">
-              <h3>Por que "contraprova"</h3>
-              <p>
-                Na perícia, a contraprova é o segundo exame, independente, que confirma ou derruba
-                o primeiro. É essa a ideia: quem constrói não é quem confere, e a conclusão
-                precisa de evidência observável, não da palavra do próprio agente.
-              </p>
-              <p>
-                O projeto nasceu com o nome de trabalho VibeGuard e passou a se chamar Contraprova
-                em 2026-11-27. A busca em bases de marcas ainda está pendente.
-              </p>
-              <p>
-                O produto <b style="color: var(--text-1); font-weight: 500">não promete software sem bugs</b>.
-                Promete não confundir ausência de evidência de erro com evidência de
-                funcionamento.
-              </p>
-            </div>
-          </div>
+  <section class="section" id="participar" aria-labelledby="t-part" data-ponto="Como participar agora: rodar a CLI em projetos reais e relatar acertos e erros é a contribuição mais útil. Discutir a especificação também ajuda." data-ponto-title="Participar" data-ponto-hint="Comece pelas perguntas em aberto." data-ponto-mood="happy" data-ponto-tip="Rodou a CLI num projeto seu? Contar o que ela acertou e errou é a ajuda mais valiosa agora.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">CONTRIBUTING.md · AI_POLICY.md</div>
+        <h2 class="t-h2" id="t-part">Como participar agora</h2>
+        <p>Rodar a CLI em projetos reais e relatar o que ela acertou e errou é a contribuição mais útil agora. Discutir a especificação e as perguntas em aberto também ajuda.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <ol class="steps">
+            <li><span><b>Leia o manifesto.</b> É a fonte de verdade do produto, com a especificação completa.</span></li>
+            <li><span><b>Discuta as perguntas em aberto</b> em issues e Discussions. São decisões que ninguém tomou ainda, de propósito.</span></li>
+            <li><span><b>Proponha mudanças maiores por RFC.</b> Decisão de arquitetura ou processo vira ADR.</span></li>
+            <li><span><b>Corrija, traduza ou melhore a documentação.</b> Erro e link quebrado entram por PR direto.</span></li>
+            <li><span><b>Rode a CLI</b> em projetos seus e relate o que ela acertou e errou.</span></li>
+          </ol>
+        </div>
+        <div class="card" data-ponto="A política de IA do projeto: usar IA para contribuir é permitido, com uma pessoa responsável e divulgação em contribuições externas." data-ponto-title="Política de IA">
+          <div class="ico"><svg class="i"><use href="#i-key"/></svg></div>
+          <h3 class="t-h3">Política de IA</h3>
+          <p>Usar IA para contribuir é permitido, com uma pessoa responsável pelo resultado. Contribuições externas devem divulgar o uso de IA; os mantenedores estão isentos dessa exigência. Agentes não abrem PR, issue nem comentário sem aprovação humana, e as contribuições são certificadas por DCO, que só a pessoa pode assinar.</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/perguntas-em-aberto.md"><svg class="i"><use href="#i-help"/></svg>Perguntas em aberto</a>
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/rfcs/README.md"><svg class="i"><use href="#i-git"/></svg>RFCs</a>
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/CONTRIBUTING.md"><svg class="i"><use href="#i-file"/></svg>Como contribuir</a>
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/blob/main/AI_POLICY.md"><svg class="i"><use href="#i-file"/></svg>Política de IA</a>
+        <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/discussions"><svg class="i"><use href="#i-message"/></svg>Discussions</a>
+      </div>
+    </div>
+  </section>
 
-          <div class="ill" style="margin-top: 12px" aria-label="Ilustração do conceito">
-            <div class="ill-bar">
-              alegação x evidência<span class="chip">ilustração do conceito, não é saída de software</span>
-            </div>
-            <div class="ill-row">
-              <div><small>O agente disse</small><span class="t">"Todos os testes passam."</span></div>
-              <div><small>O que se verifica</small><span class="t">Os testes cobrem o critério pedido? Algum foi enfraquecido ou apagado?</span></div>
-              <span class="state unk"><span class="dot"></span>inconclusivo</span>
-            </div>
-            <div class="ill-row">
-              <div><small>O agente disse</small><span class="t">"Corrigi o bug."</span></div>
-              <div><small>O que se verifica</small><span class="t">O defeito foi reproduzido antes e deixou de ocorrer depois, sem quebrar outra coisa?</span></div>
-              <span class="state ok"><span class="dot"></span>aprovado</span>
-            </div>
-            <div class="ill-row">
-              <div><small>O agente disse</small><span class="t">"A publicação está segura."</span></div>
-              <div><small>O que se verifica</small><span class="t">A esteira roda de fato as verificações obrigatórias?</span></div>
-              <span class="state block"><span class="dot"></span>bloqueado</span>
-            </div>
-          </div>
-          <div class="note">
-            <b>Sobre a ilustração acima:</b> são exemplos inventados para explicar o conceito. O
-            que aparece ali não é saída da CLI.
-          </div>
-        </section>
-
-        <section id="o-que" aria-labelledby="t-o-que">
-          <div class="sec-head">
-            <div class="eyebrow-mono">README.md · seção 27 do manifesto</div>
-            <h2 id="t-o-que">O que ele pretende ser, e o que não é</h2>
-            <p>
-              Uma camada que separa a construção do software da verificação da qualidade, dentro da
-              autoridade técnica que realmente tiver.
-            </p>
-          </div>
-          <div class="grid2">
-            <div class="card">
-              <h3>Pretende (parte já existe, parte não)</h3>
-              <ul class="list ok">
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Transformar a intenção de quem constrói em critérios de aceitação verificáveis.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Tratar testes, relatórios e comentários como alegações a verificar, não como fatos.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Produzir evidências independentes e detectar regressões e testes enfraquecidos.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Fiscalizar a esteira de publicação e explicar riscos em linguagem compreensível.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Impedir aprovações indevidas, quando houver integração e autoridade para isso.</span>
-                </li>
-              </ul>
-            </div>
-            <div class="card">
-              <h3>Não é</h3>
-              <ul class="list no">
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Apenas um gerador de testes, revisor de código, scanner ou painel de métricas.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Uma promessa de ausência de bugs nem uma certificação automática de segurança.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Um substituto universal de especialistas.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Algo que modifica código, instala componentes, envia dados ou publica versões sem permissão.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-x" /></svg
-                  ><span>Uma acusação: o objetivo é verificar, não condenar sem evidência.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section id="principios" aria-labelledby="t-pr">
-          <div class="sec-head">
-            <div class="eyebrow-mono">docs/especificacao/principios.md</div>
-            <h2 id="t-pr">Os 12 princípios</h2>
-            <p>
-              Resumo. O texto completo e os critérios estão no manifesto e na especificação do
-              repositório.
-            </p>
-          </div>
-          <div class="principles">
-            <div class="pr"><span class="n">01</span><b>Desconfiança inicial</b><span class="d">Nada é verdadeiro só por existir: teste, relatório, comentário ou declaração de agente.</span></div>
-            <div class="pr"><span class="n">02</span><b>Evidência antes de opinião</b><span class="d">Resultado observado vale mais que a conclusão de um modelo.</span></div>
-            <div class="pr"><span class="n">03</span><b>Independência</b><span class="d">Quem implementa não controla sozinho os critérios de aprovação.</span></div>
-            <div class="pr"><span class="n">04</span><b>Falha segura</b><span class="d">Verificação obrigatória ausente, interrompida ou inconclusiva não equivale a sucesso.</span></div>
-            <div class="pr"><span class="n">05</span><b>Transparência</b><span class="d">Toda conclusão indica origem, escopo e limitações.</span></div>
-            <div class="pr"><span class="n">06</span><b>Não regressão</b><span class="d">Corrigir uma funcionalidade não autoriza quebrar outra.</span></div>
-            <div class="pr"><span class="n">07</span><b>Não manipulação</b><span class="d">Testes não podem ser enfraquecidos em silêncio para acomodar código incorreto.</span></div>
-            <div class="pr"><span class="n">08</span><b>Controle humano</b><span class="d">Mudança de requisito, exceção e risco aceito são explícitos.</span></div>
-            <div class="pr"><span class="n">09</span><b>Privilégio mínimo</b><span class="d">Analisar um projeto não deve exigir acesso irrestrito a produção, segredos ou contas administrativas.</span></div>
-            <div class="pr"><span class="n">10</span><b>Neutralidade</b><span class="d">A confiança não depende da marca do agente que escreveu o código.</span></div>
-            <div class="pr"><span class="n">11</span><b>Proporcionalidade</b><span class="d">As verificações consideram risco, tamanho e contexto, sem esconder lacunas.</span></div>
-            <div class="pr"><span class="n">12</span><b>Reprodutibilidade</b><span class="d">Outra execução equivalente deve conseguir verificar a mesma evidência.</span></div>
-          </div>
-        </section>
-
-        <section id="estados" aria-labelledby="t-est">
-          <div class="sec-head">
-            <div class="eyebrow-mono">docs/especificacao/estados-de-decisao.md</div>
-            <h2 id="t-est">Os 4 estados de decisão</h2>
-            <p>
-              A decisão de qualidade vem de políticas explícitas e evidências, não de uma nota
-              subjetiva de IA. A CLI emite aprovado, bloqueado e inconclusivo. A exceção
-              autorizada ainda não está implementada.
-            </p>
-          </div>
-          <div class="grid4">
-            <div class="card state-card">
-              <span class="state ok"><span class="dot"></span>aprovado</span>
-              <p>Verificações obrigatórias concluídas e critérios atendidos, dentro do escopo declarado.</p>
-            </div>
-            <div class="card state-card">
-              <span class="state block"><span class="dot"></span>bloqueado</span>
-              <p>Falha obrigatória, risco proibido ou violação comprovada de política.</p>
-            </div>
-            <div class="card state-card">
-              <span class="state unk"><span class="dot"></span>inconclusivo</span>
-              <p>Evidência insuficiente, execução incompleta, ambiente indisponível ou conflito não resolvido.</p>
-            </div>
-            <div class="card state-card">
-              <span class="state exc"><span class="dot"></span>exceção autorizada</span>
-              <p>Risco conhecido aceito por pessoa autorizada, com justificativa, escopo e validade.</p>
-            </div>
-          </div>
-        </section>
-
-        <section id="modos" aria-labelledby="t-modos">
-          <div class="sec-head">
-            <div class="eyebrow-mono">docs/manifesto.md</div>
-            <h2 id="t-modos">Modo consultivo e modo protegido</h2>
-            <p>O manifesto exige que o produto mostre qual modo está ativo.</p>
-          </div>
-          <div class="grid2">
-            <div class="card">
-              <div class="tile-icon"><svg class="i"><use href="#i-eye" /></svg></div>
-              <h3>Consultivo</h3>
-              <p>
-                Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada. É o
-                único modo que a CLI tem hoje.
-              </p>
-            </div>
-            <div class="card">
-              <div class="tile-icon"><svg class="i"><use href="#i-shield" /></svg></div>
-              <h3>Protegido</h3>
-              <p>
-                Tem integração e autoridade para impedir a publicação. Nesse modo, os estados
-                bloqueado e inconclusivo impedem a publicação. Ainda não existe.
-              </p>
-            </div>
-          </div>
-          <div class="note">
-            <b>Sem falsa proteção:</b> uma versão consultiva nunca será apresentada como proteção
-            inviolável. Se o agente tiver controle administrativo sobre a máquina, as contas e a
-            publicação, uma ferramenta local não consegue garantir proteções invioláveis, e o
-            produto deve dizer isso.
-          </div>
-        </section>
-
-        <section id="prototipo" aria-labelledby="t-proto">
-          <div class="sec-head">
-            <div class="eyebrow-mono">motor/README.md</div>
-            <h2 id="t-proto">Experimente a CLI</h2>
-            <p>
-              A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada.
-              Não é proteção, e não há pacote no npm ainda.
-            </p>
-          </div>
-          <div class="grid2">
-            <div class="card">
-              <div class="tile-icon"><svg class="i"><use href="#i-terminal" /></svg></div>
-              <h3>Como rodar</h3>
-              <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <span class="mono">init</span>, que lê o projeto sem executar nada dele e grava o <span class="mono">contraprova.json</span>, e depois o <span class="mono">check</span>:</p>
-              <pre class="code" tabindex="0" aria-label="Comandos para rodar a CLI">npx --yes github:Efer-Eder/contraprova init
-npx --yes github:Efer-Eder/contraprova check</pre>
-              <p>Para instalar a skill para o agente do projeto, acrescente <span class="mono">--com-skill</span> (pasta <span class="mono">.agents/skills/</span>) ou <span class="mono">--skill-claude</span> (pasta do Claude Code) ao <span class="mono">init</span>.</p>
-              <div class="note warn">
-                <b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do
-                repositório. O código do projeto verificado também roda na sua máquina, com as suas
-                permissões. O ambiente é filtrado e os arquivos <span class="mono">.env</span> ficam
-                fora da cópia de prova, o que reduz o risco, mas não isola.
-              </div>
-            </div>
-            <div class="card">
-              <div class="tile-icon"><svg class="i"><use href="#i-check" /></svg></div>
-              <h3>O que ele faz</h3>
-              <ul class="list ok">
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Executa os testes do projeto de verdade, em vez de confiar no que foi alegado.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Injeta defeitos simples numa cópia temporária e só aprova se os testes pegarem todos os defeitos válidos. Defeito que nem compila é inválido e não conta. O projeto original não é alterado.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Sobrevivente, tempo esgotado, critério reduzido, <span class="mono">--sem-prova</span> ou falha de ambiente nunca aprovam: dão inconclusivo. Um defeito sentinela e a reexecução da base protegem a prova.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Com <span class="mono">--base</span>, aponta enfraquecimento de testes e do <span class="mono">contraprova.json</span>.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Audita workflows do GitHub Actions por heurística e lista sinais de implementação incompleta, como hipótese a investigar.</span>
-                </li>
-                <li>
-                  <svg class="i"><use href="#i-check" /></svg
-                  ><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs".</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="card" style="margin-top: 12px">
-            <div class="tile-icon"><svg class="i"><use href="#i-alert" /></svg></div>
-            <h3>Ecossistemas e limites</h3>
-            <ul class="list no">
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <span class="mono">--comando</span>: nunca aprovam, por falta de medição. Unidades de monorepo são listadas, mas ainda não executadas separadamente.</span>
-              </li>
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>Ainda não gera testes independentes, não detecta alucinação (imports e APIs inexistentes), não confere documentação contra código e não audita mocks.</span>
-              </li>
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span>
-              </li>
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>Sem isolamento: o código analisado roda na sua máquina, com as suas permissões. Não rode em projeto em que você não confia.</span>
-              </li>
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado. O isolamento de verdade também ainda não existe.</span>
-              </li>
-              <li>
-                <svg class="i"><use href="#i-x" /></svg
-                ><span>A decisão "exceção autorizada" não está implementada.</span>
-              </li>
-            </ul>
-          </div>
-          <div class="note">
-            <b>O que foi verificado:</b> o motor tem 202 testes próprios, e a CI roda em Ubuntu e
-            Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela
-            ache todos os problemas de um projeto.
-          </div>
-          <div class="links">
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/tree/main/motor"
-              ><svg class="i"><use href="#i-arrow" /></svg>Código e README do motor</a
-            >
-          </div>
-        </section>
-
-        <section id="evolucao" aria-labelledby="t-evo">
-          <div class="sec-head">
-            <div class="eyebrow-mono">ROADMAP.md</div>
-            <h2 id="t-evo">Evolução proposta, em 4 etapas</h2>
-            <p>
-              As etapas descrevem capacidades, não tecnologias nem prazos. Nenhuma está
-              pronta: a CLI alpha já cobre parte da etapa 1 e toca em itens de outras, sem concluir
-              nenhuma, e a ordem pode mudar.
-            </p>
-          </div>
-          <div class="stages">
-            <div class="stage">
-              <div class="n">etapa 1</div>
-              <h3>Fundação</h3>
-              <p>Investigação de projetos, inventário de testes, critérios de aceitação, execução real, análise de alterações e relatórios de evidências.</p>
-            </div>
-            <div class="stage">
-              <div class="n">etapa 2</div>
-              <h3>Validação independente</h3>
-              <p>Geração de testes, reprodução de bugs, avaliação da eficácia dos testes, detecção de regressões e auditoria de agentes.</p>
-            </div>
-            <div class="stage">
-              <div class="n">etapa 3</div>
-              <h3>Proteção efetiva</h3>
-              <p>Políticas protegidas, isolamento, verificação da esteira de publicação e vinculação da aprovação ao artefato.</p>
-            </div>
-            <div class="stage">
-              <div class="n">etapa 4</div>
-              <h3>Experiência ampliada</h3>
-              <p>Configuração guiada, histórico, explicações acessíveis, correções assistidas e integração com diferentes ambientes.</p>
-            </div>
-          </div>
-          <div class="note">
-            <b>Hoje:</b> a CLI alpha entrega parte da etapa 1 (investigação, execução real,
-            relatório de evidências) e uma parte da etapa 2 (eficácia dos testes por defeitos
-            injetados). O restante segue só especificado. O projeto tem mantenedor único e decide
-            sem burocracia, registrando as decisões relevantes em ADRs.
-          </div>
-        </section>
-
-        <section id="agentes" aria-labelledby="t-ag">
-          <div class="sec-head">
-            <div class="eyebrow-mono">AGENTS.md · docs/agentes/compatibilidade.md</div>
-            <h2 id="t-ag">Funciona com o seu agente</h2>
-            <p>
-              Quem trabalha neste repositório com um agente de IA não precisa configurar nada à
-              mão: o <span class="mono">AGENTS.md</span> da raiz é a fonte única de instruções, e
-              cada ferramenta chega nele por um caminho próprio.
-            </p>
+  <section class="section alt" id="github" aria-labelledby="t-gh" data-ponto="Atividade do repositório, lida ao vivo da API pública do GitHub pelo seu navegador, com cache de 10 minutos." data-ponto-title="Atividade no GitHub" data-ponto-hint="Estrela, issue e PR contam." data-ponto-tip="Sem login o GitHub limita as consultas por IP. Se os números não carregarem, eles estão no repositório.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">api.github.com · ao vivo</div>
+        <h2 class="t-h2" id="t-gh">Atividade no GitHub</h2>
+        <p>Números lidos direto da API pública do GitHub pelo seu navegador, com cache de 10 minutos. Estrela, issue e PR contam; o repositório é o lugar da conversa.</p>
+      </div>
+      <div class="gh" id="gh">
+        <div class="card gh-stats">
+          <a class="gh-stat" id="gh-stars" href="https://github.com/Efer-Eder/contraprova/stargazers"><div class="k">estrelas</div><div class="v">·</div><div class="s">stargazers</div></a>
+          <a class="gh-stat" id="gh-forks" href="https://github.com/Efer-Eder/contraprova/forks"><div class="k">forks</div><div class="v">·</div><div class="s">cópias públicas</div></a>
+          <a class="gh-stat" id="gh-commits" href="https://github.com/Efer-Eder/contraprova/commits/main"><div class="k">commits</div><div class="v">·</div><div class="s">na main</div></a>
+          <a class="gh-stat" id="gh-issues" href="https://github.com/Efer-Eder/contraprova/issues"><div class="k">issues abertas</div><div class="v">·</div><div class="s">perguntas e ideias</div></a>
+          <a class="gh-stat" id="gh-prs" href="https://github.com/Efer-Eder/contraprova/pulls"><div class="k">PRs abertos</div><div class="v">·</div><div class="s">contribuições</div></a>
+          <a class="gh-stat" id="gh-ci" href="https://github.com/Efer-Eder/contraprova/actions/workflows/docs.yml"><div class="k">checagens</div><div class="v">·</div><div class="s">último run na main</div></a>
+        </div>
+        <div class="card gh-commits">
+          <div class="gh-head"><h3 class="t-h3">Últimos commits</h3><a href="https://github.com/Efer-Eder/contraprova/commits/main">ver todos</a></div>
+          <ul class="gh-list" id="gh-commit-list">
+            <li class="gh-empty"><span class="skel"></span></li>
+            <li class="gh-empty"><span class="skel" style="width:45%"></span></li>
+            <li class="gh-empty"><span class="skel" style="width:52%"></span></li>
+          </ul>
+        </div>
+        <div class="gh-side">
+          <div class="card">
+            <div class="gh-head"><h3 class="t-h3">Issues abertas</h3><a href="https://github.com/Efer-Eder/contraprova/issues/new/choose">abrir uma</a></div>
+            <ul class="gh-list" id="gh-issue-list"><li class="gh-empty"><span class="skel"></span></li></ul>
           </div>
           <div class="card">
-            <h3>Leem o AGENTS.md da raiz, segundo a documentação oficial</h3>
-            <div class="chips">
-              <span class="chip-t">OpenAI Codex (CLI e IDE)</span>
-              <span class="chip-t">Google Antigravity</span>
-              <span class="chip-t">Cursor (editor e CLI)</span>
-              <span class="chip-t">Windsurf</span>
-              <span class="chip-t">Roo Code</span>
-              <span class="chip-t">Kilo Code</span>
-              <span class="chip-t">Zed</span>
-              <span class="chip-t">JetBrains Junie</span>
-              <span class="chip-t">Amp</span>
-              <span class="chip-t">opencode</span>
-              <span class="chip-t">goose</span>
-              <span class="chip-t">Warp</span>
-              <span class="chip-t">Jules</span>
-              <span class="chip-t">Devin</span>
-              <span class="chip-t">Factory Droid</span>
-              <span class="chip-t">Augment Code</span>
-              <span class="chip-t">Kiro</span>
-            </div>
+            <div class="gh-head"><h3 class="t-h3">Contribuidores</h3><a href="https://github.com/Efer-Eder/contraprova/graphs/contributors">gráfico</a></div>
+            <div class="gh-people" id="gh-people"><span class="skel"></span></div>
           </div>
-          <div class="grid2" style="margin-top: 12px">
-            <div class="card">
-              <h3>Com adaptador fornecido pelo repositório</h3>
-              <div class="chips">
-                <span class="chip-t">Claude Code (CLAUDE.md importa o AGENTS.md)</span>
-                <span class="chip-t">GitHub Copilot (cloud agent, CLI e chat no VS Code)</span>
-                <span class="chip-t">GitHub Copilot (demais ambientes, por cópia gerada)</span>
-                <span class="chip-t">Aider</span>
-                <span class="chip-t">Gemini CLI</span>
-              </div>
-            </div>
-            <div class="card">
-              <h3>Não confirmado</h3>
-              <div class="chips">
-                <span class="chip-t off">Codex cloud</span>
-                <span class="chip-t off">Cursor Cloud Agents</span>
-                <span class="chip-t off">Cline</span>
-                <span class="chip-t off">Trae</span>
-                <span class="chip-t off">Qwen Code (caminho do arquivo)</span>
-                <span class="chip-t off">Amazon Q Developer</span>
-                <span class="chip-t off">Continue</span>
-                <span class="chip-t off">JetBrains AI Assistant</span>
-              </div>
-            </div>
+          <div class="card">
+            <div class="gh-head"><h3 class="t-h3">Linguagens</h3></div>
+            <div class="gh-langs" id="gh-langs"></div>
+            <div class="gh-legend" id="gh-legend"><span class="skel"></span></div>
           </div>
-          <div class="note">
-            <b>Limite honesto:</b> a matriz reflete a documentação oficial de cada ferramenta,
-            lida em 2026-11-27. <b>Nenhuma delas foi executada contra este repositório.</b> Para
-            as não confirmadas, o repositório traz cópias do arquivo nas pastas próprias, mas a
-            leitura delas não foi comprovada.
-          </div>
-          <div class="links">
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/agentes/compatibilidade.md"
-              ><svg class="i"><use href="#i-arrow" /></svg>Matriz completa, com as fontes</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/AGENTS.md"
-              ><svg class="i"><use href="#i-arrow" /></svg>AGENTS.md</a
-            >
-          </div>
-        </section>
-
-        <section id="participar" aria-labelledby="t-part">
-          <div class="sec-head">
-            <div class="eyebrow-mono">CONTRIBUTING.md · AI_POLICY.md</div>
-            <h2 id="t-part">Como participar agora</h2>
-            <p>
-              Rodar a CLI em projetos reais e relatar o que ela acertou e errou é a contribuição mais útil agora. Discutir a especificação e as perguntas em aberto também ajuda.
-            </p>
-          </div>
-          <div class="grid2">
-            <div class="card">
-              <ol class="steps">
-                <li>
-                  <span><b>Leia o manifesto.</b> É a fonte de verdade do produto, com a especificação completa.</span>
-                </li>
-                <li>
-                  <span><b>Discuta as perguntas em aberto</b> em issues e Discussions. São decisões que ninguém tomou ainda, de propósito.</span>
-                </li>
-                <li>
-                  <span><b>Proponha mudanças maiores por RFC.</b> Decisão de arquitetura ou processo vira ADR.</span>
-                </li>
-                <li>
-                  <span><b>Corrija, traduza ou melhore a documentação.</b> Erro e link quebrado entram por PR direto.</span>
-                </li>
-                <li>
-                  <span><b>Rode a CLI</b> em projetos seus e relate o que ela acertou e errou.</span>
-                </li>
-              </ol>
-            </div>
-            <div class="card">
-              <div class="tile-icon"><svg class="i"><use href="#i-key" /></svg></div>
-              <h3>Política de IA</h3>
-              <p>
-                Usar IA para contribuir é permitido, com uma pessoa responsável pelo resultado.
-                Contribuições externas devem divulgar o uso de IA; os mantenedores estão isentos
-                dessa exigência. Agentes não abrem PR, issue nem comentário sem aprovação humana,
-                e as contribuições são certificadas por DCO, que só a pessoa pode assinar.
-              </p>
-            </div>
-          </div>
-          <div class="links">
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/perguntas-em-aberto.md"
-              ><svg class="i"><use href="#i-help" /></svg>Perguntas em aberto</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/docs/rfcs/README.md"
-              ><svg class="i"><use href="#i-git" /></svg>RFCs</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/CONTRIBUTING.md"
-              ><svg class="i"><use href="#i-file" /></svg>Como contribuir</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/blob/main/AI_POLICY.md"
-              ><svg class="i"><use href="#i-file" /></svg>Política de IA</a
-            >
-            <a class="btn secondary" href="https://github.com/Efer-Eder/contraprova/discussions"
-              ><svg class="i"><use href="#i-message" /></svg>Discussions</a
-            >
-          </div>
-        </section>
-
-        <section id="github" aria-labelledby="t-gh">
-          <div class="sec-head">
-            <div class="eyebrow-mono">api.github.com · ao vivo</div>
-            <h2 id="t-gh">Atividade no GitHub</h2>
-            <p>
-              Números lidos direto da API pública do GitHub pelo seu navegador, com cache de 10
-              minutos. Estrela, issue e PR contam; o repositório é o lugar da conversa.
-            </p>
-          </div>
-          <div class="gh" id="gh">
-            <div class="card gh-stats">
-              <a class="gh-stat" id="gh-stars" href="https://github.com/Efer-Eder/contraprova/stargazers"
-                ><div class="k">estrelas</div>
-                <div class="v">·</div>
-                <div class="s">stargazers</div></a
-              >
-              <a class="gh-stat" id="gh-forks" href="https://github.com/Efer-Eder/contraprova/forks"
-                ><div class="k">forks</div>
-                <div class="v">·</div>
-                <div class="s">cópias públicas</div></a
-              >
-              <a class="gh-stat" id="gh-commits" href="https://github.com/Efer-Eder/contraprova/commits/main"
-                ><div class="k">commits</div>
-                <div class="v">·</div>
-                <div class="s">na main</div></a
-              >
-              <a class="gh-stat" id="gh-issues" href="https://github.com/Efer-Eder/contraprova/issues"
-                ><div class="k">issues abertas</div>
-                <div class="v">·</div>
-                <div class="s">perguntas e ideias</div></a
-              >
-              <a class="gh-stat" id="gh-prs" href="https://github.com/Efer-Eder/contraprova/pulls"
-                ><div class="k">PRs abertos</div>
-                <div class="v">·</div>
-                <div class="s">contribuições</div></a
-              >
-              <a class="gh-stat" id="gh-ci" href="https://github.com/Efer-Eder/contraprova/actions/workflows/docs.yml"
-                ><div class="k">checagens</div>
-                <div class="v">·</div>
-                <div class="s">último run na main</div></a
-              >
-            </div>
-            <div class="card gh-commits">
-              <div class="gh-head">
-                <h3>Últimos commits</h3>
-                <a href="https://github.com/Efer-Eder/contraprova/commits/main">ver todos</a>
-              </div>
-              <ul class="gh-list" id="gh-commit-list">
-                <li class="gh-empty"><span class="skel"></span></li>
-                <li class="gh-empty"><span class="skel" style="width: 45%"></span></li>
-                <li class="gh-empty"><span class="skel" style="width: 52%"></span></li>
-              </ul>
-            </div>
-            <div class="gh-side">
-              <div class="card">
-                <div class="gh-head">
-                  <h3>Issues abertas</h3>
-                  <a href="https://github.com/Efer-Eder/contraprova/issues/new/choose">abrir uma</a>
-                </div>
-                <ul class="gh-list" id="gh-issue-list">
-                  <li class="gh-empty"><span class="skel"></span></li>
-                </ul>
-              </div>
-              <div class="card">
-                <div class="gh-head">
-                  <h3>Contribuidores</h3>
-                  <a href="https://github.com/Efer-Eder/contraprova/graphs/contributors">gráfico</a>
-                </div>
-                <div class="gh-people" id="gh-people"><span class="skel"></span></div>
-              </div>
-              <div class="card">
-                <div class="gh-head"><h3>Linguagens</h3></div>
-                <div class="gh-langs" id="gh-langs"></div>
-                <div class="gh-legend" id="gh-legend"><span class="skel"></span></div>
-              </div>
-            </div>
-            <div class="gh-foot" id="gh-foot">carregando dados do GitHub...</div>
-          </div>
-        </section>
-
-        <section
-          id="faq"
-          aria-labelledby="t-faq"
-          data-ponto-title="Perguntas"
-          data-ponto="Tem uma pergunta que não está aqui? O repositório tem Discussions, e o manifesto responde a maioria. A resposta mais honesta sobre o Contraprova hoje é: uma CLI alpha, experimental e consultiva."
-          data-ponto-mood="feliz"
-          data-ponto-hint="tirar uma dúvida"
-        >
-          <div class="sec-head">
-            <div class="eyebrow-mono">perguntas frequentes</div>
-            <h2 id="t-faq">Perguntas frequentes</h2>
-          </div>
-          <div class="faq">
-            <details class="faq-i" data-ponto-faq>
-              <summary>Já posso instalar ou usar o Contraprova?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Sim, como alpha. A CLI roda com Node.js 22 ou mais novo, via <span class="mono">npx</span> direto do GitHub (veja a seção "Experimente a CLI"). Ela é experimental e consultiva: recomenda, não impede nada, e não é proteção. Não há pacote no npm nem serviço. Como o comando executa código do repositório e do projeto verificado, rode só em projetos em que você confia.</p>
-            </details>
-            <details class="faq-i" data-ponto-faq>
-              <summary>Quando vai ficar pronto?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Não há prazo. A CLI já roda em versão alpha, mas várias capacidades do roadmap ainda não existem, e o roadmap descreve capacidades, não datas.</p>
-            </details>
-            <details class="faq-i" data-ponto-faq>
-              <summary>Ele vai garantir que meu software não tem bugs?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Não. O projeto não promete ausência de bugs nem certificação de segurança. Promete não tratar ausência de evidência de erro como evidência de funcionamento, e dizer o que foi e o que não foi verificado.</p>
-            </details>
-            <details class="faq-i" data-ponto-faq>
-              <summary>Por que não é só mais um revisor de código com IA?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Porque a proposta é separar quem constrói de quem verifica, tratar o que o agente diz como alegação e basear a decisão em evidência observável e política explícita, não em uma nota de modelo.</p>
-            </details>
-            <details class="faq-i" data-ponto-faq>
-              <summary>Posso contribuir usando IA?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>Pode, com uma pessoa responsável pelo resultado e a divulgação do uso de IA no PR, no caso de contribuições externas. Agentes não abrem PR sem aprovação humana e não assinam o DCO. Os detalhes estão na <a href="https://github.com/Efer-Eder/contraprova/blob/main/AI_POLICY.md">política de IA</a>.</p>
-            </details>
-            <details class="faq-i" data-ponto-faq>
-              <summary>Qual é a licença?<span class="faq-ic" aria-hidden="true"></span></summary>
-              <p>MIT, definitiva. A CLI ainda não foi publicada como pacote no npm.</p>
-            </details>
-          </div>
-        </section>
+        </div>
+        <div class="gh-foot" id="gh-foot">carregando dados do GitHub...</div>
       </div>
-    </main>
+    </div>
+  </section>
 
-    <footer>
-      <div class="wrap">
-        <a class="brand" href="/"><span class="mark" aria-hidden="true">e</span>efer.online</a>
-        <span class="sp"></span>
-        <span class="mono">Contraprova · MIT</span>
-        <a href="https://github.com/Efer-Eder/contraprova">GitHub</a>
+  <section class="section" id="faq" aria-labelledby="t-faq" data-ponto-title="Perguntas" data-ponto="Tem uma pergunta que não está aqui? O repositório tem Discussions, e o manifesto responde a maioria. A resposta mais honesta sobre o Contraprova hoje é: uma CLI alpha, experimental e consultiva." data-ponto-mood="happy" data-ponto-hint="Tirar uma dúvida.">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="src">perguntas frequentes</div>
+        <h2 class="t-h2" id="t-faq">Perguntas frequentes</h2>
       </div>
-    </footer>
+      <div class="faq">
+        <details>
+          <summary>Já posso instalar ou usar o Contraprova?<span class="mais" aria-hidden="true"></span></summary>
+          <p>Sim, como alpha. A CLI roda com Node.js 22 ou mais novo, via <code>npx</code> direto do GitHub (veja a seção "Experimente a CLI"). Ela é experimental e consultiva: recomenda, não impede nada, e não é proteção. Não há pacote no npm nem serviço. Como o comando executa código do repositório e do projeto verificado, rode só em projetos em que você confia.</p>
+        </details>
+        <details>
+          <summary>Quando vai ficar pronto?<span class="mais" aria-hidden="true"></span></summary>
+          <p>Não há prazo. A CLI já roda em versão alpha, mas várias capacidades do roadmap ainda não existem, e o roadmap descreve capacidades, não datas.</p>
+        </details>
+        <details>
+          <summary>Ele vai garantir que meu software não tem bugs?<span class="mais" aria-hidden="true"></span></summary>
+          <p>Não. O projeto não promete ausência de bugs nem certificação de segurança. Promete não tratar ausência de evidência de erro como evidência de funcionamento, e dizer o que foi e o que não foi verificado.</p>
+        </details>
+        <details>
+          <summary>Por que não é só mais um revisor de código com IA?<span class="mais" aria-hidden="true"></span></summary>
+          <p>Porque a proposta é separar quem constrói de quem verifica, tratar o que o agente diz como alegação e basear a decisão em evidência observável e política explícita, não em uma nota de modelo.</p>
+        </details>
+        <details>
+          <summary>Posso contribuir usando IA?<span class="mais" aria-hidden="true"></span></summary>
+          <p>Pode, com uma pessoa responsável pelo resultado e a divulgação do uso de IA no PR, no caso de contribuições externas. Agentes não abrem PR sem aprovação humana e não assinam o DCO. Os detalhes estão na <a href="https://github.com/Efer-Eder/contraprova/blob/main/AI_POLICY.md">política de IA</a>.</p>
+        </details>
+        <details>
+          <summary>Qual é a licença?<span class="mais" aria-hidden="true"></span></summary>
+          <p>MIT, definitiva. A CLI ainda não foi publicada como pacote no npm.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
 
-    <script>
-      (() => {
-        const REPO = 'Efer-Eder/contraprova';
-        const API = 'https://api.github.com/repos/' + REPO;
-        const KEY = 'cp-gh-cache-v1';
-        const TTL = 10 * 60 * 1000;
-        const LANG_COLORS = {
-          Shell: '#89e051',
-          PowerShell: '#5391fe',
-          JavaScript: '#f1e05a',
-          TypeScript: '#3178c6',
-          HTML: '#e34c26',
-          CSS: '#663399',
-        };
-        const $ = (id) => document.getElementById(id);
-        const el = (tag, cls, text) => {
-          const n = document.createElement(tag);
-          if (cls) n.className = cls;
-          if (text != null) n.textContent = text;
-          return n;
-        };
-        const fmt = (n) => new Intl.NumberFormat('pt-BR').format(n);
-        const ago = (iso) => {
-          const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-          const units = [
-            [31536000, 'ano', 'anos'],
-            [2592000, 'mês', 'meses'],
-            [86400, 'dia', 'dias'],
-            [3600, 'h', 'h'],
-            [60, 'min', 'min'],
-          ];
-          for (const [sec, one, many] of units) {
-            const v = Math.floor(s / sec);
-            if (v >= 1) return 'há ' + v + ' ' + (v === 1 ? one : many);
-          }
-          return 'agora';
-        };
+<footer class="fc-palco" data-ponto="Rodapé do site: todos os projetos, o GitHub e um atalho pra me perguntar qualquer coisa." data-ponto-title="Rodapé" data-ponto-hint="Pergunta no campo da direita.">
+  <div class="fc-card glass" style="position:relative">
+    <span class="fc-ponto" data-ponto-ninho aria-hidden="true"></span>
+    <div class="fc-head">
+      <div><h3>efer<span class="marca-dot">.</span>online</h3><p>Projetos open source, jogos e ferramentas, feitos e mantidos por Efer Eder.</p></div>
+      <div class="fc-status">
+        <span class="chip glass"><span class="dot"></span>9 projetos no ar</span>
+        <span class="chip glass"><span class="dot"></span>5 open source</span>
+        <a class="chip glass" href="/#infra-t" style="text-decoration:none">Ver status</a>
+      </div>
+    </div>
+    <div class="fc-grid">
+      <div class="ft-col"><h4>Open source</h4><ul>
+        <li><a href="/projeto/brasil-dev-kit/">Brasil Dev Kit</a></li>
+        <li><a href="/projeto/brasil-tax-playground">Brasil Tax Playground</a></li>
+        <li><a href="/projeto/agent-orchestra/">Agent Orchestra</a></li>
+        <li><a href="/projeto/contraprova/">Contraprova</a></li>
+        <li><a href="/projeto/qr-livre/">QR Livre</a></li></ul></div>
+      <div class="ft-col"><h4>Jogos e CS2</h4><ul>
+        <li><a href="/jogo/fdpsa/">FDP S/A</a><span class="tag">+18</span></li>
+        <li><a href="/jogo/cs2-life/">CS2 Life</a></li>
+        <li><a href="/projeto/revengy-cs2/">Revengy</a></li></ul></div>
+      <div class="ft-col"><h4>Ferramentas</h4><ul>
+        <li><a href="/projeto/gerenciador-de-rede/">Gerenciador de Rede</a></li>
+        <li><a href="/api/brasil-dev-kit/">API pública</a></li></ul></div>
+      <div class="ft-col"><h4>Site</h4><ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/#atualizacoes">Novidades</a></li>
+        <li><a href="/#contribuicoes">Contribuições</a></li>
+        <li><a href="https://github.com/Efer-Eder">GitHub</a></li></ul></div>
+      <form class="fc-perg glass" data-ponto-pergunta>
+        <h4>Pergunta pro Ponto</h4>
+        <p>Ele responde sobre qualquer projeto do site.</p>
+        <input class="field glass" placeholder="Ex.: a API do CEP é grátis?" aria-label="Pergunta para o Ponto">
+      </form>
+    </div>
+    <div class="fc-base">
+      <span class="ft-legal">© 2026 Efer Eder</span>
+      <span class="ft-legal"><a href="https://github.com/Efer-Eder">github.com/Efer-Eder</a> · <a href="#">Voltar ao topo</a></span>
+    </div>
+  </div>
+</footer>
+<script>
+  /* Campo "Pergunta pro Ponto" do rodapé */
+  document.querySelectorAll('[data-ponto-pergunta]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var campo = f.querySelector('input'), t = campo.value.trim();
+      if (!t || !window.Ponto) return;
+      var r = Ponto.ask(t), c = Ponto.companionInstance;
+      if (c) c.say(r && r.found ? r.text : 'Ainda não sei responder isso. Tenta perguntar de outro jeito.', { title: r && r.found ? r.title : 'Ponto' });
+      campo.value = '';
+    });
+  });
+</script>
 
-        async function get(path) {
-          const r = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json' } });
-          if (!r.ok)
-            throw new Error(r.status === 403 || r.status === 429 ? 'rate' : 'http ' + r.status);
-          return { body: await r.json(), link: r.headers.get('Link') };
-        }
-        const lastPage = (link) => {
-          const m = link && /[?&]page=(\d+)>;\s*rel="last"/.exec(link);
-          return m ? Number(m[1]) : null;
-        };
+<template id="ponto-faq">
+  <details data-ponto-faq data-ponto-keywords="o que e contraprova cli projeto serve para que">
+    <summary>O que é o Contraprova?</summary>
+    <p>Uma CLI open source que executa os testes de um projeto de verdade, injeta defeitos simples numa cópia temporária e confere se os testes pegam esses defeitos. A decisão sai com evidências. Está em alpha, é experimental e consultiva: recomenda, não impede nada.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="como uso usar rodar instalar comando npx init check node">
+    <summary>Como eu uso?</summary>
+    <p>Com Node.js 22 ou mais novo, na pasta do projeto que você quer verificar: rode primeiro <code>npx --yes github:Efer-Eder/contraprova init</code>, que lê o projeto sem executar nada dele, e depois <code>npx --yes github:Efer-Eder/contraprova check</code>. Os dois comandos têm botão de copiar na seção Experimente a CLI.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="instalar pacote npm publicado ja posso">
+    <summary>Já posso instalar ou usar?</summary>
+    <p>Sim, como alpha, via <code>npx</code> direto do GitHub. Não há pacote no npm nem serviço. O comando executa código do repositório e do projeto verificado, então rode só em projetos em que você confia.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="gratis open source licenca mit custo preco">
+    <summary>É grátis? É open source?</summary>
+    <p>É open source, com licença MIT. O repositório é público e a CLI não tem dependências nem cobrança.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="codigo repositorio github onde esta fonte motor">
+    <summary>Onde está o código?</summary>
+    <p>No repositório público Efer-Eder/contraprova no GitHub. O código da CLI fica na pasta <code>motor/</code>, a skill em <code>skills/</code> e a documentação em <code>docs/</code>.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="quem fez mantenedor autor criador">
+    <summary>Quem fez?</summary>
+    <p>O projeto tem mantenedor único, Efer Eder, que é também quem faz o efer.online. Contribuições externas entram por pull request, com divulgação de uso de IA quando houver.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="garante bugs ausencia seguranca protecao promessa">
+    <summary>Ele garante que meu software não tem bugs?</summary>
+    <p>Não. O projeto não promete ausência de bugs nem certificação de segurança. Promete não tratar ausência de evidência de erro como evidência de funcionamento, e dizer o que foi e o que não foi verificado.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="inconclusivo aprovado bloqueado decisao estados resultado">
+    <summary>O que significa inconclusivo?</summary>
+    <p>É quando não há evidência suficiente para aprovar nem para bloquear. Sobrevivente da prova, tempo esgotado, critério reduzido, <code>--sem-prova</code> ou falha de ambiente dão inconclusivo, nunca aprovado. Bloqueado é falha obrigatória, e a exceção autorizada ainda não está implementada.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="altera muda codigo projeto copia defeitos mutantes seguro isolamento">
+    <summary>Ele altera o meu código? É seguro rodar?</summary>
+    <p>Os defeitos são injetados numa cópia temporária, e o projeto original não é alterado. Mas o código do projeto roda na sua máquina, com as suas permissões, e não há isolamento. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia, o que reduz o risco, mas não isola. Não rode em projeto em que você não confia.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="linguagens ecossistemas node python go rust java suporte">
+    <summary>Quais linguagens ele cobre?</summary>
+    <p>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="agente claude codex cursor copilot gemini aider agents.md compatibilidade">
+    <summary>Funciona com o meu agente de IA?</summary>
+    <p>O <code>AGENTS.md</code> da raiz é a fonte única de instruções. Várias ferramentas o leem direto, segundo a documentação oficial, e Claude Code, Copilot, Aider e Gemini CLI têm adaptador no repositório. A matriz foi lida em 2026-11-27 e nenhuma ferramenta foi executada contra o repositório. Veja a seção Funciona com o seu agente.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="prazo pronto quando roadmap etapas futuro">
+    <summary>Quando vai ficar pronto?</summary>
+    <p>Não há prazo. A CLI já roda em alpha, mas várias capacidades do roadmap ainda não existem, e o roadmap descreve capacidades, não datas.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="revisor codigo ia diferenca outro">
+    <summary>Por que não é só mais um revisor de código com IA?</summary>
+    <p>Porque a proposta é separar quem constrói de quem verifica, tratar o que o agente diz como alegação e basear a decisão em evidência observável e política explícita, não em uma nota de modelo.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="contribuir participar ajudar ia politica dco pull request issue">
+    <summary>Como posso contribuir?</summary>
+    <p>Rodar a CLI em projetos seus e relatar o que ela acertou e errou é a ajuda mais útil agora. Discutir as perguntas em aberto também ajuda. Usar IA para contribuir é permitido, com uma pessoa responsável e divulgação do uso em contribuições externas. Agentes não abrem PR sem aprovação humana.</p>
+  </details>
+</template>
 
-        async function load() {
-          const [repo, commits, count, issues, pulls, people, langs, runs] = await Promise.all([
-            get(''),
-            get('/commits?per_page=6'),
-            get('/commits?per_page=1'),
-            get('/issues?state=open&per_page=10'),
-            get('/pulls?state=open&per_page=1'),
-            get('/contributors?per_page=12'),
-            get('/languages'),
-            get('/actions/workflows/docs.yml/runs?branch=main&per_page=1'),
-          ]);
-          const prs = lastPage(pulls.link) ?? pulls.body.length;
-          const run = runs.body.workflow_runs[0];
-          return {
-            at: Date.now(),
-            stars: repo.body.stargazers_count,
-            forks: repo.body.forks_count,
-            watchers: repo.body.subscribers_count,
-            pushed: repo.body.pushed_at,
-            commits: lastPage(count.link) ?? count.body.length,
-            prs,
-            issues: issues.body
-              .filter((i) => !i.pull_request)
-              .slice(0, 5)
-              .map((i) => ({ n: i.number, t: i.title, u: i.html_url, at: i.created_at })),
-            issuesTotal: repo.body.open_issues_count - prs,
-            list: commits.body.map((c) => ({
-              sha: c.sha.slice(0, 7),
-              msg: c.commit.message.split('\n')[0],
-              u: c.html_url,
-              at: c.commit.author.date,
-            })),
-            people: people.body
-              .filter((p) => p.type === 'User')
-              .map((p) => ({ l: p.login, a: p.avatar_url, u: p.html_url, c: p.contributions })),
-            langs: langs.body,
-            ci: run ? { st: run.status, c: run.conclusion, u: run.html_url, at: run.updated_at } : null,
-          };
-        }
+<script src="aluminio.js"></script>
+<script>
+  /* Avisa o Ponto (não quebra se ele não carregou). */
+  function pontoEvento(tipo, titulo, texto) {
+    document.dispatchEvent(new CustomEvent('ponto:evento', { detail: { tipo: tipo, titulo: titulo, texto: texto } }));
+  }
 
-        function setStat(id, value, sub) {
-          const a = $('gh-' + id);
-          a.querySelector('.v').textContent = value;
-          if (sub) a.querySelector('.s').textContent = sub;
-        }
-
-        function render(d, cached) {
-          setStat('stars', fmt(d.stars), d.watchers + ' acompanhando');
-          setStat('forks', fmt(d.forks));
-          setStat('commits', fmt(d.commits), 'último ' + ago(d.pushed));
-          setStat('issues', fmt(Math.max(0, d.issuesTotal)));
-          setStat('prs', fmt(d.prs));
-          const ci = $('gh-ci');
-          if (d.ci) {
-            const state =
-              d.ci.st !== 'completed' ? 'running' : d.ci.c === 'success' ? 'success' : 'failure';
-            const label = { running: 'rodando', success: 'passando', failure: 'falhou' }[state];
-            const v = ci.querySelector('.v');
-            v.textContent = '';
-            v.style.display = 'flex';
-            v.style.alignItems = 'center';
-            v.style.gap = '8px';
-            v.append(el('span', 'ci-dot ' + state), el('span', null, label));
-            ci.querySelector('.s').textContent = ago(d.ci.at);
-            ci.href = d.ci.u;
-          }
-
-          const cl = $('gh-commit-list');
-          cl.textContent = '';
-          for (const c of d.list) {
-            const li = el('li');
-            const a = el('a', 'gh-row');
-            a.href = c.u;
-            const m = /^(\w+(?:\([^)]*\))?!?:)\s*(.*)$/.exec(c.msg);
-            const msg = el('span', 'msg');
-            if (m) msg.append(el('em', null, m[1]), document.createTextNode(m[2]));
-            else msg.textContent = c.msg;
-            const t = el('time', null, ago(c.at));
-            t.dateTime = c.at;
-            a.append(el('span', 'sha', c.sha), msg, t);
-            li.append(a);
-            cl.append(li);
-          }
-
-          const il = $('gh-issue-list');
-          il.textContent = '';
-          if (!d.issues.length) {
-            il.append(
-              el(
-                'li',
-                'gh-empty',
-                'Nenhuma issue aberta. Tem uma pergunta ou uma ideia? Abra a primeira.',
-              ),
-            );
-          } else {
-            for (const i of d.issues) {
-              const li = el('li');
-              const a = el('a', 'gh-row');
-              a.href = i.u;
-              a.append(
-                el('span', 'sha', '#' + i.n),
-                el('span', 'msg', i.t),
-                el('time', null, ago(i.at)),
-              );
-              li.append(a);
-              il.append(li);
-            }
-          }
-
-          const pp = $('gh-people');
-          pp.textContent = '';
-          for (const p of d.people) {
-            const a = el('a', 'gh-person');
-            a.href = p.u;
-            const img = el('img');
-            img.src = p.a + '&s=48';
-            img.alt = '';
-            img.loading = 'lazy';
-            a.append(img, document.createTextNode(p.l + ' '), el('span', null, fmt(p.c)));
-            pp.append(a);
-          }
-
-          const total = Object.values(d.langs).reduce((a, b) => a + b, 0) || 1;
-          const bar = $('gh-langs');
-          const legend = $('gh-legend');
-          bar.textContent = '';
-          legend.textContent = '';
-          if (!Object.keys(d.langs).length) {
-            legend.append(el('span', null, 'Nenhuma linguagem detectada.'));
-          }
-          for (const [name, bytes] of Object.entries(d.langs)) {
-            const pct = (bytes / total) * 100;
-            if (pct < 0.5) continue;
-            const color = LANG_COLORS[name] || '#6c707a';
-            const seg = el('span');
-            seg.style.width = pct + '%';
-            seg.style.background = color;
-            bar.append(seg);
-            const item = el('span');
-            const sw = el('i');
-            sw.style.background = color;
-            item.append(sw, document.createTextNode(name + ' ' + pct.toFixed(1) + '%'));
-            legend.append(item);
-          }
-
-          $('gh-foot').textContent =
-            (cached ? 'dados em cache · ' : 'atualizado agora · ') +
-            'lido de api.github.com/repos/' +
-            REPO +
-            ' às ' +
-            new Date(d.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        let cache = null;
+  /* Copiar comando */
+  document.querySelectorAll('[data-copiar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var txt = b.getAttribute('data-copiar'), nome = b.getAttribute('data-nome');
+      var rot = b.querySelector('span');
+      function ok() {
+        rot.textContent = 'Copiado';
+        setTimeout(function () { rot.textContent = 'Copiar'; }, 1800);
+        pontoEvento('sucesso', 'Comando ' + nome + ' copiado',
+          nome === 'init'
+            ? 'Cole no terminal, na pasta do projeto. O init só lê o projeto e grava o contraprova.json. Depois rode o check.'
+            : 'Cole no terminal, na pasta do projeto. O check executa os testes de verdade, então use só em projeto em que você confia.');
+      }
+      function falhou() {
+        pontoEvento('erro', 'Não consegui copiar', 'Selecione o comando com o mouse e copie com Ctrl+C.');
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(ok, falhou);
+      } else {
         try {
-          cache = JSON.parse(sessionStorage.getItem(KEY) || 'null');
-        } catch {}
-        if (cache && Date.now() - cache.at < TTL) {
-          render(cache, true);
-          return;
+          var t = document.createElement('textarea');
+          t.value = txt; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+          document.body.appendChild(t); t.select();
+          var r = document.execCommand('copy'); document.body.removeChild(t);
+          if (r) ok(); else falhou();
+        } catch (e) { falhou(); }
+      }
+    });
+  });
+
+  /* Exemplos da ilustração: o Ponto explica o que se verifica */
+  document.querySelectorAll('.ex').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.ex').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      pontoEvento('info', 'Alegação: ' + b.getAttribute('data-claim'),
+        'O que se verifica: ' + b.getAttribute('data-check') + ' Exemplo inventado para explicar o conceito, não é saída da CLI.');
+    });
+  });
+</script>
+<script>
+  (() => {
+    const REPO = 'Efer-Eder/contraprova';
+    const API = 'https://api.github.com/repos/' + REPO;
+    const KEY = 'cp-gh-cache-v1';
+    const TTL = 10 * 60 * 1000;
+    const LANG_COLORS = { Shell: '#89e051', PowerShell: '#5391fe', JavaScript: '#f1e05a', TypeScript: '#3178c6', HTML: '#e34c26', CSS: '#663399' };
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    };
+    const fmt = (n) => new Intl.NumberFormat('pt-BR').format(n);
+    const ago = (iso) => {
+      const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+      const units = [[31536000, 'ano', 'anos'], [2592000, 'mês', 'meses'], [86400, 'dia', 'dias'], [3600, 'h', 'h'], [60, 'min', 'min']];
+      for (const [sec, one, many] of units) {
+        const v = Math.floor(s / sec);
+        if (v >= 1) return 'há ' + v + ' ' + (v === 1 ? one : many);
+      }
+      return 'agora';
+    };
+
+    /* O Ponto só comenta o resultado quando a pessoa chega na seção. */
+    let aviso = null, avisado = false;
+    function avisar(tipo, titulo, texto) {
+      aviso = { tipo, titulo, texto };
+      if (avisado || !('IntersectionObserver' in window)) { enviar(); return; }
+      enviar.obs = enviar.obs || new IntersectionObserver((es) => {
+        if (es.some((e) => e.isIntersecting)) { enviar(); enviar.obs.disconnect(); }
+      }, { threshold: 0.25 });
+      enviar.obs.observe($('gh'));
+    }
+    function enviar() {
+      if (!aviso || avisado) return;
+      avisado = true;
+      document.dispatchEvent(new CustomEvent('ponto:evento', { detail: aviso }));
+    }
+
+    async function get(path) {
+      const r = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'rate' : 'http ' + r.status);
+      return { body: await r.json(), link: r.headers.get('Link') };
+    }
+    const lastPage = (link) => {
+      const m = link && /[?&]page=(\d+)>;\s*rel="last"/.exec(link);
+      return m ? Number(m[1]) : null;
+    };
+
+    async function load() {
+      const [repo, commits, count, issues, pulls, people, langs, runs] = await Promise.all([
+        get(''),
+        get('/commits?per_page=6'),
+        get('/commits?per_page=1'),
+        get('/issues?state=open&per_page=10'),
+        get('/pulls?state=open&per_page=1'),
+        get('/contributors?per_page=12'),
+        get('/languages'),
+        get('/actions/workflows/docs.yml/runs?branch=main&per_page=1'),
+      ]);
+      const prs = lastPage(pulls.link) ?? pulls.body.length;
+      const run = runs.body.workflow_runs[0];
+      return {
+        at: Date.now(),
+        stars: repo.body.stargazers_count,
+        forks: repo.body.forks_count,
+        watchers: repo.body.subscribers_count,
+        pushed: repo.body.pushed_at,
+        commits: lastPage(count.link) ?? count.body.length,
+        prs,
+        issues: issues.body.filter((i) => !i.pull_request).slice(0, 5).map((i) => ({ n: i.number, t: i.title, u: i.html_url, at: i.created_at })),
+        issuesTotal: repo.body.open_issues_count - prs,
+        list: commits.body.map((c) => ({ sha: c.sha.slice(0, 7), msg: c.commit.message.split('\n')[0], u: c.html_url, at: c.commit.author.date })),
+        people: people.body.filter((p) => p.type === 'User').map((p) => ({ l: p.login, a: p.avatar_url, u: p.html_url, c: p.contributions })),
+        langs: langs.body,
+        ci: run ? { st: run.status, c: run.conclusion, u: run.html_url, at: run.updated_at } : null,
+      };
+    }
+
+    function setStat(id, value, sub) {
+      const a = $('gh-' + id);
+      a.querySelector('.v').textContent = value;
+      if (sub) a.querySelector('.s').textContent = sub;
+    }
+
+    function render(d, cached) {
+      setStat('stars', fmt(d.stars), d.watchers + ' acompanhando');
+      setStat('forks', fmt(d.forks));
+      setStat('commits', fmt(d.commits), 'último ' + ago(d.pushed));
+      setStat('issues', fmt(Math.max(0, d.issuesTotal)));
+      setStat('prs', fmt(d.prs));
+      const ci = $('gh-ci');
+      if (d.ci) {
+        const state = d.ci.st !== 'completed' ? 'running' : d.ci.c === 'success' ? 'success' : 'failure';
+        const label = { running: 'rodando', success: 'passando', failure: 'falhou' }[state];
+        const v = ci.querySelector('.v');
+        v.textContent = '';
+        v.style.display = 'flex';
+        v.style.alignItems = 'center';
+        v.style.gap = '8px';
+        v.append(el('span', 'ci-dot ' + state), el('span', null, label));
+        ci.querySelector('.s').textContent = ago(d.ci.at);
+        ci.href = d.ci.u;
+      }
+
+      const cl = $('gh-commit-list');
+      cl.textContent = '';
+      for (const c of d.list) {
+        const li = el('li');
+        const a = el('a', 'gh-row');
+        a.href = c.u;
+        const m = /^(\w+(?:\([^)]*\))?!?:)\s*(.*)$/.exec(c.msg);
+        const msg = el('span', 'msg');
+        if (m) msg.append(el('em', null, m[1]), document.createTextNode(m[2]));
+        else msg.textContent = c.msg;
+        const t = el('time', null, ago(c.at));
+        t.dateTime = c.at;
+        a.append(el('span', 'sha', c.sha), msg, t);
+        li.append(a);
+        cl.append(li);
+      }
+
+      const il = $('gh-issue-list');
+      il.textContent = '';
+      if (!d.issues.length) {
+        il.append(el('li', 'gh-empty', 'Nenhuma issue aberta. Tem uma pergunta ou uma ideia? Abra a primeira.'));
+      } else {
+        for (const i of d.issues) {
+          const li = el('li');
+          const a = el('a', 'gh-row');
+          a.href = i.u;
+          a.append(el('span', 'sha', '#' + i.n), el('span', 'msg', i.t), el('time', null, ago(i.at)));
+          li.append(a);
+          il.append(li);
         }
-        if (cache) render(cache, true);
-        load()
-          .then((d) => {
-            render(d, false);
-            try {
-              sessionStorage.setItem(KEY, JSON.stringify(d));
-            } catch {}
-          })
-          .catch((e) => {
-            $('gh-foot').textContent =
-              (e.message === 'rate'
-                ? 'O GitHub limitou as consultas deste IP por agora (60 por hora sem login). '
-                : 'Não deu para ler a API do GitHub agora. ') +
-              'Os números estão no repositório: github.com/' +
-              REPO;
-            if (!cache) {
-              for (const id of ['gh-commit-list', 'gh-issue-list']) {
-                $(id).textContent = '';
-                $(id).append(el('li', 'gh-empty', 'Indisponível no momento.'));
-              }
-              $('gh-people').textContent = '';
-              $('gh-legend').textContent = '';
-            }
-          });
-      })();
-    </script>
-  </body>
+      }
+
+      const pp = $('gh-people');
+      pp.textContent = '';
+      for (const p of d.people) {
+        const a = el('a', 'gh-person');
+        a.href = p.u;
+        const img = el('img');
+        img.src = p.a + '&s=48';
+        img.alt = '';
+        img.loading = 'lazy';
+        a.append(img, document.createTextNode(p.l + ' '), el('span', null, fmt(p.c)));
+        pp.append(a);
+      }
+
+      const total = Object.values(d.langs).reduce((a, b) => a + b, 0) || 1;
+      const bar = $('gh-langs');
+      const legend = $('gh-legend');
+      bar.textContent = '';
+      legend.textContent = '';
+      if (!Object.keys(d.langs).length) legend.append(el('span', null, 'Nenhuma linguagem detectada.'));
+      for (const [name, bytes] of Object.entries(d.langs)) {
+        const pct = (bytes / total) * 100;
+        if (pct < 0.5) continue;
+        const color = LANG_COLORS[name] || '#86868B';
+        const seg = el('span');
+        seg.style.width = pct + '%';
+        seg.style.background = color;
+        bar.append(seg);
+        const item = el('span');
+        const sw = el('i');
+        sw.style.background = color;
+        item.append(sw, document.createTextNode(name + ' ' + pct.toFixed(1) + '%'));
+        legend.append(item);
+      }
+
+      $('gh-foot').textContent =
+        (cached ? 'dados em cache · ' : 'atualizado agora · ') + 'lido de api.github.com/repos/' + REPO + ' às ' +
+        new Date(d.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function resumo(d) {
+      return fmt(d.commits) + ' commits na main, ' + fmt(d.stars) + ' estrelas, ' + fmt(d.prs) + ' PRs e ' + fmt(Math.max(0, d.issuesTotal)) + ' issues abertas.';
+    }
+
+    let cache = null;
+    try { cache = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch {}
+    if (cache && Date.now() - cache.at < TTL) {
+      render(cache, true);
+      avisar('sucesso', 'GitHub lido', resumo(cache));
+      return;
+    }
+    if (cache) render(cache, true);
+    load()
+      .then((d) => {
+        render(d, false);
+        avisar('sucesso', 'GitHub atualizado', resumo(d));
+        try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch {}
+      })
+      .catch((e) => {
+        const limite = e.message === 'rate';
+        $('gh-foot').textContent =
+          (limite ? 'O GitHub limitou as consultas deste IP por agora (60 por hora sem login). ' : 'Não deu para ler a API do GitHub agora. ') +
+          'Os números estão no repositório: github.com/' + REPO;
+        avisar('erro', 'GitHub indisponível', limite
+          ? 'O GitHub limita as consultas sem login a 60 por hora por IP. Tente de novo mais tarde ou veja os números direto no repositório.'
+          : 'Não consegui ler a API do GitHub agora. Os números estão no repositório.');
+        if (!cache) {
+          for (const id of ['gh-commit-list', 'gh-issue-list']) {
+            $(id).textContent = '';
+            $(id).append(el('li', 'gh-empty', 'Indisponível no momento.'));
+          }
+          $('gh-people').textContent = '';
+          $('gh-legend').textContent = '';
+        }
+      });
+  })();
+</script>
+<script src="/ponto.js?v=11" data-companion></script>
+</body>
 </html>
