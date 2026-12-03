@@ -72,28 +72,35 @@ function agregarProva(resultados) {
  * a prova. Devolve as unidades com o que foi executado em cada uma e a prova agregada.
  */
 export async function executarPorUnidade(ctx, d, o, f) {
-  const { comando, dir, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso, isolamento = null } = o;
+  const { comando, dir, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso, isolamento = null, semFoco = false, reaproveitar = null } = o;
   const resultados = [];
   for (const u of o.plano.unidades) {
     const r = { ...u, comando: null, execucao: null, prova: null };
     resultados.push(r);
     if (!u.executar) continue;
     const rotulo = rotuloDaUnidade(u);
+    // Segunda passada (--projeto-inteiro): reaproveita o comando e a execução dos testes da primeira, e só refaz a prova.
+    const anterior = reaproveitar?.find((p) => p.caminho === u.caminho && p.ecossistema === u.ecossistema);
+    if (reaproveitar && !anterior?.comando) continue;
     const doArquivo = configuradas.get(u);
-    const detectado = doArquivo ? { comando: doArquivo, origem: `${NOME_DO_ARQUIVO} (unidades)` } : u.comandoDeTeste;
+    const detectado = anterior ? { comando: anterior.comando.comando, origem: anterior.comando.origem } : doArquivo ? { comando: doArquivo, origem: `${NOME_DO_ARQUIVO} (unidades)` } : u.comandoDeTeste;
     if (!detectado) {
       ctx.avisos.push(`Unidade ${rotulo}: sem comando de teste detectado e sem comando em "unidades" do ${NOME_DO_ARQUIVO}.`);
       continue;
     }
     const abs = caminhoDaUnidade(dir, u.caminho);
-    const ajuste = f.ajustarComando(detectado.comando, abs);
+    const ajuste = anterior ? { comando: detectado.comando, nota: null } : f.ajustarComando(detectado.comando, abs);
     r.comando = { comando: ajuste.comando, origem: ajuste.nota ? `${detectado.origem}; executado com ${ajuste.nota}` : detectado.origem };
     const adaptador = u.semAdaptador ? GENERICO : adaptadorPorId(u.ecossistema);
-    const extra = { unidade: u.caminho, ecossistema: u.ecossistema };
+    const extra = { unidade: u.caminho, ecossistema: u.ecossistema, ...(reaproveitar ? { avaliacao: 'projeto-inteiro' } : {}) };
     const avisar = progresso ? (t) => progresso(`[${rotulo}] ${t}`) : undefined;
 
     let testesRodaram = comando === 'provar';
-    if (comando === 'verificar') {
+    if (anterior) {
+      r.execucao = anterior.execucao;
+      const e = r.execucao;
+      testesRodaram = Boolean(e) && !e.tempoEsgotado && !e.naoExecutavel && !e.erroDeExecucao && e.codigo === 0;
+    } else if (comando === 'verificar') {
       avisar?.(`Executando os testes: ${r.comando.comando}`);
       r.execucao = await f.executarTestes(d, ctx, r.comando.comando, tempoLimiteMs, [adaptador], { cwd: abs, extra });
       const e = r.execucao;
@@ -119,7 +126,13 @@ export async function executarPorUnidade(ctx, d, o, f) {
       progresso: avisar,
       ambiente,
       unidade: { caminho: u.caminho, aninhadas: u.aninhadas },
-      ...(comando === 'verificar' ? { arquivosAlterados: ctx.comparacao?.ok ? ctx.comparacao.arquivosDaAlteracao : null, execucaoPrincipalPassou: true } : {}),
+      ...(comando === 'verificar'
+        ? {
+            arquivosAlterados: !semFoco && ctx.comparacao?.ok ? ctx.comparacao.arquivosDaAlteracao : null,
+            linhasAlteradas: !semFoco && ctx.comparacao?.ok ? ctx.comparacao.linhasAlteradas : null,
+            execucaoPrincipalPassou: true,
+          }
+        : {}),
     });
   }
   return { resultados, prova: agregarProva(resultados) };

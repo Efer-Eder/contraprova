@@ -31,7 +31,7 @@ export const BLOCO_DE_INSTRUCOES = [
 const RE_BLOCO = new RegExp(`${MARCADOR_INICIO}[\\s\\S]*?${MARCADOR_FIM}`);
 
 /** Raiz do repositório e prefixo da pasta do projeto dentro dele, ou null fora do git. */
-function lerRepositorio(dir) {
+export function lerRepositorio(dir) {
   const dentro = git(dir, ['rev-parse', '--is-inside-work-tree']);
   if (!dentro.ok || dentro.saida.trim() !== 'true') return null;
   const prefixo = git(dir, ['rev-parse', '--show-prefix']);
@@ -39,7 +39,7 @@ function lerRepositorio(dir) {
 }
 
 /** Caminhos com mudança (staged, não staged ou não rastreados) sob a pasta, relativos a ela. */
-function caminhosSujos(dir, prefixo) {
+export function caminhosSujos(dir, prefixo) {
   const r = git(dir, ['status', '--porcelain', '-z', '--untracked-files=all', '--', '.']);
   if (!r.ok) return null;
   const campos = r.saida.split('\0');

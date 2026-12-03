@@ -1,5 +1,33 @@
 # Progresso
 
+## 2026-12-03: foco na alteração
+
+### O que mudou
+
+- O `verificar` escolhe a base git sozinho quando não há `--base` nem `--sem-base`. Ordem: linha de base do `iniciar`; `HEAD`, se a árvore tem mudanças não commitadas; merge-base com a branch padrão (`origin/HEAD`, senão `main`, senão `master`), se a branch atual não é a padrão e tem commits à frente; senão nenhuma. Decidi que a mesma base serve à comparação de enfraquecimento e ao foco dos defeitos, e que a linha de base do `iniciar` continua vencendo as regras automáticas, então a trava não mudou. Os arquivos que o próprio `iniciar` grava não contam como árvore suja nem como alteração a provar, senão rodar o `iniciar` já deixaria o `verificar` sem o que provar. O relatório traz `baseEscolhida` (ref, commit, regra, explicação e, sem base, o motivo), uma linha `Base:` no texto e uma seção no Markdown. Só lê o repositório: sem `fetch`, sem escrita (um teste confere referências e `status` antes e depois).
+- Os defeitos caem só nas linhas adicionadas ou modificadas (`git diff -U0` da base para a árvore de trabalho, mais arquivos novos não rastreados e não ignorados, que passam a fazer parte da alteração). Vale por unidade de monorepo (cada unidade só com as linhas dela) e com `--isolamento conteiner`. A regra de escopo `arquivos-alterados` virou `linhas-alteradas`.
+- Sem prova possível, inconclusivo e nunca aprovado: alteração com linha de código sem nenhum ponto de mutação (`alteracao-sem-pontos`) e alteração sem código-fonte, como só documentação, comentário ou pontuação (`sem-codigo-alterado`). Escolhi inconclusivo para a alteração só de documentação, em vez de aprovar por "nada a provar". Se só testes mudaram, ou nada mudou, vale a amostra do projeto, como antes, com a observação no relatório.
+- `--projeto-inteiro`: com base, faz também a avaliação do projeto inteiro por amostra, em campo (`projetoInteiro`) e seção próprios. A decisão principal e o código de saída seguem a alteração.
+
+### Verificado
+
+- Testes novos em `motor/testes/foco.test.js`, com repositórios git temporários e commits: alteração bem testada (aprovado), teste fraco na linha nova (inconclusivo, apontando a linha), só documentação, só comentário, linha sem ponto de mutação, só testes, branch de recurso com merge-base, árvore suja com base HEAD (arquivo novo não rastreado e linha modificada), `--sem-base`, `--base` explícito, branch padrão com árvore limpa, fora do git, linha de base vencendo as regras, `master` e `origin/HEAD`, intervalos de linhas do diff, monorepo por unidade e `--projeto-inteiro`. Os que usam contêiner (modo único e por unidade) rodaram de verdade, com o Docker Desktop e a imagem do Node.js já baixada.
+- Para confirmar que os testes pegam o defeito, troquei temporariamente o filtro por linhas por "todas as linhas": quatro dos testes falharam, e restaurei o código.
+- `npm test` no Windows 11 com Node 24: 314 testes, 0 falhas, 0 pulados (29 novos em `foco.test.js`, mais os existentes; um teste de `unidades.test.js` foi ajustado ao nome novo da regra).
+- `node motor/bin/contraprova.js verificar . --sem-prova` na raiz do repositório: inconclusivo (saída 2), como esperado sem a prova; com a árvore suja, a base escolhida foi o `HEAD`, e o relatório disse isso e como trocar. `markdownlint-cli2 "**/*.md"`: 0 problemas. Busca de travessão e emoji nos arquivos alterados: nada.
+
+### Não verificado
+
+- Repositórios reais de terceiros e clones com `origin/HEAD` de verdade (o teste monta `origin/HEAD` à mão, sem rede).
+- Podman, Linux nativo e macOS; Go e Python com o foco por linha (o filtro é independente do adaptador e o teste de unidades usa Node.js).
+- Árvore suja numa branch de recurso: a base é só o `HEAD`, então o que já foi commitado na branch não entra na alteração. É a regra pedida; use `--base` para cobrir a branch toda.
+- Mudança de comportamento numa linha sem nenhum operador que o motor saiba trocar: não é medida (o defeito muda sempre uma linha só).
+- Estilo, links e segredos da CI (`lychee`, `gitleaks`): não rodei o `lychee` nem o `gitleaks` localmente.
+
+### Próximo passo
+
+Usar o `verificar` sem opções numa branch de recurso de um projeto real e ver se a escolha automática e o inconclusivo por "sem código para provar" atrapalham.
+
 ## 2026-12-03: isolamento da execução em contêiner
 
 ### O que mudou

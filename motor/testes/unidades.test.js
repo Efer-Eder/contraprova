@@ -400,10 +400,10 @@ test('com --base, os defeitos de cada unidade caem nos arquivos alterados dela, 
   const r = cliJson(['verificar', dir, '--base', 'HEAD']);
   const a = r.json.unidades.find((u) => u.caminho === 'packages/a');
   const b = r.json.unidades.find((u) => u.caminho === 'packages/b');
-  assert.equal(a.prova.escopo.regra, 'arquivos-alterados', r.stdout + r.stderr);
+  assert.equal(a.prova.escopo.regra, 'linhas-alteradas', r.stdout + r.stderr);
   assert.deepEqual(a.prova.escopo.arquivos, ['packages/a/src/calc.js']);
   assert.equal(b.prova.escopo.regra, 'pastas-de-codigo-fonte');
-  assert.match(b.prova.escopo.observacao, /não têm pontos de mutação/);
+  assert.match(b.prova.escopo.observacao, /Nenhum arquivo foi alterado em relação à base/);
   assert.ok(b.prova.mutantes.length > 0, 'a unidade sem alteração também recebe defeitos');
   // O teste não cobre "dobro": o defeito novo sobrevive e a unidade fica inconclusiva, apontada.
   assert.equal(a.decisao, 'inconclusivo');

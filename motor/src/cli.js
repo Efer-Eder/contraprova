@@ -11,7 +11,8 @@ import { ADAPTADORES, GENERICO, adaptadorPorId } from './ecossistemas/index.js';
 import { MODOS_DE_ISOLAMENTO, MOTORES_DE_CONTEINER, PADRAO_DE_ISOLAMENTO, criarContextoDeIsolamento, execucaoBloqueadaPeloIsolamento, referenciaDeImagemValida } from './isolamento.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
-import { provar as provarPadrao } from './provar.js';
+import { REGRAS_DE_FOCO_NA_ALTERACAO, provar as provarPadrao, resumirMutantes } from './provar.js';
+import { escolherBaseAutomatica, resolverCommit } from './base.js';
 import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resumirUnidade } from './por-unidade.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
@@ -58,10 +59,12 @@ Opções:
                            aprovada.
   --sem-prova              Em "verificar", não faz a prova de eficácia. A decisão nunca é aprovada nesse caso
                            (inconclusivo: verificação parcial).
-  --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem
-                           nos arquivos alterados em relação a ela. Sem --base, "verificar" usa a linha de
-                           base gravada pelo "iniciar" (refs/contraprova/base), se existir.
-  --sem-base               Em "verificar", não usa a linha de base gravada pelo "iniciar".
+  --base <ref>             Referência git para a comparação. Em "verificar", os defeitos da prova caem só nas
+                           linhas adicionadas ou modificadas em relação a ela. Vence qualquer escolha automática.
+  --sem-base               Em "verificar", desliga a escolha automática da base: sem comparação, e a prova usa o
+                           projeto inteiro por amostra. Se --base também for passado, --base vence.
+  --projeto-inteiro        Em "verificar", com base, faz também a avaliação do projeto inteiro por amostra, em
+                           separado: a decisão e o código de saída continuam os da alteração.
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
                            lista permitida, mais as declaradas em "ambiente" no contraprova.json).
   --isolamento <modo>      Em "verificar" e "provar": "nenhum" (padrão: o código roda na sua máquina, com as suas
@@ -89,10 +92,22 @@ Opções:
   --ajuda                  Mostra esta ajuda.
   --versao                 Mostra a versão.
 
+Base do "verificar" (quando não há --base nem --sem-base), nesta ordem:
+  1. a linha de base gravada pelo "iniciar" (refs/contraprova/base), se existir;
+  2. HEAD, se a árvore de trabalho tem mudanças não commitadas (avalia só o que ainda não foi commitado);
+  3. o merge-base com a branch padrão (origin/HEAD, senão main, senão master), se a branch atual não é a padrão e
+     tem commits à frente dela;
+  4. nenhuma: a prova usa o projeto inteiro por amostra.
+  O relatório diz qual base, o commit, por que foi escolhida e como trocar. O motor nunca faz fetch nem altera o repositório.
+  Com base, os defeitos caem só nas linhas alteradas (arquivos novos não rastreados valem inteiros). Se a alteração tem
+  código sem nenhum ponto de mutação nas linhas alteradas, ou não tem código-fonte (só documentação, por exemplo), o
+  resultado é inconclusivo: falta de medição, nunca aprovado.
+
 Decisões e códigos de saída (comando "verificar"):
   0 aprovado   1 bloqueado   2 inconclusivo   3 erro de uso
   Aprovado exige: testes passaram, prova com critério padrão, todos os defeitos válidos detectados
-  (sobrevivente, tempo esgotado ou --sem-prova deixam inconclusivo) e nenhuma suspeita.
+  (sobrevivente, tempo esgotado ou --sem-prova deixam inconclusivo) e nenhuma suspeita. Com base, a decisão e o
+  código de saída são os da alteração; a avaliação do projeto inteiro (--projeto-inteiro) vai em campo separado.
   Sem --comando, um monorepo ou um projeto com vários ecossistemas executa cada unidade com código
   separadamente (suíte e prova próprias): qualquer unidade bloqueada bloqueia, qualquer inconclusiva
   deixa inconclusivo, e só aprova se todas as unidades com código forem aprovadas.
@@ -130,6 +145,7 @@ const OPCOES = {
   'skill-claude': { type: 'boolean' },
   'sem-instrucoes': { type: 'boolean' },
   'sem-base': { type: 'boolean' },
+  'projeto-inteiro': { type: 'boolean' },
   sim: { type: 'boolean' },
   ajuda: { type: 'boolean' },
   versao: { type: 'boolean' },
@@ -428,6 +444,16 @@ function anexarSuspeitasDaBase(ctx) {
   for (const s of ctx.linhaDeBase.suspeitas) ctx.comparacao.suspeitas.push({ arquivo: ctx.linhaDeBase.ref, ...s });
 }
 
+const ROTULO_DO_PROJETO_INTEIRO = 'Avaliação do projeto inteiro, por amostra. É separada da decisão da alteração: não muda a decisão principal nem o código de saída.';
+
+/** Por que a avaliação do projeto inteiro (--projeto-inteiro) não se aplica, ou null se ela pode rodar. */
+function motivoSemProjetoInteiro(base, focoNaAlteracao, provaDesligada) {
+  if (!base) return 'A opção --projeto-inteiro não teve efeito: sem base, a decisão já é a do projeto inteiro por amostra.';
+  if (!focoNaAlteracao) return 'A opção --projeto-inteiro não teve efeito: a decisão principal já é a do projeto inteiro por amostra (a prova não ficou focada na alteração).';
+  if (provaDesligada) return 'A opção --projeto-inteiro não teve efeito: a prova de eficácia está desligada (--sem-prova).';
+  return null;
+}
+
 /** Imagem e motor do isolamento para a prova, ou o motivo de ela não poder rodar com o isolamento pedido. */
 function opcoesDeIsolamentoDaProva(ctx, adaptador) {
   if (!ctx.isolamento?.ativo) return {};
@@ -445,11 +471,38 @@ async function rodar(comando, v, dir, saida, d, io) {
   const tempoLimiteMs = tempoLimiteSegundos * 1000;
   const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
+  if (v['projeto-inteiro'] && comando !== 'verificar') throw new ErroDeUso('A opção --projeto-inteiro só vale no comando "verificar".');
   let base = v.base;
   let linhaDeBase = null;
-  if (comando === 'verificar' && !base && !v['sem-base']) {
-    linhaDeBase = lerLinhaDeBase(dir);
-    if (linhaDeBase) base = linhaDeBase.ref;
+  let baseEscolhida = null;
+  if (comando === 'verificar') {
+    // Ordem: --base explícito, linha de base gravada pelo iniciar, árvore com mudanças (HEAD), merge-base com a branch padrão, nenhuma.
+    // A mesma base serve à comparação de enfraquecimento e ao foco dos defeitos nas linhas alteradas.
+    if (base) {
+      const commit = resolverCommit(dir, base);
+      baseEscolhida = {
+        ref: base,
+        commit,
+        regra: 'explicita',
+        explicacao: `${base}${commit ? ` (commit ${commit.slice(0, 12)})` : ''}. Foi usada porque foi passada com --base. Para não usar nenhuma, passe --sem-base`,
+      };
+    } else if (v['sem-base']) {
+      baseEscolhida = {
+        ref: null,
+        commit: null,
+        regra: 'desligada',
+        explicacao: 'Nenhuma base: --sem-base desligou a escolha automática. A prova usa o projeto inteiro por amostra, e nenhuma comparação com uma versão anterior foi feita. Para escolher uma, passe --base <ref>',
+      };
+    } else {
+      linhaDeBase = lerLinhaDeBase(dir);
+      if (linhaDeBase) {
+        base = linhaDeBase.ref;
+        baseEscolhida = { ref: linhaDeBase.ref, commit: linhaDeBase.commit, regra: 'linha-de-base', explicacao: descreverBaseAutomatica(linhaDeBase) };
+      } else {
+        baseEscolhida = escolherBaseAutomatica(dir);
+        base = baseEscolhida.ref;
+      }
+    }
   }
   const ambiente = { herdar: Boolean(v['herdar-ambiente']), extras: doArquivo.ambiente ?? [] };
   if (comando === 'comparar' && !base) throw new ErroDeUso('O comando "comparar" exige --base <ref>.');
@@ -480,12 +533,15 @@ async function rodar(comando, v, dir, saida, d, io) {
     nomeDoProjeto: path.basename(dir),
     versaoDoMotor: VERSAO,
     linhaDeBase: linhaDeBase ? { ...linhaDeBase, explicacao: descreverBaseAutomatica(linhaDeBase) } : null,
+    baseEscolhida,
     opcoes: {
       comandoInformado: v.comando ?? null,
       tempoLimiteSegundos: tempoLimiteMs / 1000,
       mutantes: limite,
       semProva: provaDesligada,
       base: base ?? null,
+      semBase: Boolean(v['sem-base']),
+      projetoInteiro: Boolean(v['projeto-inteiro']),
       herdarAmbiente: ambiente.herdar,
       ...(executa ? { isolamento: modoDeIsolamento, motorDeConteiner: v['motor-de-conteiner'] ?? null, imagem: imagemInformada } : {}),
     },
@@ -636,6 +692,37 @@ async function rodar(comando, v, dir, saida, d, io) {
     }
     ctx.unidades = feito.resultados.map((u) => resumirUnidade(u, porDecisao.get(u)));
     ctx.ecossistemas = descreverEcossistemasPorUnidade(inv, feito.resultados);
+    if (comando === 'verificar' && v['projeto-inteiro']) {
+      const foco = feito.resultados.some((u) => REGRAS_DE_FOCO_NA_ALTERACAO.has(u.prova?.escopo?.regra));
+      const motivoSem = motivoSemProjetoInteiro(base, foco, provaDesligada);
+      if (motivoSem) {
+        ctx.avisos.push(motivoSem);
+      } else {
+        const segunda = await executarPorUnidade(
+          ctx,
+          d,
+          { comando, dir, plano, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso, isolamento: ctx.isolamento?.ativo ? ctx.isolamento : null, semFoco: true, reaproveitar: feito.resultados },
+          { ajustarComando: ajustar, executarTestes, motivoSemProva },
+        );
+        const ri = decidirPorUnidade({
+          unidades: segunda.resultados,
+          provaDesligada,
+          comparacao: null,
+          base: null,
+          origemDoOrcamento: origemDe(v.mutantes, doArquivo.mutantes),
+          reconhecidosPeloNome: inv.reconhecidosPeloNome ?? [],
+        });
+        const porU = new Map(ri.porUnidade.map((x) => [x.unidade, x]));
+        ctx.projetoInteiro = {
+          rotulo: ROTULO_DO_PROJETO_INTEIRO,
+          decisao: ri.decisao,
+          motivos: ri.motivos,
+          naoVerificado: ri.naoVerificado,
+          escopo: ri.escopo,
+          unidades: segunda.resultados.map((u) => resumirUnidade(u, porU.get(u))),
+        };
+      }
+    }
   } else if (comando === 'verificar') {
     let execucao = null;
     if (ctx.comandoUsado) {
@@ -666,6 +753,7 @@ async function rodar(comando, v, dir, saida, d, io) {
         ambiente,
         ...opcoesDeIsolamentoDaProva(ctx, ctx.adaptadoresExecutados[0] ?? GENERICO),
         arquivosAlterados: ctx.comparacao?.ok ? ctx.comparacao.arquivosDaAlteracao : null,
+        linhasAlteradas: ctx.comparacao?.ok ? ctx.comparacao.linhasAlteradas : null,
         execucaoPrincipalPassou: true,
       });
     }
@@ -682,6 +770,45 @@ async function rodar(comando, v, dir, saida, d, io) {
     });
     Object.assign(ctx, r);
     codigo = CODIGO_DE_SAIDA[ctx.decisao];
+    if (v['projeto-inteiro']) {
+      const motivoSem = motivoSemProjetoInteiro(base, REGRAS_DE_FOCO_NA_ALTERACAO.has(ctx.prova?.escopo?.regra), provaDesligada)
+        ?? (!testesRodaram || comProva.length === 0 ? 'A opção --projeto-inteiro não teve efeito: os testes não passaram ou o adaptador não faz a prova de eficácia, então não há avaliação do projeto inteiro a fazer.' : null);
+      if (motivoSem) {
+        ctx.avisos.push(motivoSem);
+      } else {
+        const inteira = await d.provar(dir, {
+          adaptadores: comProva,
+          comando: ctx.comandoUsado,
+          limite,
+          tempoLimiteMs,
+          registrar: (tipo, x) => ctx.registrador.registrar(tipo, x, { avaliacao: 'projeto-inteiro' }),
+          progresso,
+          ambiente,
+          ...opcoesDeIsolamentoDaProva(ctx, ctx.adaptadoresExecutados[0] ?? GENERICO),
+          execucaoPrincipalPassou: true,
+        });
+        const ri = decidir({
+          investigacao: inv,
+          ecossistemas: ctx.ecossistemas,
+          execucao,
+          comandoUsado: ctx.comandoUsado,
+          provaDesligada,
+          prova: inteira,
+          comparacao: null,
+          base: null,
+          origemDoOrcamento: origemDe(v.mutantes, doArquivo.mutantes),
+          ignorarComparacao: true,
+        });
+        ctx.projetoInteiro = {
+          rotulo: ROTULO_DO_PROJETO_INTEIRO,
+          decisao: ri.decisao,
+          motivos: ri.motivos,
+          naoVerificado: ri.naoVerificado,
+          escopo: ri.escopo,
+          prova: { ...inteira, resumo: resumirMutantes(inteira.mutantes) },
+        };
+      }
+    }
   } else if (comando === 'provar') {
     if (!ctx.comandoUsado) {
       ctx.avisos.push('Sem comando de teste detectado e sem --comando: a prova não pôde rodar.');
@@ -794,17 +921,22 @@ function linhasDeResumo(json, saida) {
   if (json.comparacao) {
     if (!json.comparacao.ok) L.push(`Comparação não feita: ${json.comparacao.erro}`);
     else {
-      if (json.linhaDeBase) L.push(`Base: ${json.linhaDeBase.explicacao}.`);
+      if (json.baseEscolhida) L.push(`Base: ${json.baseEscolhida.explicacao}.`);
       L.push(`Comparação com "${json.comparacao.base}": ${json.comparacao.suspeitas.length} suspeita(s) (suspeita não é condenação).`);
       for (const s of json.comparacao.suspeitas) L.push(`  - ${s.arquivo}: ${s.descricao}`);
     }
   }
+  if (json.baseEscolhida && !json.comparacao?.ok) L.push(`Base: ${json.baseEscolhida.explicacao}.`);
   for (const a of json.avisos) L.push(`Aviso: ${a}`);
   if (json.decisao) {
     L.push('', `Decisão: ${json.decisao.toUpperCase()}`);
     for (const m of json.motivos) L.push(`  - ${m}`);
     L.push(`Escopo da decisão: ${json.escopo.descricao}.`);
     L.push(`O que não foi verificado: ${json.naoVerificado.length} item(ns), listados no relatório.`);
+    if (json.projetoInteiro) {
+      L.push('', `Projeto inteiro, por amostra (avaliação separada): ${json.projetoInteiro.decisao.toUpperCase()}. Não muda a decisão acima nem o código de saída.`);
+      for (const m of json.projetoInteiro.motivos.slice(0, 5)) L.push(`  - ${m}`);
+    }
     if (json.prova && !json.prova.executada && json.prova.desligada) L.push('ATENÇÃO: a prova de eficácia foi desligada; a eficácia dos testes NÃO foi verificada.');
   }
   L.push(`Relatório: ${path.join(saida, 'relatorio.md')}`);

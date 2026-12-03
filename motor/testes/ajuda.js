@@ -54,7 +54,7 @@ export function cli(args, opcoes = {}) {
     ...opcoes,
     env: { ...process.env, ...(opcoes.env ?? {}) },
   });
-  return { codigo: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', erro: r.error };
+  return { pid: r.pid, codigo: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', erro: r.error };
 }
 
 /** Roda "verificar" ou outro comando com --json e devolve o relatório já lido. */

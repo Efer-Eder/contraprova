@@ -1,4 +1,4 @@
-import { ehMutanteValido, resumirMutantes } from './provar.js';
+import { REGRAS_SEM_PROVA_DA_ALTERACAO, ehMutanteValido, resumirMutantes } from './provar.js';
 import { adaptadorPorId, GENERICO } from './ecossistemas/index.js';
 import { rotuloDaUnidade } from './unidades.js';
 
@@ -21,7 +21,7 @@ export const POLITICA_PADRAO = {
       'nenhum defeito introduzido foi válido (não foi possível medir a eficácia); ' +
       'algum defeito válido não foi detectado (sobreviveu, ou terminou por tempo esgotado, que não é detecção comprovada); ' +
       'o critério foi reduzido (menos defeitos que o padrão, pela configuração ou pela linha de comando); ' +
-      'um arquivo alterado em relação à base ficou sem defeito válido; a comparação com a base achou suspeita de enfraquecimento; ' +
+      'um arquivo alterado em relação à base ficou sem defeito válido nas linhas alteradas; a alteração não tem código-fonte para provar, ou nenhuma linha de código alterada tem ponto de mutação (falta de medição); a comparação com a base achou suspeita de enfraquecimento; ' +
       'ou o motor teve um erro interno.',
     'aprovado: os testes passaram, a prova rodou com o critério padrão, a sentinela e a base final passaram, houve pelo menos um defeito válido ' +
       'e todos os defeitos válidos foram detectados. Defeitos inválidos (o código mutado nem carregou) não contam a favor nem contra. ' +
@@ -155,12 +155,19 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
     } else if (!prova || !prova.executada) {
       inconclusivos.push(`A prova de eficácia não pôde rodar: ${prova?.motivoInconclusivo ?? 'motivo não registrado'}`);
       naoVerificado.push('Eficácia dos testes: a prova de eficácia não rodou.');
+      if (base && REGRAS_SEM_PROVA_DA_ALTERACAO.has(prova?.escopo?.regra)) {
+        escopo = {
+          tipo: 'alteracao-sem-prova',
+          descricao: `a alteração em relação à base "${base}": ${prova.escopo.descricao.replace(/\.+$/, '')}; nenhuma prova de eficácia foi feita para ela`,
+        };
+        naoVerificado.push('Eficácia dos testes sobre a alteração: não medida, porque a alteração não tem linha de código-fonte onde o motor saiba introduzir um defeito.');
+      }
     } else {
       avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOrcamento });
-      if (prova.escopo?.regra === 'arquivos-alterados') {
+      if (prova.escopo?.regra === 'linhas-alteradas') {
         escopo = {
           tipo: 'alteracao',
-          descricao: `a alteração em relação à base "${base}" (${prova.escopo.arquivos.length} arquivo(s) alterado(s) com pontos de mutação)`,
+          descricao: `a alteração em relação à base "${base}" (as linhas adicionadas ou modificadas de ${prova.escopo.arquivos.length} arquivo(s), com pontos de mutação nelas)`,
           arquivos: prova.escopo.arquivos,
         };
       } else if (base && prova.escopo?.observacao) {
@@ -295,7 +302,12 @@ function avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOr
     );
   }
 
-  if (prova.escopo?.regra === 'arquivos-alterados') {
+  if (prova.escopo?.regra === 'linhas-alteradas') {
+    for (const arquivo of prova.escopo.semCandidatoNasLinhas ?? []) {
+      inconclusivos.push(
+        `O arquivo alterado "${arquivo}" tem linha de código alterada, mas nenhuma linha alterada tem ponto de mutação: a alteração nele não foi coberta pela prova (falta de medição, não falta de qualidade).`,
+      );
+    }
     const comValido = new Set(prova.mutantes.filter(ehMutanteValido).map((m) => m.arquivo));
     for (const arquivo of prova.escopo.arquivos) {
       if (!comValido.has(arquivo)) {
