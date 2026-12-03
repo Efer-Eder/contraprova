@@ -353,6 +353,29 @@ O ciclo para, e o relatório diz qual foi a razão:
 
 Não verificado: o ciclo com um agente de IA de verdade (os testes usam scripts Node.js escritos nos próprios testes), em macOS e no Linux, e agentes que levam mais que o tempo limite por pensar e não por travar.
 
+## GitHub Actions
+
+O repositório traz uma action composta (`action.yml`, sem dependências além de `actions/setup-node` e `actions/upload-artifact`, ambas fixadas por SHA). Ela chama o motor por `${{ github.action_path }}/motor/bin/contraprova.js`, então funciona com `uses: Efer-Eder/contraprova@<ref>` em qualquer repositório. Exige `actions/checkout` com `fetch-depth: 0` quando há `base`.
+
+| Entrada | Padrão | O que faz |
+|---|---|---|
+| `diretorio` | `.` | Pasta do projeto, relativa ao workspace. |
+| `comando` | vazio | `--comando`: comando de teste no lugar do detectado. |
+| `base` | commit base do PR (vazio fora de PR, e o motor escolhe sozinho) | `--base`. O valor `nenhuma` passa `--sem-base`. |
+| `isolamento` | vazio | `--isolamento nenhum` ou `conteiner`. |
+| `mutantes` | vazio | `--mutantes`. Abaixo do padrão a decisão nunca é aprovada. |
+| `falhar-em` | `bloqueado` | `bloqueado`: o passo falha se a decisão é bloqueado. `inconclusivo`: falha também em inconclusivo. `nunca`: não falha por decisão. Em erro de uso ou falha interna o passo sempre falha. |
+
+Saídas: `decisao` (`aprovado`, `bloqueado`, `inconclusivo` ou `erro`), `relatorio` e `relatorio-json` (caminhos no runner). O relatório em Markdown vai para o `$GITHUB_STEP_SUMMARY` (cortado em 900 mil bytes por causa do limite do GitHub), e `.contraprova/` sobe como artifact (inclui arquivos ocultos). A pasta `.contraprova/` está no `.gitignore` e a action não faz commit nem push.
+
+**Nível de autoridade: consultivo na esteira.** O job roda num runner do GitHub, fora do alcance de um agente que trabalha só na máquina do desenvolvedor. Mas um agente com permissão de escrever no repositório pode editar o workflow, o `contraprova.json` ou os testes no mesmo PR (o motor tenta pegar o enfraquecimento comparando com a base, mas isso é heurística). O resultado só impede o merge se o dono do repositório configurar, no GitHub, o check como obrigatório (regra de proteção de branch ou ruleset com checks obrigatórios) e controlar quem altera `.github/workflows/` (por exemplo CODEOWNERS com revisão obrigatória). Nada disso é configurado pela action, e o nível protegido não existe.
+
+Neste repositório, `.github/workflows/contraprova.yml` roda a action sobre `motor/exemplos/correto` (espera `aprovado`) e sobre `motor/exemplos/teste-fraco` com `falhar-em: nunca` (espera `inconclusivo`, conferido por um passo seguinte). Esse job não é obrigatório: torná-lo é decisão do mantenedor no ruleset. A action não pode ser executada localmente: a prova dela é a CI do pull request.
+
+## Pacote do npm
+
+`npm pack` gera o tarball com `motor/bin`, `motor/src`, `skills`, o `package.json`, o `LICENSE` e os `README`; testes, exemplos, documentação e workflows não entram. O pacote não tem dependências, e `motor/testes/pacote.test.js` instala o tarball numa pasta limpa, sem rede, e roda `--versao` e `verificar` no exemplo correto. O `package.json` ainda tem `"private": true`: o pacote **não está publicado**, e remover essa linha é a única mudança necessária. O passo a passo do mantenedor está em [docs/publicar-no-npm.md](../docs/publicar-no-npm.md).
+
 ## Servidor MCP
 
 ```sh

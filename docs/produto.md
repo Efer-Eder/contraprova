@@ -10,7 +10,7 @@ O Contraprova é uma ferramenta open source de linha de comando (CLI), independe
 
 É software funcional, instalável e executável: investiga projetos, executa verificações reais, produz evidências e emite resultados independentemente do que os agentes declaram. Skills, agentes especializados, servidores MCP, integrações com IDEs e executáveis por sistema operacional complementam o núcleo. Nenhum deles o substitui.
 
-Estado atual: uma CLI em desenvolvimento, em versão inicial (alpha), experimental, de nível consultivo local (recomenda, não impede) e sem pacote publicado no npm. O que existe hoje está descrito na seção "As 25 responsabilidades".
+Estado atual: uma CLI em desenvolvimento, em versão inicial (alpha), experimental, de nível consultivo local (recomenda, não impede) e sem pacote publicado no npm (o pacote já é gerado por `npm pack`, mas publicar é passo do mantenedor). O que existe hoje está descrito na seção "As 25 responsabilidades".
 
 ## Motivação
 
@@ -119,7 +119,7 @@ Nem toda mudança de teste é fraude. Cada alteração é classificada, com evid
 - **Suspeita:** há indício, sem evidência suficiente para afirmar.
 - **Legítima:** a mudança se justifica, por exemplo a remoção de um teste de funcionalidade que deixou de existir.
 
-Limites de autoridade: uma ferramenta local não tem autoridade sobre um agente com acesso administrativo à mesma máquina, e não prometo proteção que não se garante. O bloqueio efetivo de deploy usa mecanismos externos (esteira, rulesets, GitHub App), conforme os três níveis de autoridade da [RFC 0001](rfcs/0001-formato-do-produto.md): nível 1, consultivo local; nível 2, consultivo na esteira; nível 3, protegido. O produto deve sempre exibir o nível realmente ativo, nunca o pretendido. Hoje só o nível 1 existe.
+Limites de autoridade: uma ferramenta local não tem autoridade sobre um agente com acesso administrativo à mesma máquina, e não prometo proteção que não se garante. O bloqueio efetivo de deploy usa mecanismos externos (esteira, rulesets, GitHub App), conforme os três níveis de autoridade da [RFC 0001](rfcs/0001-formato-do-produto.md): nível 1, consultivo local; nível 2, consultivo na esteira; nível 3, protegido. O produto deve sempre exibir o nível realmente ativo, nunca o pretendido. Hoje o nível 1 existe e o nível 2 existe só como action consultiva (`action.yml`), que precisa de configuração do dono do repositório (check obrigatório) para impedir um merge; o nível 3 não existe.
 
 ## Relatórios
 

@@ -1,5 +1,30 @@
 # Progresso
 
+## 2026-12-03: action consultiva para o GitHub Actions e pacote pronto para o npm
+
+### O que mudou
+
+- `action.yml` na raiz: action composta que chama o motor por `${{ github.action_path }}/motor/bin/contraprova.js`, com `actions/setup-node` e `actions/upload-artifact` fixadas pelos mesmos SHAs que os workflows já usam. Entradas `diretorio`, `comando`, `base` (padrão: commit base do PR), `isolamento`, `mutantes` e `falhar-em`; saídas `decisao` e `relatorio`. Publica o relatório no `$GITHUB_STEP_SUMMARY` e envia `.contraprova/` como artifact. É o nível consultivo na esteira: não impede nada sozinho, e quem pode alterar o workflow ainda pode contorná-lo.
+- `.github/workflows/contraprova.yml`: roda a action neste repositório sobre `motor/exemplos/correto` (espera aprovado) e `motor/exemplos/teste-fraco` com `falhar-em: nunca` (espera inconclusivo). É acréscimo de verificação e não é obrigatório.
+- `package.json` com `repository`, `homepage`, `bugs`, `keywords` e `author`. `private: true` e a versão `0.0.1` ficam como estão. Teste `motor/testes/pacote.test.js` e `docs/publicar-no-npm.md`.
+
+### Verificado
+
+- `npm pack --dry-run`: 43 arquivos, 173,0 kB comprimido e 583,2 kB descompactado, só `motor/bin`, `motor/src`, `skills`, `package.json`, `LICENSE` e READMEs.
+- `motor/testes/pacote.test.js`: instala o tarball numa pasta limpa com `--offline`, roda `--versao` e `verificar` no exemplo correto (aprovado).
+- Os dois casos do workflow rodados à mão com a CLI (`--sem-base`): `correto` saiu 0 e `teste-fraco` saiu 2.
+- YAML de `action.yml` e do workflow lido com PyYAML.
+
+### Não verificado
+
+- A action em si: não dá para rodar `uses: ./` fora do GitHub. A prova é a CI do pull request.
+- A publicação no npm (não feita) e a política de OIDC, lida só na documentação oficial.
+- Em outro repositório com `uses: Efer-Eder/contraprova@<ref>`.
+
+### Próximo passo
+
+Conferir o job da action na CI do PR e, só então, marcar o nível consultivo na esteira no [ROADMAP.md](ROADMAP.md). Publicar no npm é decisão do mantenedor ([docs/publicar-no-npm.md](docs/publicar-no-npm.md)).
+
 ## 2026-12-03: auditoria de mocks, comando ciclo e servidor MCP
 
 ### O que mudou

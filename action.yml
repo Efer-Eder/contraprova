@@ -1,0 +1,127 @@
+name: Contraprova
+description: Verificação consultiva de um projeto com evidência real (alpha). Recomenda, não impede nada por si só.
+author: Efer Eder
+
+inputs:
+  diretorio:
+    description: Pasta do projeto a verificar, relativa à raiz do workspace.
+    default: '.'
+  comando:
+    description: Comando de teste a usar no lugar do detectado (vazio, o motor detecta).
+    default: ''
+  base:
+    description: >-
+      Referência git para a comparação. O padrão, num pull request, é o commit base do PR (fora de PR fica vazio e o
+      motor escolhe sozinho). O valor "nenhuma" desliga a comparação e avalia o projeto inteiro por amostra. Exige o
+      histórico no checkout (fetch-depth 0).
+    default: ${{ github.event.pull_request.base.sha }}
+  isolamento:
+    description: '"nenhum" ou "conteiner" (vazio, vale o contraprova.json e, sem ele, nenhum).'
+    default: ''
+  mutantes:
+    description: Quantidade de defeitos introduzidos na prova (vazio, o padrão do motor).
+    default: ''
+  falhar-em:
+    description: 'Quando o passo falha: "bloqueado" (padrão), "inconclusivo" (falha também em inconclusivo) ou "nunca" (só falha em erro de uso).'
+    default: bloqueado
+
+outputs:
+  decisao:
+    description: aprovado, bloqueado, inconclusivo ou erro.
+    value: ${{ steps.verificar.outputs.decisao }}
+  relatorio:
+    description: Caminho do relatório em Markdown no runner.
+    value: ${{ steps.verificar.outputs.relatorio }}
+  relatorio-json:
+    description: Caminho do relatório em JSON no runner.
+    value: ${{ steps.verificar.outputs.relatorio-json }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '24'
+
+    - name: Verificar com o Contraprova
+      id: verificar
+      shell: bash
+      env:
+        CP_DIRETORIO: ${{ inputs.diretorio }}
+        CP_COMANDO: ${{ inputs.comando }}
+        CP_BASE: ${{ inputs.base }}
+        CP_ISOLAMENTO: ${{ inputs.isolamento }}
+        CP_MUTANTES: ${{ inputs.mutantes }}
+        CP_FALHAR_EM: ${{ inputs.falhar-em }}
+        CP_MOTOR: ${{ github.action_path }}/motor/bin/contraprova.js
+      run: |
+        case "$CP_FALHAR_EM" in
+          bloqueado|inconclusivo|nunca) ;;
+          *) echo "::error::falhar-em deve ser bloqueado, inconclusivo ou nunca (recebido: $CP_FALHAR_EM)"; exit 3 ;;
+        esac
+        args=(verificar "$CP_DIRETORIO")
+        [ -n "$CP_COMANDO" ] && args+=(--comando "$CP_COMANDO")
+        if [ "$CP_BASE" = nenhuma ]; then
+          args+=(--sem-base)
+        elif [ -n "$CP_BASE" ]; then
+          args+=(--base "$CP_BASE")
+        fi
+        [ -n "$CP_ISOLAMENTO" ] && args+=(--isolamento "$CP_ISOLAMENTO")
+        [ -n "$CP_MUTANTES" ] && args+=(--mutantes "$CP_MUTANTES")
+        saida="$CP_DIRETORIO/.contraprova"
+        set +e
+        node "$CP_MOTOR" "${args[@]}"
+        codigo=$?
+        set -e
+        {
+          echo "codigo=$codigo"
+          echo "saida=$saida"
+          echo "relatorio=$saida/relatorio.md"
+          echo "relatorio-json=$saida/relatorio.json"
+        } >> "$GITHUB_OUTPUT"
+        case "$codigo" in
+          0) decisao=aprovado ;;
+          1) decisao=bloqueado ;;
+          2) decisao=inconclusivo ;;
+          *) decisao=erro ;;
+        esac
+        echo "decisao=$decisao" >> "$GITHUB_OUTPUT"
+
+    - name: Publicar o resumo
+      if: always()
+      shell: bash
+      env:
+        CP_RELATORIO: ${{ steps.verificar.outputs.relatorio }}
+      run: |
+        if [ -n "$CP_RELATORIO" ] && [ -f "$CP_RELATORIO" ]; then
+          # O limite do GitHub para o resumo de um passo é 1 MiB.
+          head -c 900000 "$CP_RELATORIO" >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "O Contraprova não gerou relatório (veja o log do passo anterior)." >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Enviar o relatório como artifact
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: contraprova-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+        path: ${{ steps.verificar.outputs.saida }}
+        include-hidden-files: true
+        if-no-files-found: warn
+
+    - name: Aplicar falhar-em
+      if: always()
+      shell: bash
+      env:
+        CP_DECISAO: ${{ steps.verificar.outputs.decisao }}
+        CP_CODIGO: ${{ steps.verificar.outputs.codigo }}
+        CP_FALHAR_EM: ${{ inputs.falhar-em }}
+      run: |
+        echo "Decisão: $CP_DECISAO (código de saída $CP_CODIGO). falhar-em: $CP_FALHAR_EM."
+        if [ "$CP_DECISAO" = erro ] || [ -z "$CP_DECISAO" ]; then
+          echo "::error::O Contraprova terminou com erro de uso ou falha interna (código ${CP_CODIGO:-desconhecido})."
+          exit 1
+        fi
+        if [ "$CP_FALHAR_EM" = bloqueado ] && [ "$CP_DECISAO" = bloqueado ]; then exit 1; fi
+        if [ "$CP_FALHAR_EM" = inconclusivo ] && [ "$CP_DECISAO" != aprovado ]; then exit 1; fi
+        exit 0
