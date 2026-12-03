@@ -93,13 +93,13 @@ function pareceComandoInexistente(codigo, saida) {
  * Executa um comando de shell com tempo limite. Nunca lança: falhas viram campos do resultado.
  * Esse é o único ponto em que o motor roda código do projeto.
  */
-export function executar(comando, { cwd, tempoLimiteMs, ambiente, isolamento = null }) {
+export function executar(comando, { cwd, tempoLimiteMs, ambiente, isolamento = null, entrada }) {
   return new Promise((resolver) => {
     // Com isolamento por contêiner, o comando roda dentro dele e a pasta de execução tem de estar na cópia montada.
     let alvo = null;
     if (isolamento) {
       try {
-        alvo = planoDoConteiner(isolamento, comando, cwd, montarAmbiente(ambiente).env);
+        alvo = planoDoConteiner(isolamento, comando, cwd, montarAmbiente(ambiente).env, { stdin: entrada !== undefined });
       } catch (e) {
         resolver({ comando, codigo: null, sinal: null, tempoEsgotado: false, naoExecutavel: false, erroDeExecucao: e.message, duracaoMs: 0, saida: '', truncada: false });
         return;
@@ -154,7 +154,7 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente, isolamento = n
             env: alvo.env,
             windowsHide: true,
             detached: process.platform !== 'win32',
-            stdio: ['ignore', 'pipe', 'pipe'],
+            stdio: [entrada !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
           })
         : spawn(comando, {
             cwd,
@@ -162,11 +162,17 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente, isolamento = n
             env: montarAmbiente(ambiente).env,
             windowsHide: true,
             detached: process.platform !== 'win32',
-            stdio: ['ignore', 'pipe', 'pipe'],
+            stdio: [entrada !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
           });
     } catch (e) {
       concluir({ erroDeExecucao: e.message });
       return;
+    }
+
+    // O gerador de testes recebe o JSON por stdin; os demais comandos não leem stdin.
+    if (entrada !== undefined && filho.stdin) {
+      filho.stdin.on('error', () => {});
+      filho.stdin.end(entrada);
     }
 
     timer = setTimeout(() => {

@@ -1,0 +1,11 @@
+{
+  "name": "exemplo-verificacoes-ok",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check src/calc.js",
+    "start": "node src/cli.js 2 3"
+  }
+}

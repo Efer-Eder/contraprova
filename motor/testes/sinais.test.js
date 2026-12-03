@@ -216,9 +216,14 @@ test('o iniciar também mostra os sinais no resumo', () => {
   assert.match(r.stdout, /Sinais de implementação incompleta ou simulada: 5/);
 });
 
+// Um sinal sozinho nunca muda a decisão. Aqui o arquivo com os sinais é carregado por um teste e não tem defeito sobrevivente:
+// sinal em arquivo que nenhum teste carrega, ou com defeito que sobreviveu, sobe para suspeita (veja independentes.test.js).
+const TESTE_QUE_CARREGA_O_EXTRA = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { pendente } from '../src/extra.js';\n\ntest('extra', () => {\n  assert.equal(pendente(), undefined);\n});\n";
+
 test('os sinais não mudam a decisão: aprovado continua aprovado e bloqueado continua bloqueado', () => {
   const comSinais = copiarExemplo('correto');
   fs.writeFileSync(path.join(comSinais, 'src', 'extra.js'), "// TODO: depois\nexport function pendente() {}\nexport function y() { throw new Error('not implemented'); }\n");
+  fs.writeFileSync(path.join(comSinais, 'test', 'extra.test.js'), TESTE_QUE_CARREGA_O_EXTRA);
   const a = cliJson(['verificar', comSinais]);
   assert.equal(a.json.investigacao.sinais.total, 3);
   assert.equal(a.codigo, 0, a.stdout + a.stderr);
@@ -227,7 +232,8 @@ test('os sinais não mudam a decisão: aprovado continua aprovado e bloqueado co
   const semSinais = copiarExemplo('teste-falhando');
   const b0 = cliJson(['verificar', semSinais, '--sem-prova']);
   fs.writeFileSync(path.join(semSinais, 'src', 'extra.js'), '// FIXME: arrumar\nexport function pendente() {}\n');
-  const b = cliJson(['verificar', semSinais, '--sem-prova']);
+  fs.writeFileSync(path.join(semSinais, 'test', 'extra.test.js'), TESTE_QUE_CARREGA_O_EXTRA);
+  const b =cliJson(['verificar', semSinais, '--sem-prova']);
   assert.equal(b.json.investigacao.sinais.total, 2);
   assert.equal(b.json.decisao, 'bloqueado');
   assert.equal(b.json.decisao, b0.json.decisao);

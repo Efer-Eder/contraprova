@@ -62,12 +62,16 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 
 ### 5. Verificações independentes (R13, R14, R6, R7, R8, R5)
 
-- [ ] Testes gerados a partir de critérios de aceitação quando existirem. Em projetos legados sem critérios, a partir de contratos, tipos, especificações, documentação, invariantes, comportamento observável e informações do usuário, sempre separando evidência de hipótese e declarando incerteza em vez de inventar requisito.
-- [ ] O gerador não lê o corpo da implementação como fonte do comportamento esperado.
-- [ ] IA opcional, sem fornecedor obrigatório, nunca como base única de aprovação.
-- [ ] Checagem de imports, APIs e dependências pela toolchain e pelo registro de pacotes, não pela memória de um modelo (R6, R7).
-- [ ] Documentação contra implementação (R8).
-- [ ] Placeholders cruzando sinal, alegação e prova, incluindo dados fixados artificialmente (R5).
+- [x] Critérios de aceitação executáveis na chave `criterios` do `contraprova.json` (R13, R14): critério que falha bloqueia, critério que não pôde rodar é inconclusivo, e removê-lo ou afrouxá-lo em relação à base é suspeita. O arquivo continua editável pelo agente (com `--skill-claude`, o `iniciar` põe `Edit(/contraprova.json)` nas regras do Claude Code); o relatório avisa isso.
+- [x] Gancho `--gerador "<comando>"` para testes gerados por um comando escolhido por quem usa, a partir dos critérios, da documentação e das assinaturas públicas, rodando numa cópia, sempre como hipótese: nunca aprova e nunca bloqueia, e gerador que falha ou não devolve nada deixa inconclusivo.
+- [x] O gerador não lê o corpo da implementação como fonte do comportamento esperado: só nomes públicos e parâmetros são enviados.
+- [x] IA opcional, sem fornecedor obrigatório, nunca como base única de aprovação.
+- [ ] Em projetos legados sem critérios, gerar a partir de contratos, tipos, invariantes e comportamento observável. Hoje o gerador só recebe critérios, documentação em Markdown e assinaturas; nada disso é inferido pelo motor.
+- [x] Checagem de imports e dependências pela toolchain e pelo registro de pacotes (R6, R7): pacote importado e não declarado, import relativo inexistente, `go build` e `go vet`, consulta ao registro do npm com `--consultar-registro` e biblioteca padrão do Python pelo próprio Python.
+- [ ] Checagem de método, função e parâmetro de pacote que não existem (R7). Não existe: só o pacote e o import são conferidos.
+- [x] Documentação contra implementação (R8), primeira versão: script de npm, arquivo em `node` ou `python` e link relativo citados no README da raiz. Divergência é observação e não muda a decisão.
+- [x] Sinal de implementação simulada cruzado com defeito sobrevivente e com a falta de teste que carregue o arquivo, e dado fixado no caso simples (R5).
+- [ ] Cruzar também com a alegação do agente (o que ele diz que implementou). O motor não lê alegações.
 
 ## Depois
 

@@ -1,0 +1,17 @@
+{
+  "esquema": 1,
+  "comandoDeTeste": null,
+  "tempoLimiteSegundos": 600,
+  "mutantes": 10,
+  "criterios": [
+    {
+      "id": "cli-soma",
+      "descricao": "A linha de comando soma 2 e 3 e imprime 5",
+      "comando": "node src/cli.js 2 3",
+      "esperado": {
+        "codigo": 0,
+        "saidaContem": "resultado: 5"
+      }
+    }
+  ]
+}

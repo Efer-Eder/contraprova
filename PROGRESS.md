@@ -1,5 +1,39 @@
 # Progresso
 
+## 2026-12-03: verificações independentes
+
+### O que mudou
+
+- O `verificar` ganhou um bloco de verificações que não dependem de confiar no código nem nos testes que o agente escreveu (`independentes` no JSON, seção própria no Markdown, linha no resumo do terminal). Suspeita deixa a decisão inconclusiva; observação não muda nada. Tudo que roda algo passa pelo mesmo `executar()`, com o ambiente filtrado e, com `--isolamento conteiner`, dentro do contêiner: sem o motor pedido, nada roda e o resultado é inconclusivo.
+- Imports e dependências (R6, R7): em Node.js, pacote importado e não declarado é suspeita (`dependencia-nao-declarada`), declarado e não instalado é observação, e import relativo para arquivo que não existe é suspeita comprovada. Em Python, a biblioteca padrão e as distribuições vêm do Python do projeto (consulta registrada) e o que é ambíguo, como `yaml` e `PyYAML`, é observação. Em Go, `go build` e `go vet` rodam como evidência. O registro do npm só é consultado com `--consultar-registro` (`npm view <pacote> name`, 404 é suspeita, resposta incerta é observação).
+- Documentação contra implementação (R8): script de npm, arquivo em `node` ou `python` e link relativo citados no README da raiz. É observação com arquivo e linha.
+- Implementação simulada (R5): o sinal de `sinais.js` só vira suspeita (`implementacao-simulada-sem-prova`) quando o mesmo arquivo tem um defeito que sobreviveu à prova ou nenhum teste o carrega, e cita as duas evidências. Também apontei `dado-fixado`: função que ignora os parâmetros e devolve um literal que todos os testes esperam. Só os sinais fortes (`nao-implementado` e `corpo-vazio`) sobem; o sinal por nome (mock, fake, stub, dummy, placeholder), TODO e FIXME nunca sobem sozinhos. O atributo `placeholder` de interface (prop, JSX, CSS `::placeholder`) nem é sinal. Isso veio de uma revisão que rodou o motor em três projetos reais e achou 9 suspeitas falsas por nomes legítimos; os casos viraram fixtures genéricas em `ruido-de-nomes.test.js`, que falhavam antes da correção.
+- Critérios de aceitação executáveis (R13, R14): chave `criterios` do `contraprova.json`. Critério que falha bloqueia; critério que não pôde rodar (comando inexistente, tempo esgotado, módulo ausente, isolamento indisponível, saída cortada) é inconclusivo. Remover ou afrouxar um critério em relação à base é suspeita. O `Edit(/contraprova.json)` que o `iniciar --skill-claude` grava já cobre o arquivo inteiro, critérios incluídos, mas é só barreira de agente.
+- `--gerador "<comando>"` (R13): o comando roda numa pasta temporária, recebe por stdin os critérios, a documentação e as assinaturas públicas (nunca o corpo das funções), grava testes em `contraprova_gerados/`, e eles rodam numa cópia. É hipótese: nunca aprova e nunca bloqueia; gerador que falha, não existe ou não deixa arquivos deixa inconclusivo.
+- Política de decisão na versão 4. O `executar()` aceita `entrada` (stdin) e o contêiner passa `-i` quando há entrada.
+
+### Verificado
+
+- Testes novos: `dependencias.test.js`, `documentacao.test.js`, `criterios.test.js`, `placeholders.test.js`, `gerador.test.js` e `independentes.test.js`, e oito exemplos novos em `motor/exemplos/` (cada um com `LEIAME.md`). Cada regra nova tem um teste de que falha de medição não aprova (critério que não rodou, gerador que falha ou não devolve nada, sinal sem prova), e há casos de falso positivo (TODO sozinho, arquivo carregado por teste, README coerente, constante sem parâmetros).
+- `npm test` no Windows 11 com Node 24, em 2026-12-03: 404 testes, 0 falhas, 0 pulados, em 303 s (os testes de contêiner rodaram de verdade, com Docker e a imagem do Node.js já baixada). O teste de contêiner do gerador, dos critérios e dos testes gerados filtra os contêineres pelo pid da execução e confere que nenhum ficou. Um teste ajustado: em `sinais.test.js`, o arquivo com sinal agora é carregado por um teste, porque sem isso o cruzamento já o elevaria a suspeita.
+- Rodei a CLI à mão (`verificar --sem-base`) em `correto`, `go-correto`, `python-unittest` e `monorepo-aprovado`: os quatro aprovados, 0 achados (no Go, `go build` e `go vet` ok). Nos oito exemplos novos o resultado foi o esperado: seis inconclusivos ou bloqueado pelo defeito proposital, `documentacao-divergente` aprovado com duas observações e `verificacoes-ok` aprovado sem achado.
+- `verificar . --sem-prova` na raiz do repositório: inconclusivo (saída 2, por causa do `--sem-prova` e de 3 testes ignorados), 0 suspeitas e 1 observação: `scripts/readme-gif/gerar_gif.py:25` importa `PIL` (instalado como `pillow`) e nenhum manifesto declara a dependência. A observação é verdadeira: o script de manutenção não tem manifesto.
+- `--consultar-registro` visto à mão com rede real: o pacote inventado do exemplo `dependencia-nao-declarada` deu 404 e a suspeita `pacote-inexistente-no-registro`.
+- `markdownlint-cli2 "**/*.md"`: 0 problemas. Conferi com um script que os arquivos alterados não têm travessão, emoji, CR, BOM, caminho local nem IP.
+
+### Não verificado
+
+- Podman, Linux nativo e macOS. As imagens de Python e Go em contêiner (o teste de contêiner usa Node.js).
+- `lychee` e `gitleaks` (a CI os roda).
+- Projetos reais de terceiros: só a raiz deste repositório e os exemplos. Falsos positivos em outros projetos, principalmente na resolução de imports com `tsconfig` e `exports` complexos, podem existir.
+- Que os testes gerados por uma IA de verdade sirvam para algo: só rodei um gerador falso em Node.js. Um arquivo gerado sem teste algum conta como um teste para o `node --test` e passa.
+- Alucinação de método ou parâmetro de pacote: não existe; só pacote e import.
+- Que um critério escrito pelo agente seja bom: o motor só aponta o removido ou afrouxado em relação à base.
+
+### Próximo passo
+
+Usar o `verificar` com `criterios` e `--consultar-registro` num projeto real e ver o ruído do `documentacao` e do `dado-fixado`.
+
 ## 2026-12-03: foco na alteração
 
 ### O que mudou

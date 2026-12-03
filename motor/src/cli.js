@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
@@ -8,11 +9,12 @@ import { compararComBase as compararPadrao } from './comparar.js';
 import { CODIGO_DE_SAIDA, FRASE_DE_AUTORIDADE, decidir, decidirPorUnidade } from './decidir.js';
 import { criarRegistrador, executar as executarPadrao, montarAmbiente } from './executar.js';
 import { ADAPTADORES, GENERICO, adaptadorPorId } from './ecossistemas/index.js';
-import { MODOS_DE_ISOLAMENTO, MOTORES_DE_CONTEINER, PADRAO_DE_ISOLAMENTO, criarContextoDeIsolamento, execucaoBloqueadaPeloIsolamento, referenciaDeImagemValida } from './isolamento.js';
+import { MODOS_DE_ISOLAMENTO, MOTORES_DE_CONTEINER, PADRAO_DE_ISOLAMENTO, copiarParaConteiner, criarContextoDeIsolamento, execucaoBloqueadaPeloIsolamento, referenciaDeImagemValida } from './isolamento.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { diretorioValido, investigar as investigarPadrao } from './investigar.js';
 import { REGRAS_DE_FOCO_NA_ALTERACAO, provar as provarPadrao, resumirMutantes } from './provar.js';
 import { escolherBaseAutomatica, resolverCommit } from './base.js';
+import { executarVerificacoesIndependentes } from './independentes.js';
 import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resumirUnidade } from './por-unidade.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
@@ -65,6 +67,14 @@ Opções:
                            projeto inteiro por amostra. Se --base também for passado, --base vence.
   --projeto-inteiro        Em "verificar", com base, faz também a avaliação do projeto inteiro por amostra, em
                            separado: a decisão e o código de saída continuam os da alteração.
+  --gerador "<comando>"    Em "verificar", gerador opcional de testes por IA, sem fornecedor obrigatório: o comando recebe por
+                           stdin um JSON com os critérios, a documentação e as assinaturas públicas (nunca o corpo das
+                           funções) e grava testes na pasta contraprova_gerados/ do diretório em que roda. Os testes rodam
+                           numa cópia e entram no relatório como hipótese: nunca aprovam e nunca bloqueiam, e gerador que
+                           falha ou não devolve testes deixa a decisão inconclusiva. Roda pelo mesmo executor (ambiente
+                           filtrado e, com --isolamento conteiner, sem rede: um gerador que chama uma API não funciona assim).
+  --consultar-registro     Em "verificar", pergunta ao registro do npm ("npm view") se cada pacote importado existe. Usa a rede
+                           e roda na máquina; sem esta opção o motor não usa a rede.
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
                            lista permitida, mais as declaradas em "ambiente" no contraprova.json).
   --isolamento <modo>      Em "verificar" e "provar": "nenhum" (padrão: o código roda na sua máquina, com as suas
@@ -102,6 +112,12 @@ Base do "verificar" (quando não há --base nem --sem-base), nesta ordem:
   Com base, os defeitos caem só nas linhas alteradas (arquivos novos não rastreados valem inteiros). Se a alteração tem
   código sem nenhum ponto de mutação nas linhas alteradas, ou não tem código-fonte (só documentação, por exemplo), o
   resultado é inconclusivo: falta de medição, nunca aprovado.
+
+Verificações independentes (comando "verificar"): imports e dependências conferidos no disco e pela toolchain (pacote
+importado e não declarado, import relativo para arquivo que não existe, go build e go vet), documentação contra implementação
+(README que cita script, arquivo ou link inexistente: observação, não muda a decisão), sinais de implementação simulada
+cruzados com a prova e com os testes e os critérios de aceitação executáveis da chave "criterios" do contraprova.json
+(critério que falha bloqueia; critério que não pôde rodar deixa inconclusivo). Suspeita deixa a decisão inconclusiva.
 
 Decisões e códigos de saída (comando "verificar"):
   0 aprovado   1 bloqueado   2 inconclusivo   3 erro de uso
@@ -145,6 +161,8 @@ const OPCOES = {
   'skill-claude': { type: 'boolean' },
   'sem-instrucoes': { type: 'boolean' },
   'sem-base': { type: 'boolean' },
+  gerador: { type: 'string' },
+  'consultar-registro': { type: 'boolean' },
   'projeto-inteiro': { type: 'boolean' },
   sim: { type: 'boolean' },
   ajuda: { type: 'boolean' },
@@ -237,6 +255,23 @@ function iniciar(v, dir, d) {
 function listaDeNomes(adaptadores) {
   const nomes = adaptadores.map((a) => a.nome);
   return nomes.length <= 1 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+}
+
+const ROTULO_DO_CRITERIO = { passou: 'PASSOU', falhou: 'FALHOU', 'nao-rodou': 'NÃO RODOU' };
+
+function linhasDeIndependentes(ind, limite = 10) {
+  const L = [`Verificações independentes: ${ind.suspeitas} suspeita(s) e ${ind.observacoes} observação(ões) (suspeita não é condenação e deixa a decisão inconclusiva; observação não muda a decisão).`];
+  const curto = (t) => (t.length > 220 ? `${t.slice(0, 217)}...` : t);
+  for (const a of ind.achados.filter((x) => x.nivel === 'suspeita').slice(0, limite)) L.push(`  - suspeita ${a.tipo} em ${a.arquivo}${a.linha ? `:${a.linha}` : ''}: ${curto(a.descricao)}`);
+  const obs = ind.achados.filter((x) => x.nivel !== 'suspeita');
+  for (const a of obs.slice(0, limite)) L.push(`  - observação ${a.tipo} em ${a.arquivo}${a.linha ? `:${a.linha}` : ''}: ${curto(a.descricao)}`);
+  const total = ind.achados.length;
+  const mostrados = Math.min(ind.suspeitas, limite) + Math.min(obs.length, limite);
+  if (total > mostrados) L.push(`  - ... e mais ${total - mostrados}; a lista completa está no relatório.`);
+  for (const c of ind.criterios.resultados) L.push(`  - critério ${c.id}: ${ROTULO_DO_CRITERIO[c.situacao]} (${c.motivo}).`);
+  if (ind.criterios.total > 0) L.push(`  Os critérios estão no contraprova.json, que o agente também pode editar.`);
+  if (ind.gerador) L.push(`  - testes gerados (hipótese, não evidência): ${ind.gerador.situacao}, ${ind.gerador.motivo}.`);
+  return L;
 }
 
 function linhasDeSinais(sinais, limite = 10) {
@@ -344,28 +379,39 @@ function contarTestes(adaptadores, saida) {
   return null;
 }
 
-async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando, { cwd = ctx.dir, extra = {} } = {}) {
-  let r;
-  const noConteiner = Boolean(ctx.isolamento?.ativo);
-  if (noConteiner) {
-    const adaptador = adaptadoresDoComando[0] ?? GENERICO;
-    const iso = ctx.isolamento.resolver(adaptador, extra.unidade ? `unidade ${extra.unidade === '.' ? 'raiz' : extra.unidade}` : null);
-    if (!iso.ok) return execucaoBloqueadaPeloIsolamento(comando, iso.motivo);
-    // A execução principal também vai para uma cópia: a pasta original nunca é montada no contêiner.
-    const copia = ctx.isolamento.copiar(ctx.dir);
-    try {
-      r = await d.executar(comando, {
-        cwd: path.join(copia.raiz, path.relative(ctx.dir, cwd)),
-        tempoLimiteMs,
-        ambiente: ctx.ambiente,
-        isolamento: { motor: iso.motor, imagemId: iso.imagemId, raiz: copia.raiz },
-      });
-    } finally {
-      copia.remover();
-    }
-  } else {
-    r = await d.executar(comando, { cwd, tempoLimiteMs, ambiente: ctx.ambiente });
+/**
+ * O executor único do motor para tudo que roda comando do projeto ou do usuário (testes, critérios, gerador, toolchain):
+ * mesmo ambiente filtrado, mesmo tempo limite e, com --isolamento conteiner, sempre dentro do contêiner e sobre uma cópia.
+ * "raiz" é uma cópia que já existe (a execução roda dentro dela); sem "raiz", com contêiner, o motor faz a cópia.
+ * @returns {Promise<{ r?: object, bloqueio?: string, noConteiner: boolean }>} bloqueio: o isolamento pedido não estava disponível e nada foi executado.
+ */
+async function rodarComando(d, ctx, comando, tempoLimiteMs, adaptador, { cwd = ctx.dir, rotulo = null, raiz = null, entrada } = {}) {
+  const extra = entrada !== undefined ? { entrada } : {};
+  if (!ctx.isolamento?.ativo) return { r: await d.executar(comando, { cwd, tempoLimiteMs, ambiente: ctx.ambiente, ...extra }), noConteiner: false };
+  const iso = ctx.isolamento.resolver(adaptador ?? GENERICO, rotulo);
+  if (!iso.ok) return { bloqueio: iso.motivo, noConteiner: true };
+  // A pasta original nunca é montada no contêiner: a execução vai para uma cópia.
+  const copia = raiz ? null : ctx.isolamento.copiar(ctx.dir);
+  try {
+    const r = await d.executar(comando, {
+      cwd: raiz ? cwd : path.join(copia.raiz, path.relative(ctx.dir, cwd)),
+      tempoLimiteMs,
+      ambiente: ctx.ambiente,
+      isolamento: { motor: iso.motor, imagemId: iso.imagemId, raiz: raiz ?? copia.raiz },
+      ...extra,
+    });
+    return { r, noConteiner: true };
+  } finally {
+    copia?.remover();
   }
+}
+
+async function executarTestes(d, ctx, comando, tempoLimiteMs, adaptadoresDoComando, { cwd = ctx.dir, extra = {} } = {}) {
+  const noConteiner = Boolean(ctx.isolamento?.ativo);
+  const adaptador = adaptadoresDoComando[0] ?? GENERICO;
+  const exec = await rodarComando(d, ctx, comando, tempoLimiteMs, adaptador, { cwd, rotulo: extra.unidade ? `unidade ${extra.unidade === '.' ? 'raiz' : extra.unidade}` : null });
+  if (exec.bloqueio) return execucaoBloqueadaPeloIsolamento(comando, exec.bloqueio);
+  const r = exec.r;
   const registro = ctx.registrador.registrar('testes', r, extra);
   const ferramentaAusente = ADAPTADORES.map((a) => a.ferramentaAusente?.(r.saida, comando) ?? null).find(Boolean) ?? null;
   return {
@@ -439,6 +485,63 @@ function motivoSemProva(executados, execucao) {
   return `o adaptador de ${executados.map((a) => a.nome).join(', ')} não tem operadores de mutação: ${resultado}, mas a eficácia deles não pode ser medida. Isso é falta de medição, não falta de qualidade.`;
 }
 
+/** As funções com que as verificações independentes executam coisas: todas passam pelo executor único (rodarComando). */
+function criarExecutoresIndependentes(d, ctx, tempoLimiteMs, adaptadorDoProjeto) {
+  const rodar = async (comando, { tipo, adaptador = null, cwd = ctx.dir, rotulo = null, extra = {} }) => {
+    const final = ctx.isolamento?.ativo ? comando : ajustarComando(comando, cwd).comando;
+    const exec = await rodarComando(d, ctx, final, tempoLimiteMs, adaptador ?? adaptadorDoProjeto, { cwd, rotulo });
+    const registro = exec.r ? ctx.registrador.registrar(tipo, exec.r, extra) : null;
+    return { r: exec.r ?? null, bloqueio: exec.bloqueio ?? null, registro };
+  };
+  const rodarGerador = async (comando, { cwd, entrada }) => {
+    const exec = await rodarComando(d, ctx, comando, tempoLimiteMs, adaptadorDoProjeto, { cwd, raiz: cwd, rotulo: 'gerador de testes', entrada });
+    const registro = exec.r ? ctx.registrador.registrar('gerador', exec.r) : null;
+    return { r: exec.r ?? null, bloqueio: exec.bloqueio ?? null, registro };
+  };
+  const rodarNaCopia = async (comando, { cwd, raiz }) => {
+    const final = ctx.isolamento?.ativo ? comando : ajustarComando(comando, cwd).comando;
+    const exec = await rodarComando(d, ctx, final, tempoLimiteMs, adaptadorDoProjeto, { cwd, raiz, rotulo: 'testes gerados' });
+    const registro = exec.r ? ctx.registrador.registrar('teste-gerado', exec.r) : null;
+    return { r: exec.r ?? null, bloqueio: exec.bloqueio ?? null, registro };
+  };
+  // A consulta ao registro usa a rede: roda na máquina mesmo com contêiner (não executa código do projeto).
+  const rodarNoHost = async (comando, { tipo }) => {
+    const r = await d.executar(comando, { cwd: ctx.dir, tempoLimiteMs: Math.min(tempoLimiteMs, 60000), ambiente: ctx.ambiente });
+    const registro = ctx.registrador.registrar(tipo, r, { consulta: comando });
+    return { ...r, registro: registro.id };
+  };
+  const criarCopia = () => {
+    if (ctx.isolamento?.ativo) return ctx.isolamento.copiar(ctx.dir);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contraprova-gerados-'));
+    const raiz = path.join(tmp, 'projeto');
+    try {
+      copiarParaConteiner(ctx.dir, raiz);
+    } catch (e) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      throw e;
+    }
+    return { raiz, remover: () => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) };
+  };
+  return { rodar, rodarGerador, rodarNaCopia, rodarNoHost, criarCopia };
+}
+
+async function verificacoesIndependentes(d, ctx, { inv, base, mutantes, criterios, gerador, consultarRegistro, tempoLimiteMs, progresso }) {
+  const adaptadorDoProjeto = (inv.ecossistemaDoComando ? adaptadorPorId(inv.ecossistemaDoComando) : inv.ecossistemas[0] ? adaptadorPorId(inv.ecossistemas[0]) : null) ?? GENERICO;
+  return executarVerificacoesIndependentes({
+    dir: ctx.dir,
+    investigacao: inv,
+    comparacao: ctx.comparacao,
+    base,
+    mutantes,
+    criterios,
+    gerador,
+    consultarRegistro,
+    progresso,
+    noConteiner: Boolean(ctx.isolamento?.ativo),
+    ...criarExecutoresIndependentes(d, ctx, tempoLimiteMs, adaptadorDoProjeto),
+  });
+}
+
 function anexarSuspeitasDaBase(ctx) {
   if (!ctx.linhaDeBase || !ctx.comparacao?.ok) return;
   for (const s of ctx.linhaDeBase.suspeitas) ctx.comparacao.suspeitas.push({ arquivo: ctx.linhaDeBase.ref, ...s });
@@ -472,6 +575,11 @@ async function rodar(comando, v, dir, saida, d, io) {
   const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
   if (v['projeto-inteiro'] && comando !== 'verificar') throw new ErroDeUso('A opção --projeto-inteiro só vale no comando "verificar".');
+  for (const nome of ['gerador', 'consultar-registro']) {
+    if (v[nome] !== undefined && comando !== 'verificar') throw new ErroDeUso(`A opção --${nome} só vale no comando "verificar".`);
+  }
+  if (v.gerador !== undefined && v.gerador.trim() === '') throw new ErroDeUso('A opção --gerador precisa de um comando entre aspas, por exemplo --gerador "node meu-gerador.js".');
+  const criterios = comando === 'verificar' ? (doArquivo.criterios ?? []) : [];
   let base = v.base;
   let linhaDeBase = null;
   let baseEscolhida = null;
@@ -542,6 +650,8 @@ async function rodar(comando, v, dir, saida, d, io) {
       base: base ?? null,
       semBase: Boolean(v['sem-base']),
       projetoInteiro: Boolean(v['projeto-inteiro']),
+      gerador: v.gerador ?? null,
+      consultarRegistro: Boolean(v['consultar-registro']),
       herdarAmbiente: ambiente.herdar,
       ...(executa ? { isolamento: modoDeIsolamento, motorDeConteiner: v['motor-de-conteiner'] ?? null, imagem: imagemInformada } : {}),
     },
@@ -561,6 +671,7 @@ async function rodar(comando, v, dir, saida, d, io) {
         isolamento: { valor: modoDeIsolamento, origem: origemDe(v.isolamento, doArquivo.isolamento) },
         ...(imagemInformada ? { imagemDeConteiner: { valor: imagemInformada, origem: origemDe(v.imagem, doArquivo.imagemDeConteiner) } } : {}),
         ambiente: { valor: doArquivo.ambiente ?? [], origem: doArquivo.ambiente ? NOME_DO_ARQUIVO : 'padrão do motor' },
+        ...(doArquivo.criterios ? { criterios: { valor: doArquivo.criterios.map((c) => c.id), origem: NOME_DO_ARQUIVO } } : {}),
       },
       aviso: arquivoDeConfig.existe ? AVISO_DE_EDICAO : null,
     };
@@ -665,7 +776,18 @@ async function rodar(comando, v, dir, saida, d, io) {
     ctx.prova = feito.prova;
     let porDecisao = new Map();
     if (comando === 'verificar') {
+      ctx.independentes = await verificacoesIndependentes(d, ctx, {
+        inv,
+        base,
+        mutantes: (feito.prova?.mutantes ?? []).map((m) => ({ ...m, arquivo: m.unidade && m.unidade !== '.' && !m.arquivo.startsWith(`${m.unidade}/`) ? `${m.unidade}/${m.arquivo}` : m.arquivo })),
+        criterios,
+        gerador: v.gerador ?? null,
+        consultarRegistro: Boolean(v['consultar-registro']),
+        tempoLimiteMs,
+        progresso,
+      });
       const r = decidirPorUnidade({
+        independentes: ctx.independentes,
         unidades: feito.resultados,
         provaDesligada,
         comparacao: ctx.comparacao,
@@ -757,7 +879,18 @@ async function rodar(comando, v, dir, saida, d, io) {
         execucaoPrincipalPassou: true,
       });
     }
+    ctx.independentes = await verificacoesIndependentes(d, ctx, {
+      inv,
+      base,
+      mutantes: ctx.prova?.mutantes ?? [],
+      criterios,
+      gerador: v.gerador ?? null,
+      consultarRegistro: Boolean(v['consultar-registro']),
+      tempoLimiteMs,
+      progresso,
+    });
     const r = decidir({
+      independentes: ctx.independentes,
       investigacao: inv,
       ecossistemas: ctx.ecossistemas,
       execucao,
@@ -927,6 +1060,7 @@ function linhasDeResumo(json, saida) {
     }
   }
   if (json.baseEscolhida && !json.comparacao?.ok) L.push(`Base: ${json.baseEscolhida.explicacao}.`);
+  if (json.independentes) L.push(...linhasDeIndependentes(json.independentes));
   for (const a of json.avisos) L.push(`Aviso: ${a}`);
   if (json.decisao) {
     L.push('', `Decisão: ${json.decisao.toUpperCase()}`);

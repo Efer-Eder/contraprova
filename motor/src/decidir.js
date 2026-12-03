@@ -9,7 +9,7 @@ export const FRASE_DE_APROVADO =
 
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
-  versao: 3,
+  versao: 4,
   natureza:
     'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste (único ou por unidade), tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
   regras: [
@@ -30,6 +30,7 @@ export const POLITICA_PADRAO = {
       'executa a suíte de cada unidade com código, com o adaptador do ecossistema dela, no diretório dela, e faz a prova de eficácia de cada uma, com o orçamento de defeitos valendo por unidade. ' +
       'Qualquer unidade bloqueada deixa o projeto bloqueado; senão, qualquer unidade inconclusiva deixa o projeto inconclusivo; aprovado só se todas as unidades com código forem aprovadas. ' +
       'Unidade sem código-fonte próprio é ignorada e declarada no relatório. Com um comando único (--comando ou contraprova.json), as unidades não são executadas separadamente e o relatório diz isso.',
+    'verificações independentes (comando "verificar"): critério de aceitação executável do contraprova.json que falha bloqueia; critério que não pôde rodar, suspeita (dependência importada e não declarada, import relativo para arquivo inexistente, pacote que o registro do npm diz não existir, go build que não compila, sinal de implementação simulada em arquivo com defeito sobrevivente ou sem teste, dado fixado), gerador de testes pedido que não produziu testes executáveis e testes gerados que falharam deixam inconclusivo; divergência de documentação, dependência não instalada e import Python não resolvido são observação e não mudam a decisão; testes gerados nunca aprovam nem bloqueiam.',
     'exceção autorizada: não implementada nesta versão.',
     'Os achados da esteira não alteram a decisão nesta versão: são informados à parte.',
   ],
@@ -59,6 +60,58 @@ function avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado 
   }
 }
 
+/**
+ * As verificações independentes (dependências, documentação, critérios executáveis, sinais cruzados e gerador).
+ * Critério executável que falhou bloqueia; critério que não pôde rodar, suspeita, gerador que não produziu testes
+ * executáveis e testes gerados que falharam deixam inconclusivo. Observação e testes gerados que passaram nunca aprovam
+ * nada: só informam. Devolve se algum critério falhou.
+ */
+function avaliarIndependentes(ind, { inconclusivos, motivos, naoVerificado }) {
+  if (!ind) return { bloqueado: false };
+  let bloqueado = false;
+  const criterios = ind.criterios?.resultados ?? [];
+  const falharam = criterios.filter((c) => c.situacao === 'falhou');
+  const naoRodaram = criterios.filter((c) => c.situacao !== 'falhou' && c.situacao !== 'passou');
+  const passaram = criterios.filter((c) => c.situacao === 'passou');
+  if (falharam.length > 0) {
+    bloqueado = true;
+    motivos.push(`${falharam.length} critério(s) de aceitação executável(is) falharam: ${falharam.map((c) => `${c.id} (${c.motivo})`).join('; ')}.`);
+  }
+  if (naoRodaram.length > 0) {
+    inconclusivos.push(`${naoRodaram.length} critério(s) de aceitação executável(is) não puderam rodar (falta de medição, não falha do projeto): ${naoRodaram.map((c) => `${c.id} (${c.motivo})`).join('; ')}.`);
+    naoVerificado.push(`Critérios de aceitação executáveis que não rodaram: ${naoRodaram.map((c) => c.id).join(', ')}.`);
+  }
+  if (passaram.length > 0 && falharam.length === 0 && naoRodaram.length === 0) {
+    motivos.push(`${passaram.length} critério(s) de aceitação executável(is) passaram: ${passaram.map((c) => c.id).join(', ')}.`);
+  }
+  if (criterios.length > 0) {
+    naoVerificado.push('Os critérios executáveis só cobrem o que o arquivo contraprova.json especifica; ele pode ser editado pelo agente, e o motor só aponta como suspeita o critério removido ou afrouxado em relação à base.');
+  }
+  const suspeitas = (ind.achados ?? []).filter((a) => a.nivel === 'suspeita');
+  if (suspeitas.length > 0) {
+    inconclusivos.push(
+      `As verificações independentes encontraram ${suspeitas.length} suspeita(s) (suspeita não é condenação): ${[...new Set(suspeitas.map((a) => a.tipo))].join(', ')}. Veja cada uma, com arquivo e evidência, no relatório.`,
+    );
+  }
+  const observacoes = (ind.achados ?? []).filter((a) => a.nivel !== 'suspeita');
+  if (observacoes.length > 0) {
+    naoVerificado.push(`${observacoes.length} observação(ões) das verificações independentes (divergência de documentação, dependência não instalada ou não resolvida): não mudam a decisão, estão no relatório.`);
+  }
+  const g = ind.gerador;
+  if (g) {
+    if (['nao-rodou', 'sem-testes'].includes(g.situacao)) {
+      inconclusivos.push(`O gerador de testes foi pedido (--gerador) e não produziu testes que pudessem ser executados: ${g.motivo}. Gerador que falha ou não devolve nada não ajuda a aprovar.`);
+      naoVerificado.push('Testes gerados por IA: pedidos e não executados.');
+    } else if (g.situacao === 'falhou') {
+      inconclusivos.push(`Os testes gerados por IA falharam (${g.arquivos.length} arquivo(s)): é uma hipótese a investigar, não prova de defeito (o gerador pode ter errado). Não bloqueia.`);
+    } else if (g.situacao === 'passou') {
+      motivos.push(`Os testes gerados por IA passaram (${g.arquivos.length} arquivo(s)); são hipótese, não evidência, e não contribuem para a aprovação.`);
+    }
+    naoVerificado.push('Se os testes gerados por IA vieram da especificação e não do que o código faz: o motor não sabe.');
+  }
+  return { bloqueado };
+}
+
 const TEXTO_DA_ORIGEM = {
   'linha de comando': 'pela linha de comando, com --mutantes',
   'contraprova.json': 'pelo contraprova.json, na chave mutantes',
@@ -68,7 +121,7 @@ const TEXTO_DA_ORIGEM = {
  * Aplica a política padrão. Entrada: o que foi observado. Saída: decisão, motivos, o que não foi verificado
  * e o escopo a que a decisão se refere. Qualquer entrada incompleta cai em inconclusivo, nunca em aprovado.
  */
-export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento, ignorarComparacao = false }) {
+export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, provaDesligada, prova, comparacao, base, origemDoOrcamento, ignorarComparacao = false, independentes = null }) {
   const motivos = [];
   const naoVerificado = [...SEMPRE_NAO_VERIFICADO];
   const inconclusivos = [];
@@ -178,6 +231,7 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
   }
 
   if (!ignorarComparacao) avaliarComparacao({ comparacao, base }, { inconclusivos, naoVerificado });
+  const independente = avaliarIndependentes(independentes, { inconclusivos, motivos, naoVerificado });
 
   naoVerificado.push(...naoVerificadoDosEcossistemas(ecossistemas));
   if (ecossistemas?.genericoUsado) {
@@ -197,7 +251,7 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
   }
 
   let decisao;
-  if (falhou) {
+  if (falhou || independente.bloqueado) {
     decisao = 'bloqueado';
     if (inconclusivos.length > 0) motivos.push(...inconclusivos.map((m) => `Além disso: ${m}`));
   } else if (inconclusivos.length > 0) {
@@ -347,7 +401,7 @@ function decisaoSemAdaptador(u) {
  * @param {object} p
  * @param {Array<object>} p.unidades As unidades de execução do plano, já com "execucao" e "prova" (null se não rodaram) e "comando".
  */
-export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, origemDoOrcamento, reconhecidosPeloNome = [] }) {
+export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, origemDoOrcamento, reconhecidosPeloNome = [], independentes = null }) {
   const rotulo = rotuloDaUnidade;
   const executadas = unidades.filter((u) => u.executar);
   const ignoradas = unidades.filter((u) => !u.executar);
@@ -398,21 +452,26 @@ export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, 
 
   const globais = [];
   avaliarComparacao({ comparacao, base }, { inconclusivos: globais, naoVerificado });
+  const motivosGlobais = [];
+  const independente = avaliarIndependentes(independentes, { inconclusivos: globais, motivos: motivosGlobais, naoVerificado });
   const bloqueadas = porUnidade.filter((p) => p.decisao === 'bloqueado');
   let decisao;
-  if (bloqueadas.length > 0) {
+  if (bloqueadas.length > 0 || independente.bloqueado) {
     decisao = 'bloqueado';
-    motivos.unshift(`${bloqueadas.length} de ${executadas.length} unidade(s) bloqueada(s): ${bloqueadas.map((p) => rotulo(p.unidade)).join(', ')}.`);
+    if (bloqueadas.length > 0) motivos.unshift(`${bloqueadas.length} de ${executadas.length} unidade(s) bloqueada(s): ${bloqueadas.map((p) => rotulo(p.unidade)).join(', ')}.`);
+    motivos.unshift(...motivosGlobais);
     motivos.push(...globais.map((m) => `Além disso: ${m}`));
   } else if (inconclusivos.length > 0 || globais.length > 0) {
     decisao = 'inconclusivo';
     const incs = porUnidade.filter((p) => p.decisao === 'inconclusivo');
     if (incs.length > 0) motivos.unshift(`${incs.length} de ${executadas.length} unidade(s) inconclusiva(s): ${incs.map((p) => rotulo(p.unidade)).join(', ')}.`);
     motivos.unshift(...globais);
+    motivos.push(...motivosGlobais);
     if (executadas.length === 0) motivos.unshift(...inconclusivos);
   } else if (porUnidade.every((p) => p.decisao === 'aprovado')) {
     decisao = 'aprovado';
     motivos.unshift(`Todas as ${executadas.length} unidade(s) com código foram aprovadas: ${executadas.map((u) => rotulo(u)).join(', ')}.`);
+    motivos.push(...motivosGlobais);
     motivos.push(FRASE_DE_APROVADO);
   } else {
     decisao = 'inconclusivo';

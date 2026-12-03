@@ -249,7 +249,7 @@ function removerConteiner(motor, nome) {
  * e como interpretar os códigos de saída do próprio motor.
  * @param {{motor: string, imagemId: string, raiz: string}} iso raiz é a cópia montada em /work.
  */
-export function planoDoConteiner(iso, comando, cwd, envFiltrado) {
+export function planoDoConteiner(iso, comando, cwd, envFiltrado, { stdin = false } = {}) {
   const rel = path.relative(iso.raiz, cwd).split(path.sep).filter(Boolean);
   if (rel.includes('..') || path.isAbsolute(path.relative(iso.raiz, cwd))) throw new Error('A pasta de execução está fora da cópia isolada.');
   if (iso.raiz.includes(',')) throw new Error('O caminho da cópia temporária tem vírgula e não pode ser montado no contêiner.');
@@ -257,7 +257,7 @@ export function planoDoConteiner(iso, comando, cwd, envFiltrado) {
   const passadas = variaveisParaOConteiner(envFiltrado);
   const usuario = usuarioDoConteiner();
   const args = [
-    'run', '--name', nome, ...ARGUMENTOS_FIXOS_DO_CONTEINER,
+    'run', ...(stdin ? ['-i'] : []), '--name', nome, ...ARGUMENTOS_FIXOS_DO_CONTEINER,
     '--user', usuario.id,
     '--mount', `type=bind,source=${iso.raiz},target=${DESTINO_DA_COPIA}`,
     '--workdir', [DESTINO_DA_COPIA, ...rel].join('/'),

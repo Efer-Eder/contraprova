@@ -49,6 +49,7 @@ To let an agent write tests without loosening the existing ones, see the [guide]
 - audits, heuristically, GitHub Actions workflows that may let failures pass;
 - compares against an earlier version (`--base`) to find weakened tests and a weakened `contraprova.json`;
 - points out signs of incomplete or simulated implementation ("not implemented" errors, empty functions, TODO, placeholder, mock and stub outside tests), always as a hypothesis to investigate;
+- runs independent checks: a package that is imported but not declared, a relative import of a file that does not exist, `go build` and `go vet`, a README that cites a script, file or link that does not exist, an incomplete-implementation sign crossed with the proof and with the tests, a function that returns a hard-coded value, and executable acceptance criteria written in `contraprova.json` (a failing criterion blocks). Optionally, `--gerador` runs a command of yours that generates tests, treated only as a hypothesis, and `--consultar-registro` asks the npm registry whether a package exists;
 - prepares the project with `init` and, with `--com-skill` or `--skill-claude`, installs the skill so the agent knows how to run the CLI;
 - writes `relatorio.md` and `relatorio.json` to `.contraprova/` with the decision: approved, blocked or inconclusive. An internal engine error always results in inconclusive (fail safe).
 
@@ -56,10 +57,9 @@ The "approved" decision applies to what was executed: it means that, in what ran
 
 ## What it does not do yet
 
-- generation of independent tests;
-- detection of hard-coded data that only looks like it works (the placeholder signs above are text only);
-- detection of references to functions, libraries and APIs that do not exist;
-- detection of inconsistencies between documentation and code;
+- generating tests on its own (the `--gerador` hook hands that work to a command you choose);
+- general detection of hard-coded data that only looks like it works (only the simple case of a function that ignores its parameters);
+- detection of methods or parameters that do not exist (only missing packages and imports are checked);
 - auditing of mocks that hide integration problems;
 - authorized exception and protected mode;
 - integration through MCP and hooks.
