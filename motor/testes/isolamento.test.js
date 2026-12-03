@@ -457,7 +457,7 @@ test('verificar completo no contêiner: o exemplo correto é aprovado e toda exe
   assert.ok(saida.length > 0);
   assert.equal(r.json.isolamento.copia.copias >= 2, true);
   assert.equal(fs.existsSync(path.join(dir, 'node_modules')), false);
-  const vivos = spawnSync(PRONTO.motor.nome, ['ps', '-a', '--filter', 'name=contraprova-', '--format', '{{.Names}}'], { encoding: 'utf8', windowsHide: true });
+  const vivos = spawnSync(PRONTO.motor.nome, ['ps', '-a', '--filter', `name=contraprova-${r.pid}-`, '--format', '{{.Names}}'], { encoding: 'utf8', windowsHide: true });
   assert.equal(vivos.stdout.trim(), '', 'nenhum contêiner do motor pode ter ficado');
 });
 
@@ -521,7 +521,7 @@ test('tempo esgotado no contêiner encerra e remove o contêiner (nenhum fica ro
   const r = cliJson(['verificar', dir, '--isolamento', 'conteiner', '--sem-prova', '--tempo-limite', '5']);
   assert.equal(r.codigo, 2, r.stdout + r.stderr);
   assert.match(r.json.motivos.join('\n'), /tempo limite dos testes estourou/);
-  const vivos = spawnSync(PRONTO.motor.nome, ['ps', '-a', '--filter', 'name=contraprova-', '--format', '{{.Names}}'], { encoding: 'utf8', windowsHide: true });
+  const vivos = spawnSync(PRONTO.motor.nome, ['ps', '-a', '--filter', `name=contraprova-${r.pid}-`, '--format', '{{.Names}}'], { encoding: 'utf8', windowsHide: true });
   assert.equal(vivos.stdout.trim(), '', 'o contêiner da execução que estourou o tempo precisa ter sido removido');
 });
 
