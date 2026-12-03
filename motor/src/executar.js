@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './util.js';
 import { ambienteDosAdaptadores } from './ecossistemas/index.js';
+import { planoDoConteiner } from './isolamento.js';
 
 const LIMITE_DE_SAIDA = 20 * 1024 * 1024;
 
@@ -92,8 +93,18 @@ function pareceComandoInexistente(codigo, saida) {
  * Executa um comando de shell com tempo limite. Nunca lança: falhas viram campos do resultado.
  * Esse é o único ponto em que o motor roda código do projeto.
  */
-export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
+export function executar(comando, { cwd, tempoLimiteMs, ambiente, isolamento = null }) {
   return new Promise((resolver) => {
+    // Com isolamento por contêiner, o comando roda dentro dele e a pasta de execução tem de estar na cópia montada.
+    let alvo = null;
+    if (isolamento) {
+      try {
+        alvo = planoDoConteiner(isolamento, comando, cwd, montarAmbiente(ambiente).env);
+      } catch (e) {
+        resolver({ comando, codigo: null, sinal: null, tempoEsgotado: false, naoExecutavel: false, erroDeExecucao: e.message, duracaoMs: 0, saida: '', truncada: false });
+        return;
+      }
+    }
     const inicio = Date.now();
     const pedacos = [];
     let tamanho = 0;
@@ -106,6 +117,7 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
       if (resolvido) return;
       resolvido = true;
       clearTimeout(timer);
+      alvo?.concluido();
       const saida = Buffer.concat(pedacos).toString('utf8');
       const r = {
         comando,
@@ -120,6 +132,9 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
         ...parcial,
       };
       if (r.codigo !== null && pareceComandoInexistente(r.codigo, saida)) r.naoExecutavel = true;
+      // Códigos do próprio motor de contêiner (não iniciou) ou de morte por limite de recurso não são resultado dos testes.
+      const problema = alvo && !r.tempoEsgotado && r.codigo !== null ? alvo.interpretar(r) : null;
+      if (problema) r.erroDeExecucao = problema;
       resolver(r);
     };
 
@@ -134,14 +149,21 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
 
     let timer;
     try {
-      filho = spawn(comando, {
-        cwd,
-        shell: true,
-        env: montarAmbiente(ambiente).env,
-        windowsHide: true,
-        detached: process.platform !== 'win32',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      filho = alvo
+        ? spawn(alvo.programa, alvo.args, {
+            env: alvo.env,
+            windowsHide: true,
+            detached: process.platform !== 'win32',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+        : spawn(comando, {
+            cwd,
+            shell: true,
+            env: montarAmbiente(ambiente).env,
+            windowsHide: true,
+            detached: process.platform !== 'win32',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
     } catch (e) {
       concluir({ erroDeExecucao: e.message });
       return;
@@ -149,6 +171,8 @@ export function executar(comando, { cwd, tempoLimiteMs, ambiente }) {
 
     timer = setTimeout(() => {
       tempoEsgotado = true;
+      // Encerrar só o cliente deixaria o contêiner vivo: ele é removido pelo nome.
+      alvo?.encerrar();
       encerrarArvore(filho);
       // Se algum neto segurar os pipes abertos, não esperamos para sempre.
       setTimeout(() => concluir({ codigo: null }), 2000).unref();

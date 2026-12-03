@@ -69,6 +69,8 @@ const entreAspasSeHouverEspaco = (caminho) => (/\s/.test(caminho) ? `"${caminho}
 const python = {
   id: 'python',
   nome: 'Python',
+  // Imagem oficial python:3.12-slim, lida em 2026-12-03 no Docker Hub (só o digest, como no adaptador do Node.js).
+  imagemDeConteiner: 'python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016',
   extensoes: ['.py'],
   pastasIgnoradas: ['.venv', 'venv', '__pycache__'],
   fichasDeTeste: () => ['pytest', 'unittest'],

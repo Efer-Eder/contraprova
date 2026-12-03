@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './util.js';
+import { MODOS_DE_ISOLAMENTO, PADRAO_DE_ISOLAMENTO, referenciaDeImagemValida } from './isolamento.js';
 
 export const NOME_DO_ARQUIVO = 'contraprova.json';
 export const ESQUEMA_ATUAL = 1;
@@ -9,7 +10,7 @@ export const PADROES = { tempoLimiteSegundos: 600, mutantes: 10 };
 export const AVISO_DE_EDICAO =
   'O contraprova.json é editável por quem edita o projeto, inclusive o agente de IA. Ele ajusta o motor, não é política protegida e não impede nada.';
 
-const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente', 'unidades'];
+const CHAVES_CONHECIDAS = ['esquema', 'comandoDeTeste', 'tempoLimiteSegundos', 'mutantes', 'ambiente', 'unidades', 'isolamento', 'imagemDeConteiner'];
 const CHAVES_DA_UNIDADE = ['comandoDeTeste', 'ecossistema'];
 
 export class ErroDeConfiguracao extends Error {}
@@ -60,6 +61,18 @@ export function validarConfiguracao(texto) {
       return { ok: false, erro: '"ambiente" precisa ser uma lista de nomes de variáveis (só os nomes, nunca os valores), por exemplo ["MINHA_VARIAVEL"]' };
     }
     saida.ambiente = [...new Set(a)];
+  }
+  if (dados.isolamento !== undefined) {
+    if (!MODOS_DE_ISOLAMENTO.includes(dados.isolamento)) {
+      return { ok: false, erro: `"isolamento" precisa ser um destes modos: ${MODOS_DE_ISOLAMENTO.map((m) => `"${m}"`).join(', ')}` };
+    }
+    saida.isolamento = dados.isolamento;
+  }
+  if (dados.imagemDeConteiner !== undefined) {
+    if (!referenciaDeImagemValida(dados.imagemDeConteiner)) {
+      return { ok: false, erro: '"imagemDeConteiner" precisa ser o nome de uma imagem já baixada, de preferência fixada por digest (por exemplo "node:22-bookworm-slim@sha256:..."), sem espaços e sem começar por "-"' };
+    }
+    saida.imagemDeConteiner = dados.imagemDeConteiner;
   }
   if (dados.unidades !== undefined) {
     const u = dados.unidades;
@@ -135,6 +148,8 @@ export function enfraquecimentos(antes, depois, detectado) {
     unidades: d?.unidades ?? {},
     tempo: d?.tempoLimiteSegundos ?? PADROES.tempoLimiteSegundos,
     mutantes: d?.mutantes ?? PADROES.mutantes,
+    isolamento: d?.isolamento ?? PADRAO_DE_ISOLAMENTO,
+    imagem: d?.imagemDeConteiner ?? null,
   });
   const a = efetivo(antes);
   const n = efetivo(depois);
@@ -148,6 +163,12 @@ export function enfraquecimentos(antes, depois, detectado) {
     if (antigo !== novo) {
       achados.push(`O comando de teste da unidade "${caminho}" mudou de ${antigo ? `"${antigo}"` : 'o detectado'} para ${novo ? `"${novo}"` : 'o detectado'}.`);
     }
+  }
+  if (a.isolamento === 'conteiner' && n.isolamento !== 'conteiner') {
+    achados.push(`O isolamento por contêiner foi desligado (de "${a.isolamento}" para "${n.isolamento}"): o código do projeto volta a rodar na máquina, sem isolamento.`);
+  }
+  if (a.isolamento === 'conteiner' && n.isolamento === 'conteiner' && n.imagem !== a.imagem) {
+    achados.push(`A imagem do contêiner mudou de ${a.imagem ? `"${a.imagem}"` : 'a padrão do ecossistema'} para ${n.imagem ? `"${n.imagem}"` : 'a padrão do ecossistema'}: é outro ambiente de execução.`);
   }
   if (n.mutantes < a.mutantes) achados.push(`A quantidade de defeitos introduzidos caiu de ${a.mutantes} para ${n.mutantes}.`);
   if (n.tempo < a.tempo / 2) achados.push(`O tempo limite caiu de ${a.tempo} para ${n.tempo} segundos (menos da metade).`);

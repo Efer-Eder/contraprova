@@ -10,7 +10,7 @@ Esta política cobre o que existe hoje no repositório:
 - segredos, tokens ou dados pessoais expostos por engano em arquivos ou no histórico;
 - links, scripts ou instruções na documentação que possam levar a pessoa a uma ação insegura;
 - falhas nas proteções do repositório (por exemplo, forma de contornar a proteção da `main`);
-- falhas de segurança no código da CLI em `motor/` (por exemplo, ele alterar o projeto analisado, apagar arquivos fora da pasta temporária ou enviar dados pela rede). A CLI roda o código do projeto analisado sem isolamento: isso é um limite conhecido e documentado em [motor/README.md](motor/README.md), não uma vulnerabilidade.
+- falhas de segurança no código da CLI em `motor/` (por exemplo, ele alterar o projeto analisado, apagar arquivos fora da pasta temporária ou enviar dados pela rede). Por padrão a CLI roda o código do projeto analisado sem isolamento, e no modo `--isolamento conteiner` o kernel continua compartilhado com a máquina (contêiner não é máquina virtual): isso é um limite conhecido e documentado em [motor/README.md](motor/README.md), não uma vulnerabilidade. Uma fuga do contêiner que o motor devia impedir pela configuração que ele mesmo monta (por exemplo, a pasta original aparecer montada) é falha de segurança do motor e deve ser relatada.
 
 Questões conceituais sobre o modelo de ameaças do produto (o que o Contraprova deveria considerar) não são vulnerabilidades: discuta-as em issue. Veja [docs/especificacao/modelo-de-ameacas.md](docs/especificacao/modelo-de-ameacas.md).
 

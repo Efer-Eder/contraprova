@@ -34,7 +34,7 @@ npx --yes github:Efer-Eder/contraprova check
 
 `init` (or `iniciar`) investigates the project without running anything from it and writes `contraprova.json` with the test command and limits. Keep developing with your agent and, after each change, run `check` (or `verificar`). From a clone of this repository the equivalent is `node motor/bin/contraprova.js check <project-folder>`, and `--ajuda` lists every option.
 
-There is no package on npm: this command downloads the code of this repository and runs it on your machine. Read it before running. There is also no isolation: the code of the analyzed project runs with your permissions. Do not run it on a project you do not trust. The program, its messages and its report are in Brazilian Portuguese.
+There is no package on npm: this command downloads the code of this repository and runs it on your machine. Read it before running. By default there is no isolation: the code of the analyzed project runs with your permissions. With `--isolamento conteiner` it runs in a Docker or Podman container, on a copy, without network (a container is not a virtual machine: it reduces the risk, it is not a guarantee). Do not run it on a project you do not trust. The program, its messages and its report are in Brazilian Portuguese.
 
 Full commands, exit codes, reports and limits are in [motor/README.md](motor/README.md) (Portuguese).
 
@@ -61,7 +61,7 @@ The "approved" decision applies to what was executed: it means that, in what ran
 - detection of references to functions, libraries and APIs that do not exist;
 - detection of inconsistencies between documentation and code;
 - auditing of mocks that hide integration problems;
-- authorized exception, isolation and protected mode;
+- authorized exception and protected mode;
 - integration through MCP and hooks.
 
 [ROADMAP.md](ROADMAP.md) orders these deliveries, and the status of each of the 25 responsibilities of the tool is in [docs/produto.md](docs/produto.md). Contraprova does not promise to eliminate all bugs or prevent all hallucinations: it reduces reliance on blind trust in agents, and approval rests on real evidence, not on a model's opinion. The current engine uses no AI model.
@@ -103,7 +103,7 @@ The project started under the working name VibeGuard and was renamed Contraprova
 
 ## Security
 
-To report a vulnerability, see [SECURITY.md](SECURITY.md). Remember that the CLI runs the code of the analyzed project without isolation.
+To report a vulnerability, see [SECURITY.md](SECURITY.md). Remember that, by default, the CLI runs the code of the analyzed project without isolation (there is a container mode, `--isolamento conteiner`, which is not a virtual machine).
 
 ## License
 

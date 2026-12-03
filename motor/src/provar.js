@@ -10,6 +10,7 @@ import {
   listarArquivos,
 } from './util.js';
 import { executar, montarAmbiente } from './executar.js';
+import { copiarParaConteiner } from './isolamento.js';
 import { trechoDeDefeitoInvalido } from './classificar.js';
 import { PADROES } from './configuracao.js';
 import { ADAPTADORES, adaptadorDoArquivo, adaptadorPorId, mascarar } from './ecossistemas/index.js';
@@ -303,7 +304,7 @@ export function classificarExecucao(r, saidaDaBase, arquivo, adaptadores = ADAPT
  */
 export async function provar(
   dir,
-  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES, unidade = null },
+  { comando, limite, tempoLimiteMs, registrar, progresso, ambiente, arquivosAlterados = null, execucaoPrincipalPassou = false, adaptadores = ADAPTADORES, unidade = null, isolamento = null, aoCopiar = null },
 ) {
   const resultado = {
     executada: false,
@@ -323,7 +324,10 @@ export async function provar(
     diretorioTemporario: null,
     diretorioTemporarioRemovido: null,
   };
-  const exec = (cwd, tempo) => executar(comando, { cwd, tempoLimiteMs: tempo, ambiente });
+  // Com isolamento, cada execução (base, sentinela, defeitos e base final) roda no contêiner sobre a cópia temporária.
+  let raizDaCopia = null;
+  const exec = (cwd, tempo) =>
+    executar(comando, { cwd, tempoLimiteMs: tempo, ambiente, ...(isolamento ? { isolamento: { ...isolamento, raiz: raizDaCopia } } : {}) });
 
   const coleta = coletarCandidatos(dir, { arquivosAlterados, adaptadores, unidade });
   const porArquivo = coleta.porArquivo;
@@ -351,15 +355,24 @@ export async function provar(
   resultado.diretorioTemporario = path.basename(tmp);
   try {
     const copia = path.join(tmp, 'projeto');
-    const omitidos = copiarProjeto(dir, copia);
+    raizDaCopia = copia;
+    let omitidos;
+    if (isolamento) {
+      // No contêiner, ligações para pastas da máquina não existem: as dependências vão como cópia (sem rede não há como instalá-las).
+      const info = copiarParaConteiner(dir, copia);
+      omitidos = info.omitidosDeAmbiente;
+      aoCopiar?.(info);
+    } else {
+      omitidos = copiarProjeto(dir, copia);
+    }
     resultado.arquivosDeAmbienteOmitidos = { total: omitidos.length, nomes: omitidos };
     // Cada adaptador pode ligar à cópia o que ela precisa do projeto original (por exemplo, as dependências).
-    for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(dir, copia) ?? []));
+    if (!isolamento) for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(dir, copia) ?? []));
     // Unidade de monorepo: a cópia leva o projeto todo (a unidade pode depender da raiz), mas os testes rodam
     // na pasta da unidade, e as dependências que ela guarda na própria pasta também são ligadas.
     const ehUnidade = unidade && unidade.caminho !== '.';
     const cwdDaCopia = ehUnidade ? path.join(copia, ...unidade.caminho.split('/')) : copia;
-    if (ehUnidade) {
+    if (ehUnidade && !isolamento) {
       const origemDaUnidade = path.join(dir, ...unidade.caminho.split('/'));
       for (const a of adaptadores) ligacoes.push(...(a.prepararCopia?.(origemDaUnidade, cwdDaCopia) ?? []));
     }

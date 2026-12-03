@@ -91,11 +91,19 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
   let falhou = false;
   let passou = false;
   if (execucao) {
-    if (execucao.tempoEsgotado) {
+    if (execucao.bloqueioDeIsolamento) {
+      // O isolamento pedido não estava disponível: nada foi executado, e o motor nunca cai para "sem isolamento".
+      inconclusivos.push(`Os testes não foram executados porque o isolamento pedido não estava disponível: ${execucao.bloqueioDeIsolamento.replace(/\.+$/, '')}.`);
+      naoVerificado.push('Resultado dos testes: não executados (isolamento pedido indisponível).');
+    } else if (execucao.tempoEsgotado) {
       inconclusivos.push('O tempo limite dos testes estourou: a execução foi interrompida.');
       naoVerificado.push('Resultado dos testes: a execução foi interrompida pelo tempo limite.');
     } else if (execucao.naoExecutavel || execucao.erroDeExecucao) {
-      inconclusivos.push('O comando de teste não pôde ser executado (comando inexistente ou erro ao iniciar).');
+      inconclusivos.push(
+        execucao.erroDeExecucao && execucao.noConteiner
+          ? `O comando de teste não pôde ser executado no contêiner: ${execucao.erroDeExecucao.replace(/\.+$/, '')}.`
+          : 'O comando de teste não pôde ser executado (comando inexistente ou erro ao iniciar).',
+      );
       naoVerificado.push('Resultado dos testes: o comando não executou.');
     } else if (execucao.codigo !== 0) {
       if (execucao.ferramentaAusente) {
@@ -156,7 +164,8 @@ export function decidir({ investigacao, ecossistemas, execucao, comandoUsado, pr
           arquivos: prova.escopo.arquivos,
         };
       } else if (base && prova.escopo?.observacao) {
-        escopo.descricao += `. ${prova.escopo.observacao}`;
+        // A observação termina com ponto; quem imprime o escopo acrescenta o dele, então o texto não pode terminar em ponto.
+        escopo.descricao += `. ${prova.escopo.observacao.replace(/\.+$/, '')}`;
       }
     }
   }

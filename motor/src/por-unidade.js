@@ -72,7 +72,7 @@ function agregarProva(resultados) {
  * a prova. Devolve as unidades com o que foi executado em cada uma e a prova agregada.
  */
 export async function executarPorUnidade(ctx, d, o, f) {
-  const { comando, dir, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso } = o;
+  const { comando, dir, configuradas, tempoLimiteMs, limite, provaDesligada, ambiente, progresso, isolamento = null } = o;
   const resultados = [];
   for (const u of o.plano.unidades) {
     const r = { ...u, comando: null, execucao: null, prova: null };
@@ -104,7 +104,13 @@ export async function executarPorUnidade(ctx, d, o, f) {
       r.prova = { executada: false, desligada: false, mutantes: [], motivoInconclusivo: f.motivoSemProva([adaptador], r.execucao) };
       continue;
     }
+    const iso = isolamento?.ativo ? isolamento.resolver(adaptador, rotulo) : null;
+    if (iso && !iso.ok) {
+      r.prova = { executada: false, desligada: false, mutantes: [], motivoInconclusivo: `o isolamento pedido não está disponível: ${iso.motivo}` };
+      continue;
+    }
     r.prova = await d.provar(dir, {
+      ...(iso ? { isolamento: { motor: iso.motor, imagemId: iso.imagemId }, aoCopiar: (info) => isolamento.registrarCopia(info) } : {}),
       adaptadores: [adaptador],
       comando: r.comando.comando,
       limite,

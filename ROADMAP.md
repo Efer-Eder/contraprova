@@ -37,9 +37,10 @@ Objetivo: proteger arquivos, credenciais, processos, rede, bancos e serviços ex
 - [x] Ambiente filtrado por padrão, repassando só uma lista permitida e o que o projeto declarar.
 - [x] `.env` e variantes fora da cópia temporária.
 - [x] Pastas de build de frameworks (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.output`, `.parcel-cache`, `target`, `vendor`) ignoradas.
-- [ ] Isolamento de verdade da execução do código analisado, medido pelo que protege (arquivos, credenciais, processos, rede, bancos, serviços) e declarado no relatório.
+- [x] Isolamento da execução do código analisado em contêiner Docker ou Podman (`--isolamento conteiner`): cópia temporária sem a pasta original, sem rede, sem o ambiente do usuário, imagem oficial fixada por digest que o motor nunca baixa, e sem nunca cair para "sem isolamento". O relatório declara motor, imagem, argumentos e uma tabela do que protege e do que não protege, e a sonda `motor/exemplos/isolamento-sonda` mede arquivos fora da cópia, a pasta original, variáveis de ambiente e rede (a medição é feita só onde o Docker responde; foi rodada no Docker Desktop do Windows).
+- [ ] O que o isolamento ainda não cobre: máquina virtual (o contêiner compartilha o kernel), medição por teste de processos da máquina e de limites de CPU e memória, e teste do Podman, do Linux nativo, do macOS e das imagens de Python e Go.
 
-Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Até haver isolamento, o código analisado roda com as permissões do usuário, e a ferramenta não chama isso de isolamento.
+Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolamento conteiner` (o padrão), o código analisado roda com as permissões do usuário, e a ferramenta não chama isso de isolamento. Com ele, contêiner reduz o risco e não é garantia.
 
 ## Próximo
 

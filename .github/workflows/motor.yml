@@ -34,6 +34,12 @@ jobs:
         with:
           go-version: '1.23'
           cache: false
+      # Só no Ubuntu, onde o Docker existe: a imagem oficial do Node.js, fixada por digest (a mesma do adaptador),
+      # para os testes do modo contêiner rodarem de verdade em vez de serem pulados. Onde não há Docker ou a
+      # imagem, esses testes ficam como "skip" com o motivo.
+      - name: Imagem do contêiner para os testes de isolamento
+        if: runner.os == 'Linux'
+        run: docker pull node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
       - name: Testes do motor
         run: npm test
       - name: Motor sobre o exemplo correto

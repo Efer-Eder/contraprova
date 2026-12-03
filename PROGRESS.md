@@ -1,5 +1,35 @@
 # Progresso
 
+## 2026-12-03: isolamento da execução em contêiner
+
+### O que mudou
+
+- Nova opção `--isolamento <nenhum|conteiner>` (e a chave `isolamento` do `contraprova.json`), com `--motor-de-conteiner <docker|podman>` e `--imagem <referência>` (chave `imagemDeConteiner`). `nenhum` continua o padrão e não é isolamento; o relatório diz isso.
+- No modo `conteiner` cada execução (testes principais, base da prova, sentinela, cada defeito, base final, cada unidade de monorepo) roda num contêiner sobre uma cópia temporária: sem a pasta original, `--network=none`, `--cap-drop=ALL`, `no-new-privileges`, raiz somente leitura com `/tmp` em memória, usuário que não é root quando dá, 2 GiB de memória, 2 CPUs, 1024 processos e só o ambiente já filtrado, sem as variáveis que descrevem a máquina. A execução principal, que antes rodava na pasta original, passa a rodar numa cópia. `node_modules` e `vendor` vão na cópia, porque sem rede não há como instalar; `.venv` não vai.
+- Cada adaptador (Node.js, Python, Go) traz a imagem oficial padrão fixada por digest, lida no Docker Hub em 2026-12-03. Escolhi usar a imagem pelo id inspecionado, e o relatório registra referência, id e digest.
+- Decisão de projeto: o motor nunca baixa imagem e nunca cai para "sem isolamento". Sem motor, motor parado, imagem ausente ou ecossistema sem imagem padrão, o resultado é inconclusivo, com o motivo e o `pull` a rodar. Tempo esgotado remove o contêiner pelo nome, e os códigos 125 (motor) e 137 (limite de memória) viram erro de execução, não "teste falhou".
+- O relatório ganhou a seção "Isolamento" (JSON `isolamento`) com motor, imagem, argumentos, limites, o que foi copiado e uma tabela do que protege e do que não protege, com a medição de cada linha. Desligar o isolamento no `contraprova.json` em relação à base, ou trocar a imagem, é suspeita no `comparar`.
+- Correção pequena: o texto do escopo da decisão podia terminar com dois pontos finais ("...a amostra vale para o projeto todo.."). Cobri com um teste que falha sem a correção.
+
+### Verificado
+
+- `npm test` no Windows 11 com Node 24: 285 testes, 0 falhas, 0 pulados (o Docker Desktop 29.9.3 estava rodando e as imagens do Node.js e do Python baixadas, então os testes do contêiner rodaram de verdade).
+- A sonda (`motor/exemplos/isolamento-sonda`, rodada por `motor/testes/isolamento.test.js`): no modo `nenhum` ela lê o arquivo fora da pasta, conecta ao servidor da máquina e grava na pasta original; no modo `conteiner` não consegue nenhuma das três, a pasta original fica com o mesmo hash e o servidor não recebe conexão. A variável não declarada não chega em nenhum dos dois modos (o filtro do ambiente), e com `--herdar-ambiente` chega nos dois. Um controle com a rede padrão do contêiner alcança o servidor. Troquei `--network=none` por `--network=bridge` à mão e o teste do contêiner falhou, depois restaurei.
+- `verificar` sobre o exemplo `correto` no contêiner: aprovado (saída 0), com base, sentinela, defeitos e base final dentro do contêiner e nenhum contêiner sobrando em `docker ps -a`. Monorepo com Node.js e Python: cada unidade usa a imagem dela e o resultado é aprovado. Tempo esgotado remove o contêiner.
+- `node motor/bin/contraprova.js verificar . --sem-prova`: inconclusivo (saída 2), como esperado sem a prova. `markdownlint-cli2 "**/*.md"`: 0 problemas.
+
+### Não verificado
+
+- Podman, Linux nativo e macOS: não testei. O passo de CI que baixa a imagem do Node.js no Ubuntu foi escrito, mas só a CI de verdade diz se os testes do contêiner passam lá (o usuário do contêiner no Linux usa o uid do sistema, e a montagem em hosts com SELinux pode precisar de ajuste).
+- As imagens de Python e Go foram usadas só na máquina local (o Python num monorepo; o Go não rodou em teste nenhum).
+- Processos da máquina, limites de CPU e de memória e a fuga do contêiner: dito na tabela do relatório como não medido por teste.
+- O isolamento da internet em si (a sonda mede o servidor da máquina, não um host externo).
+- Contêiner não é máquina virtual: o kernel é compartilhado. O isolamento reduz o risco e não é garantia.
+
+### Próximo passo
+
+Rodar o modo contêiner num projeto real e ver quais suítes precisam de rede ou de dependências que não estão na cópia. Depois, avaliar uma máquina virtual como modo mais forte.
+
 ## 2026-12-03: trava de testes no `iniciar`
 
 ### O que mudou
