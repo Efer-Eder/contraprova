@@ -1,5 +1,5 @@
 import { ehMutanteValido, resumirMutantes } from './provar.js';
-import { adaptadorPorId } from './ecossistemas/index.js';
+import { adaptadorPorId, GENERICO } from './ecossistemas/index.js';
 import { rotuloDaUnidade } from './unidades.js';
 
 export const NIVEL_DE_AUTORIDADE = 'consultivo local';
@@ -303,6 +303,20 @@ function avaliarProva(prova, { inconclusivos, motivos, naoVerificado, origemDoOr
   if (r.invalidos > 0) naoVerificado.push(`${r.invalidos} defeito(s) inválido(s) (o código alterado nem carregou): não medem nada sobre os testes.`);
 }
 
+/** Decisão de uma unidade de ecossistema sem adaptador, com código-fonte e sem comando de teste: inconclusivo, por falta de evidência. */
+function decisaoSemAdaptador(u) {
+  return {
+    decisao: 'inconclusivo',
+    motivos: [
+      `o código de ${u.nome} (pelo arquivo ${u.marcadores[0]}) não teve testes executados: o ecossistema é reconhecido só pelo nome, sem adaptador especializado, e não há evidência sobre ele. ` +
+        `Para cobrir, declare o comando de teste em "unidades" no contraprova.json (por exemplo "unidades": { "${u.caminho}": { "comandoDeTeste": "...", "ecossistema": "${u.ecossistema}" } }); ` +
+        'ele roda pelo adaptador genérico, que só usa o código de saída e também nunca aprova.',
+    ],
+    naoVerificado: [`${u.nome}: ${u.arquivosDeCodigo} arquivo(s) de código sem nenhum teste executado, sem inventário e sem prova de eficácia (não há adaptador).`],
+    escopo: { tipo: 'nenhum', descricao: `nada foi executado em ${u.nome}` },
+  };
+}
+
 /**
  * Decisão por unidade e agregada. Cada unidade com código é decidida pela mesma política de "decidir"
  * (testes, prova, orçamento, sentinela), com o próprio ecossistema; a comparação com a base é global e
@@ -322,12 +336,14 @@ export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, 
   const porUnidade = [];
 
   for (const u of executadas) {
-    const adaptador = adaptadorPorId(u.ecossistema);
-    const r = decidir({
+    const adaptador = u.semAdaptador ? GENERICO : adaptadorPorId(u.ecossistema);
+    // Ecossistema só reconhecido pelo nome, com código-fonte e sem comando em "unidades": nenhum teste rodou e não há adaptador.
+    const semEvidencia = u.semAdaptador && !u.comando;
+    const r = semEvidencia ? decisaoSemAdaptador(u) : decidir({
       investigacao: { totais: u.totais, ecossistemas: [u.ecossistema], reconhecidosPeloNome: [] },
       ecossistemas: {
         reconhecidos: [{ id: u.ecossistema, nome: u.nome, capacidades: adaptador.capacidades, testesExecutados: true, arquivosDeCodigo: u.arquivosDeCodigo }],
-        genericoUsado: false,
+        genericoUsado: Boolean(u.semAdaptador),
         reconhecidosPeloNome: [],
         monorepo: { unidades: [] },
       },
@@ -354,6 +370,7 @@ export function decidirPorUnidade({ unidades, provaDesligada, comparacao, base, 
     naoVerificado.push(`Unidade ${rotulo(u)}: ignorada, ${u.motivoSemExecucao}.`);
   }
   for (const r of reconhecidosPeloNome) {
+    if (unidades.some((u) => u.semAdaptador && u.caminho === '.' && u.ecossistema === r.id)) continue; // já declarada como unidade
     naoVerificado.push(`${r.nome} (pelo arquivo ${r.marcador}): reconhecido só pelo nome, sem adaptador especializado; não foi executado.`);
   }
   if (executadas.length === 0) inconclusivos.push('Nenhuma unidade com código-fonte foi executada: não há evidência.');

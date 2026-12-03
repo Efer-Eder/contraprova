@@ -27,9 +27,16 @@
 - A checagem de links (`lychee` não está instalada nesta máquina), o estilo e a varredura de segredos pela CI, e a prova de eficácia completa do próprio repositório (lenta; rodei só `--sem-prova`).
 - Tempo e disco em monorepos grandes: a prova copia o projeto inteiro uma vez por unidade.
 
+### Correção posterior: ecossistema só reconhecido pelo nome não pode sumir
+
+- Furo achado em revisão: um `nativo/Cargo.toml` com `nativo/src/main.rs` dentro do `monorepo-aprovado` dava aprovado (saída 0), e a unidade nem aparecia no escopo. Pela regra que já valia (ecossistema reconhecido com código-fonte e sem testes executados não aprova), tinha de ser inconclusivo.
+- Agora, no modo por unidade, o marcador de um ecossistema sem adaptador (raiz e até 3 níveis) com arquivos de código dele vira uma unidade de execução sem adaptador. Sem comando em `unidades`, ela é inconclusiva, citada em `motivos`, `naoVerificado` e `unidades`, com a dica de declarar `unidades` com `comandoDeTeste` (adaptador genérico, que também nunca aprova). Com comando, roda e bloqueia se falhar. Só o marcador sem código é ignorado e declarado. Um projeto só com Rust numa subpasta também entra no modo por unidade.
+- Escrevi os 6 testes de regressão antes (`motor/testes/unidades.test.js`) e confirmei que os 6 falhavam no código antigo (o primeiro com saída 0, aprovado); depois da correção passam.
+- Também conferi o caso de pasta com marcador de adaptador e sem código dele, mas com código de outra linguagem: com marcador da outra linguagem (por exemplo `package.json` e `Cargo.toml` na mesma pasta), cada ecossistema é uma unidade e o Rust não some. Código de uma linguagem sem nenhum marcador dela (por exemplo `.rs` sem `Cargo.toml`) continua fora do reconhecimento, como antes.
+
 ### Limites e pontos em aberto
 
-- A unidade é achada pelo marcador (`package.json`, `pyproject.toml`, `go.mod`). Dependências entre unidades não são lidas: uma unidade que testa outra enxerga só o que o comando dela alcança. Uma raiz que roda os testes das subpastas (`npm test --workspaces`) é executada além de cada subpasta.
+- A unidade é achada pelo marcador (`package.json`, `pyproject.toml`, `go.mod`; para os ecossistemas sem adaptador, o arquivo marcador de cada um). Dependências entre unidades não são lidas: uma unidade que testa outra enxerga só o que o comando dela alcança. Uma raiz que roda os testes das subpastas (`npm test --workspaces`) é executada além de cada subpasta.
 - Um erro do npm antes de qualquer teste (por exemplo, dois workspaces com o mesmo nome) cai hoje como bloqueado, porque não casa com os padrões de falha de ambiente. Já era assim com comando único, e não mexi nisso.
 
 ## 2026-11-28: nova metodologia e nova direção

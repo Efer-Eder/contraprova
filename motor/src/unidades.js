@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { ehArquivoGerado, lerTexto } from './util.js';
 import { ADAPTADORES, adaptadorDoArquivo } from './ecossistemas/index.js';
+import { descobrirSemAdaptador } from './ecossistemas/generico.js';
 
 const MARCADORES_DE_UNIDADE = new Set(['package.json', 'pyproject.toml', 'go.mod']);
 const MARCADORES_DE_MONOREPO_NA_RAIZ = ['pnpm-workspace.yaml', 'go.work'];
@@ -132,6 +133,29 @@ export function planejarExecucao(dir, arquivos, monorepo, inventario) {
         motivoSemExecucao: executar ? null : `sem código-fonte de ${adaptador.nome} próprio (${totais.arquivosDeTeste} arquivo(s) de teste): não há o que verificar, e a unidade não foi executada`,
       });
     }
+  }
+  // Ecossistemas reconhecidos só pelo nome (sem adaptador): com código-fonte próprio, entram no plano para que
+  // nunca sejam ignorados em silêncio. Nada é inventado sobre eles: não há inventário nem prova.
+  const semAdaptador = descobrirSemAdaptador(arquivos, PROFUNDIDADE_MAXIMA);
+  const donoDeTodos = criarDono([...new Set([...caminhos, ...semAdaptador.map((s) => s.caminho)])].filter((c) => c !== '.'));
+  const todos = [...new Set([...caminhos, ...semAdaptador.map((s) => s.caminho)])];
+  for (const s of semAdaptador) {
+    const arquivosDeCodigo = arquivos.filter((a) => donoDeTodos(a) === s.caminho && s.fontes.test(a) && !ehArquivoGerado(a)).length;
+    const executar = arquivosDeCodigo > 0;
+    unidades.push({
+      caminho: s.caminho,
+      ecossistema: s.id,
+      nome: s.nome,
+      marcadores: [s.marcador],
+      comandoDeTeste: null,
+      observacao: 'Sem adaptador para este ecossistema: declare o comando em "unidades" no contraprova.json para rodar pelo adaptador genérico (só o código de saída, nunca aprova).',
+      arquivosDeCodigo,
+      totais: ZERO(),
+      aninhadas: todos.filter((c) => s.caminho === '.' || c.startsWith(`${s.caminho}/`)).filter((c) => c !== s.caminho),
+      semAdaptador: true,
+      executar,
+      motivoSemExecucao: `sem código-fonte de ${s.nome} próprio: não há o que verificar, e a unidade não foi executada`,
+    });
   }
   const comCodigo = unidades.filter((u) => u.executar);
   const porUnidade = comCodigo.length > 0 && !(comCodigo.length === 1 && comCodigo[0].caminho === '.');

@@ -454,3 +454,68 @@ test('um módulo Go dentro de um monorepo Node.js roda com o adaptador do Go, na
   assert.ok(go.prova.mutantes.length > 0 && go.prova.mutantes.every((m) => m.arquivo === 'servicos/calc/calc.go' && m.ecossistema === 'go'));
   assert.deepEqual(decisoes(r.json), { '.:node': 'ignorada', 'packages/a:node': 'aprovado', 'packages/b:node': 'aprovado', 'servicos/calc:go': 'aprovado' });
 });
+
+// Ecossistema reconhecido só pelo nome (sem adaptador), com código-fonte: não há evidência, então nunca aprova
+
+const CARGO = '[package]\nname = "x"\nversion = "0.1.0"\n';
+
+test('unidade Rust (só reconhecida pelo nome) com código-fonte impede aprovar e é citada, com a dica de "unidades"', () => {
+  const r = cliJson(['verificar', monorepoNode({ 'nativo/Cargo.toml': CARGO, 'nativo/src/main.rs': 'fn main() {}\n' })]);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.equal(r.json.decisao, 'inconclusivo');
+  const nativo = r.json.unidades.find((u) => u.caminho === 'nativo');
+  assert.ok(nativo, 'a unidade nativo aparece no relatório');
+  assert.equal(nativo.ecossistema.id, 'rust');
+  assert.equal(nativo.executada, true);
+  assert.equal(nativo.semAdaptador, true);
+  assert.equal(nativo.decisao, 'inconclusivo');
+  assert.equal(nativo.execucaoDosTestes, null);
+  assert.ok(r.json.motivos.some((m) => /Unidade nativo \(Rust\)/.test(m) && /sem adaptador/.test(m) && /"unidades".*contraprova\.json.*genérico/.test(m)), r.json.motivos.join(' | '));
+  assert.ok(r.json.naoVerificado.some((n) => /Unidade nativo \(Rust\)/.test(n)), r.json.naoVerificado.join(' | '));
+  assert.match(r.json.escopo.descricao, /3 unidade\(s\) com código/);
+  assert.equal(r.json.unidades.find((u) => u.caminho === 'packages/a').decisao, 'aprovado');
+});
+
+test('Rust sozinho numa subpasta, sem nenhuma outra unidade com código, também não aprova nem some', () => {
+  const dir = criarProjeto({ 'nativo/Cargo.toml': CARGO, 'nativo/src/main.rs': 'fn main() {}\n', 'LEIAME.md': 'x\n' });
+  const r = cliJson(['verificar', dir]);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.equal(r.json.unidades.find((u) => u.caminho === 'nativo').decisao, 'inconclusivo');
+});
+
+test('Rust na raiz junto de um monorepo: inconclusivo, citando a raiz', () => {
+  const r = cliJson(['verificar', monorepoNode({ 'Cargo.toml': CARGO, 'src/main.rs': 'fn main() {}\n' }), '--sem-prova']);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  const raiz = r.json.unidades.find((u) => u.caminho === '.' && u.ecossistema.id === 'rust');
+  assert.equal(raiz.decisao, 'inconclusivo');
+  assert.ok(r.json.motivos.some((m) => /Unidade raiz \(Rust\)/.test(m)), r.json.motivos.join(' | '));
+});
+
+test('pasta com marcador de um adaptador sem código dele, mas com código Rust, não é ignorada', () => {
+  const r = cliJson(['verificar', monorepoNode({ 'packages/docs/package.json': PACKAGE_JSON_TESTE, 'packages/docs/Cargo.toml': CARGO, 'packages/docs/src/lib.rs': 'pub fn f() {}\n' }), '--sem-prova']);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.equal(r.json.unidades.find((u) => u.caminho === 'packages/docs' && u.ecossistema.id === 'node').decisao, 'ignorada');
+  assert.equal(r.json.unidades.find((u) => u.caminho === 'packages/docs' && u.ecossistema.id === 'rust').decisao, 'inconclusivo');
+});
+
+test('Rust sem arquivo de código (só o Cargo.toml) é declarado como ignorado, sem bloquear a aprovação do resto', () => {
+  const r = cliJson(['verificar', monorepoNode({ 'nativo/Cargo.toml': CARGO }), '--sem-prova']);
+  const nativo = r.json.unidades.find((u) => u.caminho === 'nativo');
+  assert.equal(nativo.decisao, 'ignorada');
+  assert.equal(nativo.executada, false);
+});
+
+test('comando de "unidades" para a unidade Rust roda pelo adaptador genérico e mesmo assim nunca aprova; falhando, bloqueia', () => {
+  const dir = monorepoNode({ 'nativo/Cargo.toml': CARGO, 'nativo/src/main.rs': 'fn main() {}\n' });
+  const arquivo = path.join(dir, 'contraprova.json');
+  const escrever = (comando) => fs.writeFileSync(arquivo, JSON.stringify({ esquema: 1, unidades: { nativo: { comandoDeTeste: comando, ecossistema: 'rust' } } }));
+  escrever('node -e "process.exit(0)"');
+  const r = cliJson(['verificar', dir]);
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  const nativo = r.json.unidades.find((u) => u.caminho === 'nativo');
+  assert.equal(nativo.execucaoDosTestes.codigoDeSaida, 0);
+  assert.equal(nativo.decisao, 'inconclusivo');
+  assert.equal(nativo.prova.executada, false);
+  escrever('node -e "process.exit(3)"');
+  assert.equal(cliJson(['verificar', dir]).codigo, 1);
+});

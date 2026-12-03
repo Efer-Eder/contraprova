@@ -2,7 +2,7 @@
 // (veja unidades.js) roda a suíte dela com o adaptador do ecossistema dela, no diretório dela, e faz a
 // prova de eficácia dela. A decisão de cada unidade e a agregada vêm de decidir.js.
 import { ErroDeConfiguracao, NOME_DO_ARQUIVO } from './configuracao.js';
-import { adaptadorPorId } from './ecossistemas/index.js';
+import { adaptadorPorId, GENERICO } from './ecossistemas/index.js';
 import { caminhoDaUnidade, rotuloDaUnidade } from './unidades.js';
 import { resumirMutantes } from './provar.js';
 
@@ -88,7 +88,7 @@ export async function executarPorUnidade(ctx, d, o, f) {
     const abs = caminhoDaUnidade(dir, u.caminho);
     const ajuste = f.ajustarComando(detectado.comando, abs);
     r.comando = { comando: ajuste.comando, origem: ajuste.nota ? `${detectado.origem}; executado com ${ajuste.nota}` : detectado.origem };
-    const adaptador = adaptadorPorId(u.ecossistema);
+    const adaptador = u.semAdaptador ? GENERICO : adaptadorPorId(u.ecossistema);
     const extra = { unidade: u.caminho, ecossistema: u.ecossistema };
     const avisar = progresso ? (t) => progresso(`[${rotulo}] ${t}`) : undefined;
 
@@ -127,6 +127,7 @@ export function resumirUnidade(r, decisaoDaUnidade) {
     ecossistema: { id: r.ecossistema, nome: r.nome },
     marcadores: r.marcadores,
     executada: r.executar,
+    semAdaptador: Boolean(r.semAdaptador),
     motivoSemExecucao: r.motivoSemExecucao,
     arquivosDeCodigo: r.arquivosDeCodigo,
     inventario: r.totais,
