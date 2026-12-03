@@ -150,6 +150,10 @@ function secaoDeIndependentes(ind) {
     for (const e of a.evidencia ?? []) L.push(`  - \`${String(e).replace(/`/g, "'")}\``);
   }
   if (ind.achados.length > 0) L.push('');
+  if (ind.mocks) {
+    const classes = Object.entries(ind.mocks.porClasse).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`).join(', ');
+    L.push('### Mocks nos testes', '', `Natureza: ${ind.mocks.natureza}`, '', `Substituições achadas: ${ind.mocks.mocks} em ${ind.mocks.arquivosComMock} de ${ind.mocks.arquivosDeTeste} arquivo(s) de teste${classes ? ` (por classe: ${classes})` : ''}. Mock é prática legítima: só a combinação descrita nos limites vira suspeita.`, '');
+  }
   if (ind.dependencias.go.length > 0) {
     L.push('### Go', '', '| Módulo | Ferramenta | Código de saída | Resultado |', '|---|---|---|---|');
     for (const g of ind.dependencias.go) L.push(`| \`${g.modulo}\` | \`${g.comando}\` | ${g.codigoDeSaida ?? '-'} | ${g.situacao} |`);

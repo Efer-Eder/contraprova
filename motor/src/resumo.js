@@ -60,7 +60,7 @@ export function montarResumoSimples(j) {
   }
   if (j.comparacao?.ok) item('investigado', `Comparei o projeto com a versão de base "${j.comparacao.base}": ${j.comparacao.arquivosAlterados} arquivo(s) mudaram.`, tituloDaComparacao(j));
   if (j.independentes) {
-    item('investigado', 'Conferi, sem depender dos testes do projeto, se as bibliotecas usadas estão declaradas, se os arquivos importados existem e se a documentação bate com o código.', SECAO.independentes);
+    item('investigado', 'Conferi, sem depender dos testes do projeto, se as bibliotecas usadas estão declaradas, se os arquivos importados existem, se a documentação bate com o código e se algum teste troca o próprio código testado por um mock.', SECAO.independentes);
     if (j.independentes.criterios?.total > 0) item('investigado', `Li ${j.independentes.criterios.total} critério(s) de aceitação escritos no contraprova.json.`, SECAO.independentes);
   }
 
