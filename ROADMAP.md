@@ -88,7 +88,7 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 
 ## Mais adiante
 
-- [ ] Nível consultivo na esteira, com GitHub Actions (R19, R20): `action.yml` e `.github/workflows/contraprova.yml` existem; a caixa só será marcada depois que o workflow de teste da action passar na CI do PR.
+- [x] Nível consultivo na esteira, com GitHub Actions (R19, R20): `action.yml` e `.github/workflows/contraprova.yml`. Na CI do PR 25 o job `action (correto)` foi aprovado e o `action (teste-fraco)` ficou inconclusivo, como esperado. O check só impede o merge se o dono do repositório o exigir no ruleset.
 - [ ] Nível protegido, com verificador, política e referência fora do alcance do agente, via GitHub App ou ruleset (R25), conforme os níveis de autoridade da [RFC 0001](docs/rfcs/0001-formato-do-produto.md). Hashes guardados no projeto detectam alteração, mas não protegem nada quando o agente pode reescrever o arquivo e o hash. Proteção independente exige uma referência fora do alcance dele.
 - [ ] Exceção autorizada, com pessoa autorizada, justificativa, escopo e validade.
 
