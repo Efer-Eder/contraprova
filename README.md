@@ -36,6 +36,8 @@ Não existe pacote no npm: esse comando baixa o código deste repositório e o e
 
 Comandos, códigos de saída, relatórios e limites completos em [motor/README.md](motor/README.md).
 
+Quer que o agente escreva testes sem afrouxar os que já existem? Veja o [guia de testes escritos por agente](docs/guias/testes-escritos-por-agente.md).
+
 ## O que faz hoje
 
 - detecta o ecossistema (Node.js, Python ou Go, cada um por um adaptador) e o comando de teste;

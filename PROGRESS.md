@@ -1,5 +1,31 @@
 # Progresso
 
+## 2026-12-03: trava de testes no `iniciar`
+
+### O que mudou
+
+- O `iniciar` passa a gravar, em repositório git, a linha de base local `refs/contraprova/base` (o HEAD, com reflog; sem commit, sem push, sem tag). Se há mudança não commitada em teste ou no `contraprova.json`, ele avisa e não grava, porque uma base gravada ali não representaria testes revisados. Se a referência já existe, ela fica onde está.
+- O `verificar` sem `--base` usa essa referência sozinho. O relatório diz a base, o commit, a data do reflog, por que foi usada e como trocar; `--base` vence e `--sem-base` desliga. Referência que não é ancestral do HEAD, movida por algo que não é o `iniciar` nem o `aceitar`, ou divergente do registro em `.contraprova/trava.json`, vira suspeita e a decisão fica inconclusiva.
+- Com `--skill-claude`, o `iniciar` mescla `.claude/settings.json` com `Edit` em deny para cada teste existente, o `contraprova.json`, `.contraprova/` e o próprio settings, e com `Bash` e `PowerShell` em deny contra o `aceitar` e contra mexer na referência. As regras gravadas ficam em `.contraprova/trava.json`. Escolhi `Edit` e não `Write` porque a documentação do Claude Code diz que regra `Write(caminho)` não casa com nada e que `Edit` vale para todas as ferramentas de edição.
+- O `iniciar` acrescenta ao `AGENTS.md` um bloco curto entre marcadores e garante que o `CLAUDE.md` importe o `AGENTS.md`. Em `CLAUDE.md` existente acrescento só a linha `@AGENTS.md`, e não uma cópia, para manter uma fonte única das regras.
+- Novo comando `aceitar`, passo da pessoa: mostra o diff dos testes, confirma e move a referência. Recusa sem terminal interativo, a menos que se passe `--sim`.
+- Skill atualizada (de "protótipo experimental" para alpha consultivo, com a seção "Escrever testes sem afrouxar") e guia novo em `docs/guias/testes-escritos-por-agente.md`.
+
+### Verificado
+
+- Testes novos em `motor/testes/trava.test.js` (linha de base, mescla de settings, idempotência, JSON inválido, árvore suja, instruções, `verificar` sem `--base`, referência suspeita, `aceitar`).
+- A sintaxe das regras (`/caminho` relativo ao projeto, gitignore, `Edit` cobre as ferramentas de edição, Bash não é fronteira de segurança) foi conferida na documentação oficial, lida em 2026-12-03: <https://code.claude.com/docs/en/permissions>.
+
+### Não verificado
+
+- O bloqueio de fato pelo Claude Code: os testes do repositório conferem o conteúdo gravado em `.claude/settings.json`, não rodei uma sessão do Claude Code tentando editar um teste travado.
+- Outras ferramentas (Codex, Cursor, Copilot): a instrução vai no `AGENTS.md` conforme a matriz de compatibilidade, e não testei nenhuma delas.
+- Nenhuma dessas camadas impede quem controla a máquina. A regra de Bash é contornável. A proteção real depende de uma verificação fora do alcance do agente, que não existe.
+
+### Próximo passo
+
+Usar o fluxo num projeto real e ver o que atrapalha.
+
 ## 2026-12-03: execução separada por unidade de monorepo e por ecossistema
 
 ### O que mudou

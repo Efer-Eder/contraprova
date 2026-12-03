@@ -38,6 +38,8 @@ There is no package on npm: this command downloads the code of this repository a
 
 Full commands, exit codes, reports and limits are in [motor/README.md](motor/README.md) (Portuguese).
 
+To let an agent write tests without loosening the existing ones, see the [guide](docs/guias/testes-escritos-por-agente.md) (Portuguese).
+
 ## What it does today
 
 - detects the ecosystem (Node.js, Python or Go, each through an adapter) and the test command;

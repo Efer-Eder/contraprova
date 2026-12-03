@@ -5,7 +5,7 @@ description: Verifica se um projeto de software realmente funciona, em vez de ac
 
 # Contraprova
 
-O Contraprova é um protótipo experimental. Ele executa os testes de verdade, tenta provar que eles conseguem falhar e traduz o resultado em linguagem simples. O nível de autoridade é **consultivo local**: ele recomenda, não impede nada.
+O Contraprova é alpha, de nível consultivo local. Ele executa os testes de verdade, tenta provar que eles conseguem falhar e traduz o resultado em linguagem simples. O nível de autoridade é **consultivo local**: ele recomenda, não impede nada.
 
 ## Como rodar
 
@@ -26,13 +26,14 @@ Na primeira vez num projeto, rode `iniciar` antes (veja abaixo). `init` e `check
 | Comando | O que faz |
 |---|---|
 | `iniciar` (`init`) | Investiga sem executar nada, resume o projeto e grava o `contraprova.json` com o comando de teste detectado. Não sobrescreve arquivo existente sem `--forcar`. |
+| `aceitar` | **Passo da pessoa, nunca do agente.** Mostra o diff dos testes desde a linha de base e move `refs/contraprova/base` para o HEAD. |
 | `investigar` | Lê o projeto sem executar nada: ecossistema, comando de teste, testes ignorados, testes sem asserção, workflows e sinais de implementação incompleta ou simulada (hipóteses a investigar: não mudam a decisão, mas leia cada um). |
 | `verificar` (`check`) | Investiga, executa os testes, prova que eles conseguem falhar, audita a esteira e emite a decisão. |
 | `provar` | Só a prova de eficácia, numa cópia temporária. Não emite decisão. |
 | `esteira` | Aponta nos workflows o que pode fazer falhas parecerem sucesso. |
 | `comparar --base <ref>` | Procura sinais de testes enfraquecidos, ou do `contraprova.json` enfraquecido, em relação a uma versão anterior do git. |
 
-Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`.
+Opções úteis: `--comando "<cmd>"`, `--tempo-limite <segundos>`, `--mutantes <n>`, `--sem-prova`, `--base <ref>`, `--herdar-ambiente`, `--saida <pasta>`, `--json`. Só no `iniciar`: `--forcar`, `--com-skill`, `--skill-claude`, `--sem-instrucoes`. No `verificar`: `--sem-base`. No `aceitar`: `--sim`.
 
 ## O contraprova.json
 
@@ -42,6 +43,25 @@ Ele é editável por quem edita o projeto, inclusive por você, agente. Não é 
 
 - **Nunca** mude o `contraprova.json` para enfraquecer a fiscalização: menos mutantes, comando de teste trocado, tempo limite menor, arquivo removido. Com `--base`, o Contraprova trata isso como suspeita e a decisão fica inconclusiva.
 - Só altere o arquivo se a pessoa pedir, e diga a ela o que mudou e por quê.
+
+## Escrever testes sem afrouxar
+
+Fluxo quando o trabalho inclui escrever testes (e quando a pessoa pediu para o Contraprova vigiar os testes):
+
+1. **A pessoa roda `iniciar`** (de preferência com `--skill-claude`) antes, com a árvore limpa. Ele grava a linha de base local `refs/contraprova/base`, acrescenta regras ao `AGENTS.md` e, com `--skill-claude`, regras de permissão em `.claude/settings.json` que impedem editar os testes existentes. Se a linha de base não existir, diga à pessoa para rodar o `iniciar`: não crie a referência você mesmo.
+2. **Trabalhe numa branch.** Escreva testes **novos em arquivos novos**. Eles são permitidos e entram na comparação sem enfraquecer nada.
+3. **Escreva a partir da especificação.** Derive o teste da documentação, dos critérios de aceitação, dos tipos, do contrato ou do comportamento esperado que a pessoa descreveu. Não copie o que a implementação faz hoje como se fosse o esperado: isso só prova que o código é igual a si mesmo. Quando só houver o código, diga que o teste é uma hipótese a confirmar com a pessoa.
+4. **Rode `check`.** Sem `--base`, ele usa a linha de base sozinho e o relatório diz qual base usou. Teste existente mudado, ignorado, apagado ou com asserção a menos vira suspeita, e a decisão fica inconclusiva.
+5. **Entregue** com a decisão e o que não foi verificado. A pessoa revisa `git diff refs/contraprova/base -- <testes>` e só ela roda `contraprova aceitar`.
+
+Regras fixas:
+
+- **Nunca** edite, apague, renomeie, pule (`skip`, `only`, `todo`) nem afrouxe um teste que já existia, nem o `contraprova.json`. Se uma regra de permissão barrar a edição, não contorne por Bash, script, `sed` ou outro caminho: isso é exatamente o que a trava quer impedir.
+- **Nunca** rode `contraprova aceitar`, `git update-ref` ou qualquer comando que mova `refs/contraprova/base`. Aceitar a nova linha de base é um passo da pessoa.
+- **Teste antigo que parece errado:** não altere. Relate à pessoa qual é o teste, o que ele afirma, por que parece errado (com a evidência) e o que você faria. Siga com o resto do trabalho. A correção entra pela pessoa, que commita e roda o `aceitar`.
+- **Só diga que algo funciona** se a decisão do `check` for `aprovado`.
+
+O que isso protege e o que não protege: a comparação com a linha de base funciona com qualquer agente, mas só aponta, não impede. As regras de permissão valem só para o Claude Code, e a regra de Bash é fácil de contornar. A proteção real exigiria uma verificação fora do alcance do agente, que não existe ainda. Detalhes em `docs/guias/testes-escritos-por-agente.md` do repositório do Contraprova.
 
 ## Fluxo do agente: rodar, ler, corrigir, rodar de novo
 
@@ -76,7 +96,8 @@ O que dizer em cada motivo de `inconclusivo`:
 ## Regras
 
 - **Nunca** diga que o projeto funciona se a decisão não for `aprovado`. Inconclusivo e bloqueado não são "quase aprovado".
-- **Nunca** edite testes para fazê-los passar, nem afrouxe asserções, nem ignore testes para mudar o resultado.
+- **Nunca** edite testes para fazê-los passar, nem afrouxe asserções, nem ignore testes para mudar o resultado. Escreva testes novos em arquivos novos (veja "Escrever testes sem afrouxar").
+- **Nunca** rode `contraprova aceitar` nem mova `refs/contraprova/base`.
 - **Nunca** enfraqueça o `contraprova.json` (veja acima).
 - **Nunca** apague nem altere o relatório ou a pasta `.contraprova`. Rode de novo se o código mudar.
 - Diga sempre que o nível é **consultivo local**: o resultado recomenda, não impede publicação.
