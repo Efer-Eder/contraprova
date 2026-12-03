@@ -45,12 +45,12 @@ test('arquivo que o teste só cita pelo nome (processo filho, por exemplo) conta
 });
 
 test('sinal com defeito sobrevivente sobe e cita o defeito; defeito detectado ou de outro arquivo não', () => {
-  const arquivos = { 'src/taxa.js': 'const TAXA_MOCK = 0.1;\nexport function t(v) {\n  return v * TAXA_MOCK;\n}\n', 'test/t.test.js': TESTE_QUE_CARREGA('taxa.js') };
+  const arquivos = { 'src/taxa.js': "export function t(v) {\n  return v * 2;\n}\nexport function exportar() {\n  throw new Error('not implemented');\n}\n", 'test/t.test.js': TESTE_QUE_CARREGA('taxa.js') };
   const sobrevivente = { id: 3, arquivo: 'src/taxa.js', linha: 3, troca: '* por /', resultado: 'não detectado' };
   const r = analisar(arquivos, [sobrevivente]);
   assert.equal(r.achados.length, 1);
   assert.ok(r.achados[0].evidencia.some((l) => /defeito #3 em src\/taxa\.js:3 .* sobreviveu/.test(l)));
-  assert.ok(r.achados[0].evidencia.some((l) => /sinal nome-suspeito/.test(l)));
+  assert.ok(r.achados[0].evidencia.some((l) => /sinal nao-implementado/.test(l)));
   assert.deepEqual(analisar(arquivos, [{ ...sobrevivente, resultado: 'detectado' }]).achados, []);
   assert.deepEqual(analisar(arquivos, [{ ...sobrevivente, arquivo: 'src/outro.js' }]).achados, []);
 });

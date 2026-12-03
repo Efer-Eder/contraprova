@@ -44,9 +44,9 @@ export const REGRAS_DE_OPERADORES = [
 
 export const RE_NAO_IMPLEMENTADO =
   /not\s+(?:yet\s+)?(?:been\s+)?implemented|unimplemented|NotImplemented|n[ãa]o\s+(?:foi\s+|est[áa]\s+)?implementad[oa]|a\s+implementar/i;
-// Palavra solta em minúsculas, nome em CamelCase ou em MAIÚSCULAS. "placeholder" seguido de = ou : (atributo de formulário) não conta.
+// Palavra solta em minúsculas, nome em CamelCase ou em MAIÚSCULAS. "placeholder" como atributo ou prop de interface (placeholder= , placeholder: , placeholder?: , placeholder, , {placeholder}, obj.placeholder, ::placeholder) não conta.
 export const RE_NOME_SUSPEITO =
-  /(?<![a-z])(?:placeholder(?!\s*[=:])|mock|fake|dummy|stub)|(?<![A-Za-z])(?:Placeholder|Mock|Fake|Dummy|Stub|PLACEHOLDER|MOCK|FAKE|DUMMY|STUB)|(?<=[a-z])(?:Placeholder|Mock|Fake|Dummy|Stub)(?![a-z])/;
+  /(?<![a-z])(?:(?<![.:{])placeholder(?![\w-]|\s*[?=:,})\];])|mock|fake|dummy|stub)|(?<![A-Za-z])(?:Placeholder|Mock|Fake|Dummy|Stub|PLACEHOLDER|MOCK|FAKE|DUMMY|STUB)|(?<=[a-z])(?:Placeholder|Mock|Fake|Dummy|Stub)(?![a-z])/;
 /** Marcador TODO, FIXME, XXX ou HACK em comentário de linha ou de bloco no estilo C. */
 export const RE_MARCADOR_ESTILO_C = /(?:\/\/|\/\*|^\s*\*)[^\n]*(?<![\w./-])(?:TODO|FIXME|XXX|HACK)(?![\w./-])/;
 

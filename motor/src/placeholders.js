@@ -7,7 +7,7 @@ import { lerTexto } from './util.js';
 import { adaptadorDoArquivo, mascarar } from './ecossistemas/index.js';
 import { extrairImportsNode, extrairImportsPython, resolverImportPython, resolverRelativoNode } from './imports.js';
 
-const TIPOS_QUE_ELEVAM = new Set(['nao-implementado', 'corpo-vazio', 'nome-suspeito']);
+const TIPOS_QUE_ELEVAM = new Set(['nao-implementado', 'corpo-vazio']);
 const ECOSSISTEMAS_COM_RESOLUCAO = new Set(['node', 'python', 'go']);
 const LIMITE_DE_SINAIS_POR_ARQUIVO = 3;
 
@@ -98,7 +98,7 @@ function usosNosTestes(nome, literal, testes) {
 export function analisarPlaceholders({ dir, arquivos, sinais, mutantes, foco = null }) {
   const noFoco = (rel) => foco === null || foco.has(rel);
   const limites = [
-    'Um sinal textual (código lançando "não implementado", função vazia, nome com mock ou stub) só vira suspeita quando o arquivo dele também tem um defeito introduzido que os testes não detectaram, ou nenhum teste o carrega; os marcadores TODO e FIXME sozinhos nunca sobem.',
+    'Um sinal forte (código lançando "não implementado" ou função vazia) só vira suspeita quando o arquivo dele também tem um defeito introduzido que os testes não detectaram, ou nenhum teste o carrega; os marcadores TODO e FIXME sozinhos nunca sobem.',
     '"Nenhum teste o carrega" é decidido só para Node.js, Python e Go, seguindo imports relativos e locais a partir dos arquivos de teste (e, no Go, os arquivos _test.go da mesma pasta). Um teste que roda o código por outro caminho (um processo filho, por exemplo) não aparece nesse grafo: por isso um arquivo também conta como carregado se algum teste cita o caminho ou o nome dele.',
     'Dado fixado: só função com parâmetros que não os usa e devolve um literal (número, texto, booleano, nulo), com ao menos uma chamada nos testes, todas ao lado do mesmo literal. Chamadas por objeto (obj.f()) não são seguidas.',
   ];

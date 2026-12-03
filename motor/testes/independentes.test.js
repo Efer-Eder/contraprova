@@ -121,7 +121,7 @@ test('com --base, só os arquivos alterados são conferidos (um problema antigo 
 test('monorepo (por unidade): o defeito sobrevivente de uma unidade é cruzado com o sinal pelo caminho a partir da raiz', { skip: !pythonExiste() && 'sem Python neste ambiente' }, () => {
   const dir = copiarExemplo('monorepo-teste-fraco');
   const util = path.join(dir, 'servicos', 'util', 'util.py');
-  fs.writeFileSync(util, `${fs.readFileSync(util, 'utf8')}\n\ndef taxa_mock(valor):\n    return valor\n`);
+  fs.writeFileSync(util, `${fs.readFileSync(util, 'utf8')}\n\ndef exportar(valor):\n    pass\n`);
   const r = cliJson(['verificar', dir, '--sem-base']);
   assert.equal(r.json.decisao, 'inconclusivo', r.stdout + r.stderr);
   const a = r.json.independentes.achados.find((x) => x.tipo === 'implementacao-simulada-sem-prova');
