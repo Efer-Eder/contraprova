@@ -381,7 +381,7 @@
         <div class="card">
           <div class="ico"><svg class="i"><use href="#i-eye"/></svg></div>
           <h3 class="t-h3">Consultivo</h3>
-          <p>Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada. É o único modo que a CLI tem hoje.</p>
+          <p>Apenas recomenda não publicar. Não tem autoridade técnica para impedir nada. É o único modo que existe hoje, na máquina de quem desenvolve e na esteira do GitHub (pela action consultiva): na esteira o resultado só impede o merge se o dono do repositório tornar o check obrigatório no ruleset.</p>
         </div>
         <div class="card">
           <div class="ico"><svg class="i"><use href="#i-shield"/></svg></div>
@@ -398,7 +398,7 @@
       <div class="sec-head reveal">
         <div class="src">motor/README.md</div>
         <h2 class="t-h2" id="t-proto">Experimente a CLI</h2>
-        <p>A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada. Não é proteção, e não há pacote no npm ainda.</p>
+        <p>A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada. Não é proteção, e não há pacote no npm ainda: o pacote já é gerado e testado, mas a publicação é um passo do mantenedor que ainda não aconteceu.</p>
       </div>
       <div class="grid">
         <div class="card" data-ponto="Como rodar: Node.js 22 ou mais novo, na pasta do projeto a verificar. Primeiro init, depois check." data-ponto-title="Como rodar" data-ponto-hint="Use os botões Copiar." data-ponto-mood="focus">
@@ -407,47 +407,73 @@
           <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <code>init</code>, que lê o projeto sem executar nada dele e grava o <code>contraprova.json</code>, e depois o <code>check</code>:</p>
           <div class="cmdrow"><code tabindex="0" aria-label="Comando init">npx --yes github:Efer-Eder/contraprova init</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova init" data-nome="init" data-ponto="Copia o comando init: investiga o projeto sem executar nada dele e grava o contraprova.json." data-ponto-title="Copiar init"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
           <div class="cmdrow"><code tabindex="0" aria-label="Comando check">npx --yes github:Efer-Eder/contraprova check</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova check" data-nome="check" data-ponto="Copia o comando check: executa os testes de verdade, tenta provar que eles conseguem falhar e emite a decisão." data-ponto-title="Copiar check"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
-          <p>Para instalar a skill para o agente do projeto, acrescente <code>--com-skill</code> (pasta <code>.agents/skills/</code>) ou <code>--skill-claude</code> (pasta do Claude Code) ao <code>init</code>.</p>
-          <div class="nota warn"><b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do repositório. O código do projeto verificado também roda na sua máquina, com as suas permissões. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia de prova, o que reduz o risco, mas não isola.</div>
+          <p>Para instalar a skill para o agente do projeto, acrescente <code>--com-skill</code> (pasta <code>.agents/skills/</code>) ou <code>--skill-claude</code> (pasta do Claude Code, com as regras de permissão da trava de testes) ao <code>init</code>. Os outros comandos são <code>aceitar</code>, <code>ciclo</code>, <code>mcp</code>, <code>investigar</code>, <code>provar</code>, <code>esteira</code> e <code>comparar</code>, e <code>--ajuda</code> lista tudo.</p>
+          <div class="nota warn"><b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do repositório. O código do projeto verificado também roda na sua máquina, com as suas permissões. Por padrão o ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia de prova, o que reduz o risco, mas não isola. Com <code>--isolamento conteiner</code> o código roda num contêiner, que também não é uma máquina virtual.</div>
         </div>
         <div class="card" data-ponto="O que a CLI faz hoje, de verdade. Tudo isso foi conferido no README do motor." data-ponto-title="O que ele faz">
           <div class="ico"><svg class="i"><use href="#i-check"/></svg></div>
           <h3 class="t-h3">O que ele faz</h3>
           <ul class="pts ok">
-            <li><svg class="i"><use href="#i-check"/></svg><span>Executa os testes do projeto de verdade, em vez de confiar no que foi alegado.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Executa os testes do projeto de verdade, em vez de confiar no que foi alegado. Em monorepo, cada unidade roda a própria suíte, com o próprio adaptador, e a decisão agrega as unidades.</span></li>
             <li><svg class="i"><use href="#i-check"/></svg><span>Injeta defeitos simples numa cópia temporária e só aprova se os testes pegarem todos os defeitos válidos. Defeito que nem compila é inválido e não conta. O projeto original não é alterado.</span></li>
             <li><svg class="i"><use href="#i-check"/></svg><span>Sobrevivente, tempo esgotado, critério reduzido, <code>--sem-prova</code> ou falha de ambiente nunca aprovam: dão inconclusivo. Um defeito sentinela e a reexecução da base protegem a prova.</span></li>
-            <li><svg class="i"><use href="#i-check"/></svg><span>Com <code>--base</code>, aponta enfraquecimento de testes e do <code>contraprova.json</code>.</span></li>
-            <li><svg class="i"><use href="#i-check"/></svg><span>Audita workflows do GitHub Actions por heurística e lista sinais de implementação incompleta, como hipótese a investigar.</span></li>
-            <li><svg class="i"><use href="#i-check"/></svg><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs".</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Foca na alteração: escolhe sozinho a base do git (a linha de base do <code>iniciar</code>, o HEAD com árvore suja ou o merge-base com a branch padrão), injeta defeitos só nas linhas alteradas e aponta enfraquecimento de testes e do <code>contraprova.json</code>. A decisão da alteração fica separada da avaliação do projeto inteiro.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Faz verificações independentes: pacote importado e não declarado, import relativo inexistente, <code>go build</code> e <code>go vet</code>, consulta opcional ao registro do npm, README que cita script, arquivo ou link que não existe e dado fixado no lugar de cálculo.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Roda critérios de aceitação executáveis escritos por uma pessoa no <code>contraprova.json</code>: critério que falha bloqueia, e o que não pôde rodar é inconclusivo. O gancho opcional <code>--gerador</code> aceita testes gerados por um comando escolhido por quem usa, sempre como hipótese: nunca aprova e nunca bloqueia.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Audita mocks nos testes de Node.js, Python e Go: só vira suspeita o teste que troca um módulo do próprio projeto e confere a resposta desse mesmo módulo. Mock de rede, relógio e banco não é suspeita.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Audita workflows do GitHub Actions por heurística, classificando cada achado em comprovado, suspeito, informativo, legítimo ou inconclusivo, e lista sinais de implementação incompleta, como hipótese a investigar.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs", com um resumo em linguagem simples no topo e a comparação com a execução anterior, guardada num histórico.</span></li>
           </ul>
+        </div>
+        <div class="card" data-ponto="A trava de testes: o iniciar grava uma linha de base e instruções para agentes, para que o agente não afrouxe os testes que já existiam." data-ponto-title="Trava de testes" data-ponto-hint="Aponta, não impede." data-ponto-mood="focus">
+          <div class="ico"><svg class="i"><use href="#i-shield"/></svg></div>
+          <h3 class="t-h3">Trava de testes no <code>iniciar</code></h3>
+          <p>Para o fluxo em que o agente escreve testes novos e o Contraprova os valida, sem que ele afrouxe os que já existiam, num repositório git o <code>iniciar</code> faz quatro coisas:</p>
+          <ul class="pts ok">
+            <li><svg class="i"><use href="#i-check"/></svg><span>Grava uma linha de base local, <code>refs/contraprova/base</code>, sem criar commit, push nem tag. O <code>verificar</code> sem <code>--base</code> a usa e diz no relatório qual é, de que commit e como trocar.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Acrescenta ao <code>AGENTS.md</code> as instruções para qualquer agente e garante um <code>CLAUDE.md</code> que o importa.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>Com <code>--skill-claude</code>, grava regras de permissão do Claude Code que negam a edição dos arquivos de teste existentes. Testes novos em arquivos novos continuam permitidos.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>O comando <code>aceitar</code> é o passo da pessoa: mostra o diff dos testes e move a linha de base, e só roda em terminal interativo.</span></li>
+          </ul>
+          <div class="nota warn"><b>Limite:</b> isso aponta, não impede. As regras valem só para o Claude Code, e a regra de <code>Bash</code> é fácil de contornar. Quem controla a máquina pode apagar ou reescrever a referência.</div>
+        </div>
+        <div class="card" data-ponto="Como ligar a CLI ao seu fluxo: o comando ciclo, o servidor MCP local e a GitHub Action consultiva. Nenhum foi testado com um agente de IA real." data-ponto-title="Ciclo, MCP e GitHub Action" data-ponto-hint="Tudo consultivo." data-ponto-mood="focus">
+          <div class="ico"><svg class="i"><use href="#i-git"/></svg></div>
+          <h3 class="t-h3">Ciclo, MCP e GitHub Action</h3>
+          <ul class="pts ok">
+            <li><svg class="i"><use href="#i-check"/></svg><span><code>ciclo --agente "&lt;comando&gt;"</code> verifica, entrega o relatório ao agente da pessoa e verifica de novo. Para por aprovação, falta de progresso, limite de ciclos (padrão 3, máximo 10), tempo do agente ou enfraquecimento da verificação, que dá inconclusivo e nunca aprovado.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span><code>mcp</code> sobe um servidor MCP local por stdio com <code>investigar</code>, <code>verificar</code> e <code>relatorio</code>. Não há ferramenta para aceitar a linha de base nem para mudar a configuração: isso é decisão da pessoa.</span></li>
+            <li><svg class="i"><use href="#i-check"/></svg><span>A GitHub Action (<code>action.yml</code>) roda a CLI num pull request, publica o resumo no job e envia o relatório como artifact. É o nível consultivo na esteira: o check só impede o merge se o dono do repositório o exigir no ruleset.</span></li>
+          </ul>
+          <div class="nota warn"><b>Sem teste real:</b> o servidor MCP só foi exercitado por um cliente mínimo escrito para o teste, e o <code>ciclo</code> e o MCP não foram testados com um agente de IA real. Na CI deste repositório, a action foi aprovada no exemplo correto e ficou inconclusiva no de teste fraco, como esperado.</div>
         </div>
         <div class="card span2" data-ponto="Os limites atuais da CLI. Leia antes de rodar em projeto real." data-ponto-title="Ecossistemas e limites" data-ponto-hint="Sem isolamento: não rode em projeto em que você não confia." data-ponto-mood="focus">
           <div class="ico"><svg class="i"><use href="#i-alert"/></svg></div>
           <h3 class="t-h3">Ecossistemas e limites</h3>
           <ul class="pts no">
             <li><svg class="i"><use href="#i-x"/></svg><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição. Monorepos e projetos com vários ecossistemas na raiz são executados por unidade, cada uma com a própria suíte e a própria prova, mas o motor não lê as dependências entre unidades, e com um comando único (<code>--comando</code>) as unidades não são executadas separadamente.</span></li>
-            <li><svg class="i"><use href="#i-x"/></svg><span>Ainda não gera testes independentes, não detecta alucinação (imports e APIs inexistentes), não confere documentação contra código e não audita mocks.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Não tem gerador de testes próprio: o <code>--gerador</code> só chama um comando escolhido por quem usa. Não confere método, função nem parâmetro de pacote que não existem: só o pacote e o import são conferidos. A conferência da documentação cobre só o README da raiz, e o motor não lê o que o agente alega ter feito.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span></li>
-            <li><svg class="i"><use href="#i-x"/></svg><span>Sem isolamento: o código analisado roda na sua máquina, com as suas permissões. Não rode em projeto em que você não confia.</span></li>
-            <li><svg class="i"><use href="#i-x"/></svg><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado. O isolamento de verdade também ainda não existe.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Por padrão não há isolamento: o código analisado roda na sua máquina, com as suas permissões. O <code>--isolamento conteiner</code> usa Docker ou Podman, sobre uma cópia, sem rede, mas contêiner não é máquina virtual e só foi testado com Docker Desktop no Windows e imagens do Node.js. Não rode em projeto em que você não confia.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado, inclusive apagar a linha de base, o histórico ou o workflow. O histórico é um arquivo comum, editável, e não é prova.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Integrações com IDEs e executáveis por sistema operacional não existem, e o pacote ainda não foi publicado no npm.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>A decisão "exceção autorizada" não está implementada.</span></li>
           </ul>
         </div>
       </div>
-      <div class="nota"><b>O que foi verificado:</b> o motor tem 202 testes próprios, e a CI roda em Ubuntu e Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela ache todos os problemas de um projeto.</div>
+      <div class="nota"><b>O que foi verificado:</b> o motor tem 507 testes próprios, e a CI roda em Ubuntu e Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela ache todos os problemas de um projeto.</div>
       <div class="links">
         <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/tree/main/motor"><svg class="i"><use href="#i-arrow"/></svg>Código e README do motor</a>
       </div>
     </div>
   </section>
 
-  <section class="section" id="evolucao" aria-labelledby="t-evo" data-ponto="A evolução proposta em 4 etapas. São capacidades, não prazos, e nenhuma está pronta." data-ponto-title="Evolução" data-ponto-hint="Hoje a CLI cobre parte da etapa 1 e um pedaço da 2.">
+  <section class="section" id="evolucao" aria-labelledby="t-evo" data-ponto="A evolução proposta em 4 etapas. São capacidades, não prazos, e nenhuma está pronta." data-ponto-title="Evolução" data-ponto-hint="Hoje a CLI cobre parte de cada etapa, mas nenhuma está completa.">
     <div class="wrap">
       <div class="sec-head reveal">
         <div class="src">ROADMAP.md</div>
         <h2 class="t-h2" id="t-evo">Evolução proposta, em 4 etapas</h2>
-        <p>As etapas descrevem capacidades, não tecnologias nem prazos. Nenhuma está pronta: a CLI alpha já cobre parte da etapa 1 e toca em itens de outras, sem concluir nenhuma, e a ordem pode mudar.</p>
+        <p>As etapas descrevem capacidades, não tecnologias nem prazos. Nenhuma está pronta: a CLI alpha já cobre boa parte da etapa 1 e toca em itens de todas as outras, sem concluir nenhuma, e a ordem pode mudar.</p>
       </div>
       <div class="grid4">
         <div class="card mini etapa"><div class="n">etapa 1</div><h3>Fundação</h3><p>Investigação de projetos, inventário de testes, critérios de aceitação, execução real, análise de alterações e relatórios de evidências.</p></div>
@@ -455,7 +481,7 @@
         <div class="card mini etapa"><div class="n">etapa 3</div><h3>Proteção efetiva</h3><p>Políticas protegidas, isolamento, verificação da esteira de publicação e vinculação da aprovação ao artefato.</p></div>
         <div class="card mini etapa"><div class="n">etapa 4</div><h3>Experiência ampliada</h3><p>Configuração guiada, histórico, explicações acessíveis, correções assistidas e integração com diferentes ambientes.</p></div>
       </div>
-      <div class="nota"><b>Hoje:</b> a CLI alpha entrega parte da etapa 1 (investigação, execução real, relatório de evidências) e uma parte da etapa 2 (eficácia dos testes por defeitos injetados). O restante segue só especificado. O projeto tem mantenedor único e decide sem burocracia, registrando as decisões relevantes em ADRs.</div>
+      <div class="nota"><b>Hoje:</b> a CLI alpha entrega boa parte da etapa 1 (investigação, execução real, análise da alteração, relatório de evidências), parte da etapa 2 (eficácia dos testes por defeitos injetados, verificações independentes, auditoria de mocks e o gancho do gerador), o isolamento opcional em contêiner e a verificação da esteira, que são da etapa 3, e o histórico e as explicações em linguagem simples, da etapa 4. O modo protegido, a vinculação da aprovação ao artefato e a exceção autorizada seguem só especificados. O projeto tem mantenedor único e decide sem burocracia, registrando as decisões relevantes em ADRs.</div>
     </div>
   </section>
 
@@ -607,7 +633,7 @@
       <div class="faq">
         <details>
           <summary>Já posso instalar ou usar o Contraprova?<span class="mais" aria-hidden="true"></span></summary>
-          <p>Sim, como alpha. A CLI roda com Node.js 22 ou mais novo, via <code>npx</code> direto do GitHub (veja a seção "Experimente a CLI"). Ela é experimental e consultiva: recomenda, não impede nada, e não é proteção. Não há pacote no npm nem serviço. Como o comando executa código do repositório e do projeto verificado, rode só em projetos em que você confia.</p>
+          <p>Sim, como alpha. A CLI roda com Node.js 22 ou mais novo, via <code>npx</code> direto do GitHub (veja a seção "Experimente a CLI"). Ela é experimental e consultiva: recomenda, não impede nada, e não é proteção. Não há pacote no npm nem serviço. Como o comando executa código do repositório e do projeto verificado, rode só em projetos em que você confia, ou use <code>--isolamento conteiner</code> para reduzir o risco. Há também uma GitHub Action consultiva para rodar a CLI em pull requests.</p>
         </details>
         <details>
           <summary>Quando vai ficar pronto?<span class="mais" aria-hidden="true"></span></summary>
