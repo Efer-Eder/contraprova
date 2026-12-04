@@ -1,6 +1,6 @@
 {
   "name": "contraprova",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "CLI que fiscaliza o trabalho de agentes de IA com evidência real: executa os testes, prova que eles conseguem falhar e audita a esteira (alpha, nível consultivo local).",
   "keywords": [
     "cli",
@@ -20,7 +20,6 @@
     "type": "git",
     "url": "git+https://github.com/Efer-Eder/contraprova.git"
   },
-  "private": true,
   "type": "module",
   "license": "MIT",
   "author": "Efer Eder",

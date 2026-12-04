@@ -1,6 +1,6 @@
 // Pacote do npm: o tarball gerado por "npm pack" tem o que deve ter (motor e skill), não tem o que não deve
 // (testes, exemplos, documentação interna, .github) e funciona instalado numa pasta limpa, sem rede.
-// Não publica nada: "npm pack" só gera o arquivo, e o package.json segue com "private": true.
+// Não publica nada: "npm pack" só gera o arquivo, e o pacote só é publicado pelo mantenedor, com a conta dele.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -68,17 +68,35 @@ test('o tarball instalado numa pasta limpa, offline, roda --versao e verificar',
   }
 });
 
-test('package.json está pronto para publicar e só falta tirar o private', () => {
+test('package.json está pronto para publicar: sem dependências, versão do CHANGELOG, files e bin corretos', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8'));
-  assert.equal(pkg.private, true, 'publicar é passo do mantenedor: o private só sai por decisão dele');
+  assert.equal(pkg.private, undefined, 'o private sai na 0.1.0; publicar continua sendo passo do mantenedor');
   assert.equal(pkg.name, 'contraprova');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.engines.node, '>=22');
-  assert.equal(pkg.bin.contraprova, 'motor/bin/contraprova.js');
+  assert.deepEqual(pkg.bin, { contraprova: 'motor/bin/contraprova.js' });
+  assert.ok(fs.existsSync(path.join(RAIZ, pkg.bin.contraprova)), 'o arquivo do bin precisa existir');
   assert.match(pkg.repository.url, /Efer-Eder\/contraprova/);
   assert.match(pkg.bugs.url, /Efer-Eder\/contraprova/);
   assert.ok(pkg.homepage);
   assert.ok(pkg.keywords.length > 0);
-  assert.equal(pkg.dependencies, undefined);
-  assert.equal(pkg.devDependencies, undefined);
+  for (const campo of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'bundledDependencies', 'bundleDependencies']) {
+    assert.equal(pkg[campo], undefined, `o pacote não pode ter ${campo}`);
+  }
+  assert.deepEqual(pkg.files, ['motor/bin', 'motor/src', 'skills']);
+  for (const f of pkg.files) {
+    assert.doesNotMatch(f, /testes|exemplos|docs|site|deploy|scripts|\.github|\.claude/, `files não pode levar ${f}`);
+  }
+});
+
+test('a versão do package.json é a do CHANGELOG mais recente e a CLI mostra a mesma', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8'));
+  const changelog = fs.readFileSync(path.join(RAIZ, 'CHANGELOG.md'), 'utf8');
+  const versoes = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$/gm)].map((m) => m[1]);
+  assert.ok(versoes.length > 0, 'o CHANGELOG precisa ter ao menos uma versão lançada');
+  assert.equal(pkg.version, versoes[0], 'versão do package.json diverge da mais recente do CHANGELOG');
+  const r = spawnSync(process.execPath, [path.join(RAIZ, 'motor', 'bin', 'contraprova.js'), '--versao'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), pkg.version);
 });

@@ -89,7 +89,7 @@ A decisão "aprovado" vale para o que foi executado: significa que, no que rodou
 - detecção de método ou parâmetro que não existe (só pacote e import inexistentes são conferidos);
 - auditoria de mocks além da leitura de texto (o motor não sabe o que o mock devolve na execução);
 - exceção autorizada e modo protegido;
-- integração por hooks, por IDEs e pacote publicado no npm (o pacote já pode ser gerado com `npm pack`, mas a publicação é passo do mantenedor: veja [docs/publicar-no-npm.md](docs/publicar-no-npm.md); o servidor MCP existe, mas só foi testado com um cliente mínimo escrito para o teste).
+- integração por hooks, por IDEs e pacote publicado no npm (a versão 0.1.0 está preparada e o pacote já é gerado com `npm pack`, mas ainda não está no npm: a publicação é passo do mantenedor: veja [docs/publicar-no-npm.md](docs/publicar-no-npm.md); o servidor MCP existe, mas só foi testado com um cliente mínimo escrito para o teste).
 
 O [ROADMAP.md](ROADMAP.md) ordena essas entregas, e o estado de cada uma das 25 responsabilidades da ferramenta está em [docs/produto.md](docs/produto.md). O Contraprova não promete eliminar todos os bugs nem impedir todas as alucinações: reduz a dependência da confiança cega nos agentes, e a aprovação se apoia em evidência real, não na opinião de um modelo. O motor atual não usa nenhum modelo de IA.
 

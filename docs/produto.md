@@ -10,7 +10,7 @@ O Contraprova é uma ferramenta open source de linha de comando (CLI), independe
 
 É software funcional, instalável e executável: investiga projetos, executa verificações reais, produz evidências e emite resultados independentemente do que os agentes declaram. Skills, agentes especializados, servidores MCP, integrações com IDEs e executáveis por sistema operacional complementam o núcleo. Nenhum deles o substitui.
 
-Estado atual: uma CLI em desenvolvimento, em versão inicial (alpha), experimental, de nível consultivo local (recomenda, não impede) e sem pacote publicado no npm (o pacote já é gerado por `npm pack`, mas publicar é passo do mantenedor). O que existe hoje está descrito na seção "As 25 responsabilidades".
+Estado atual: uma CLI em desenvolvimento, em versão inicial (alpha), experimental, de nível consultivo local (recomenda, não impede) e sem pacote publicado no npm (a versão 0.1.0 está preparada e o pacote já é gerado por `npm pack`, mas publicar é passo do mantenedor). O que existe hoje está descrito na seção "As 25 responsabilidades".
 
 ## Motivação
 
@@ -43,7 +43,7 @@ Implementação adotada: os comandos canônicos continuam em português (`inicia
 
 ## As 25 responsabilidades
 
-Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.0.1) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
+Esta é a meta funcional. A coluna "Hoje" diz o que o protótipo (v0.1.0, ainda não publicada) cobre, sem exagero. "Existe" significa que há código e testes para aquilo, não que seja completo ou eficaz em qualquer projeto.
 
 O que existe hoje no motor: detecção de ecossistema (Node.js, Python e Go, cada um por um adaptador) e do comando de teste; inventário de testes; testes ignorados; arquivos de teste sem asserção reconhecível; execução real dos testes, separada por unidade de monorepo e por ecossistema quando não há comando único (cada unidade com código roda a suíte dela e tem a prova dela, e a decisão agrega as unidades); prova de eficácia por mutação simples numa cópia temporária; auditoria heurística de workflows, com cada achado classificado em comprovado, suspeito, informativo, legítimo ou inconclusivo (comprovado e introduzido pela alteração bloqueia); comparação com a base git (escolhida sozinha ou com `--base`) para enfraquecimento de testes e do `contraprova.json`, com defeitos só nas linhas alteradas e a decisão da alteração separada da avaliação do projeto inteiro; configuração por projeto (`contraprova.json`); sinais textuais de implementação incompleta ou simulada (hipóteses; só sobem para suspeita quando cruzados com um defeito sobrevivente ou com a falta de teste que carregue o arquivo); verificações independentes no `verificar` (imports e dependências conferidos no disco e pela toolchain, documentação contra implementação, dado fixado, critérios de aceitação executáveis no `contraprova.json` e gerador de testes opcional, cujos testes são só hipótese); relatório em JSON e Markdown, com um resumo em linguagem simples no topo e a comparação com a execução anterior (`historico.jsonl`, editável e sem valor de prova); auditoria de mocks nos testes; o comando `ciclo`, que chama o agente da pessoa entre verificações e para por falta de progresso, tempo, limite ou enfraquecimento da verificação; servidor MCP local por stdio; GitHub Action consultiva (`action.yml`), que roda a CLI num pull request; decisões aprovado, bloqueado e inconclusivo, com falha segura (erro interno resulta em inconclusivo).
 

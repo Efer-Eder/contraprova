@@ -392,7 +392,7 @@ Neste repositório, `.github/workflows/contraprova.yml` roda a action sobre `mot
 
 ## Pacote do npm
 
-`npm pack` gera o tarball com `motor/bin`, `motor/src`, `skills`, o `package.json`, o `LICENSE` e os `README`; testes, exemplos, documentação e workflows não entram. O pacote não tem dependências, e `motor/testes/pacote.test.js` instala o tarball numa pasta limpa, sem rede, e roda `--versao` e `verificar` no exemplo correto. O `package.json` ainda tem `"private": true`: o pacote **não está publicado**, e remover essa linha é a única mudança necessária. O passo a passo do mantenedor está em [docs/publicar-no-npm.md](../docs/publicar-no-npm.md).
+`npm pack` gera o tarball com `motor/bin`, `motor/src`, `skills`, o `package.json`, o `LICENSE` e os `README`; testes, exemplos, documentação e workflows não entram. O pacote não tem dependências, e `motor/testes/pacote.test.js` instala o tarball numa pasta limpa, sem rede, e roda `--versao` e `verificar` no exemplo correto. O `package.json` já está na versão 0.1.0 e sem `"private"`, mas o pacote **ainda não está publicado no npm**: falta o `npm publish`, que é passo do mantenedor. Até lá, o uso é por `npx --yes github:Efer-Eder/contraprova`. O passo a passo do mantenedor está em [docs/publicar-no-npm.md](../docs/publicar-no-npm.md).
 
 ## Servidor MCP
 
