@@ -1,5 +1,30 @@
 # Progresso
 
+## 2026-12-03: nomes importados, alegações do agente e contratos para o gerador
+
+### O que mudou
+
+- `motor/src/exportados.js`: lê o que o pacote instalado exporta (`exports` com subcaminhos, `*` e condições, `main`, `module`, `types`, `.d.ts` ao lado, `@types/x`) e compara com os nomes importados. Nome inexistente é suspeita (`nome-inexistente-no-pacote`). O que não dá para decidir (`export =`, `export *` de outro pacote, exportação dinâmica, bundle) vira uma observação agregada e nunca suspeita. Com `--carregar-dependencias` (opcional, executa o código dos pacotes, no máximo 20) o motor carrega o pacote de verdade em Node.js e Python.
+- `motor/src/alegacoes.js`: o agente declara o que fez num JSON (`--alegacao`, `contraprova-alegacao.json` na raiz ou uma linha na saída do agente no `ciclo`). Cinco tipos, resultado `confirmada`, `contrariada` ou `nao-verificavel`. Só bloqueia quando o motor executou e divergiu; confirmada nunca aprova. O arquivo fica na raiz porque `.contraprova/` é regravada a cada execução.
+- `motor/src/contratos.js`: o gerador passa a receber contratos declarados (tipos, JSDoc, type hints, docstrings, assinaturas Go) com `arquivo:linha`, nunca o corpo das funções.
+- Política de decisão na versão 6. Relatório com duas seções novas. `comparar` informa `arquivosAdicionados`.
+- Testes novos: `exportados.test.js`, `alegacoes.test.js` e `contratos.test.js`, com casos de falso positivo e de falha de medição (nunca aprova).
+
+### Medição em projetos reais
+
+Rodei `investigar` e `verificar --sem-prova --sem-base` em três projetos meus de tamanhos diferentes, sem `--carregar-dependencias`. Leram 20, 53 e 72 importações e checaram 63, 160 e 179 nomes: 63, 106 e 146 existem, 0, 54 e 33 ficaram sem decisão (pacotes com `export =`, `export *` de outro pacote e `.cjs`). Zero nomes inexistentes e zero suspeitas novas, ou seja, nenhum falso positivo, mas também nenhum acerto real para mostrar. A decisão ficou inconclusiva só por causa do `--sem-prova`. Os projetos não foram alterados.
+
+### Não verificado
+
+- O carregamento com `--carregar-dependencias` em contêiner: os testes novos não exercitam esse caminho.
+- Só rodei no Windows. A CI cobre Ubuntu.
+- Python: nomes só são conferidos com `--carregar-dependencias`; sem ele não há leitura estática.
+- Prova de eficácia dos testes novos sobre o próprio repositório (rodei `verificar . --sem-prova`).
+
+### Próximo passo
+
+Conferir a CI do PR. Medir `--carregar-dependencias` em contêiner e ampliar a leitura estática dos casos que hoje ficam sem decisão.
+
 ## 2026-12-03: action consultiva para o GitHub Actions e pacote pronto para o npm
 
 ### O que mudou

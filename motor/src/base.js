@@ -4,7 +4,7 @@ import { git } from './git.js';
 import { NOME_DO_ARQUIVO } from './configuracao.js';
 import { caminhosSujos, lerRepositorio } from './trava.js';
 
-const ARQUIVOS_DO_CONTRAPROVA = new Set([NOME_DO_ARQUIVO, 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json']);
+const ARQUIVOS_DO_CONTRAPROVA = new Set([NOME_DO_ARQUIVO, 'AGENTS.md', 'CLAUDE.md', '.claude/settings.json', 'contraprova-alegacao.json']);
 const PASTAS_DO_CONTRAPROVA = ['.contraprova/', '.claude/skills/contraprova/', '.agents/skills/contraprova/'];
 
 /**

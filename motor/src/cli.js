@@ -15,6 +15,7 @@ import { diretorioValido, investigar as investigarPadrao } from './investigar.js
 import { REGRAS_DE_FOCO_NA_ALTERACAO, provar as provarPadrao, resumirMutantes } from './provar.js';
 import { escolherBaseAutomatica, resolverCommit } from './base.js';
 import { executarVerificacoesIndependentes } from './independentes.js';
+import { ARQUIVO_PADRAO_DE_ALEGACAO, alegacoesNaSaidaDoAgente, lerArquivoDeAlegacoes } from './alegacoes.js';
 import { execucaoDaUnidade, executarPorUnidade, ligarComandosConfigurados, resumirUnidade } from './por-unidade.js';
 import { TIPOS_DE_SINAL } from './sinais.js';
 import { gravarRelatorio, montarJson } from './relatorio.js';
@@ -92,6 +93,17 @@ Opções:
   --tempo-limite-agente <seg>  Em "ciclo": tempo máximo de cada chamada do agente (padrão 1800).
   --consultar-registro     Em "verificar", pergunta ao registro do npm ("npm view") se cada pacote importado existe. Usa a rede
                            e roda na máquina; sem esta opção o motor não usa a rede.
+  --carregar-dependencias  Em "verificar", deixa o motor CARREGAR de verdade os pacotes de terceiros (import e require no Node.js,
+                           import em Python) num processo filho para conferir se os nomes importados existem, quando isso não
+                           dá para saber lendo os tipos e o código do pacote no disco. Isso EXECUTA código das dependências
+                           instaladas; vale o ambiente filtrado e, com --isolamento conteiner, roda dentro do contêiner, sobre
+                           uma cópia. Padrão desligado: sem a opção, o motor só lê arquivos e nomes de pacotes que ele não
+                           consegue ler ficam como observação. No Python só há conferência com esta opção.
+  --alegacao <arquivo>     Em "verificar" e "ciclo", um JSON com o que o agente diz ter feito (formato no motor/README.md:
+                           testes-passam, teste-criado, arquivo-alterado, comando-funciona, sem-placeholder). Cada item é
+                           conferido contra evidência do próprio motor e sai como confirmada, contrariada ou não verificável.
+                           Contrariada deixa inconclusivo (ou bloqueado, se o motor executou e falhou); confirmada nunca aprova.
+                           Texto livre não é interpretado. Sem a opção, o motor lê contraprova-alegacao.json na raiz, se existir.
   --herdar-ambiente        Repassa TODAS as variáveis de ambiente ao código do projeto (por padrão só uma
                            lista permitida, mais as declaradas em "ambiente" no contraprova.json).
   --isolamento <modo>      Em "verificar" e "provar": "nenhum" (padrão: o código roda na sua máquina, com as suas
@@ -134,7 +146,8 @@ Verificações independentes (comando "verificar"): imports e dependências conf
 importado e não declarado, import relativo para arquivo que não existe, go build e go vet), documentação contra implementação
 (README que cita script, arquivo ou link inexistente: observação, não muda a decisão), sinais de implementação simulada
 cruzados com a prova e com os testes e os critérios de aceitação executáveis da chave "criterios" do contraprova.json
-(critério que falha bloqueia; critério que não pôde rodar deixa inconclusivo) e auditoria de mocks nos testes (Node.js, Python e Go):
+(critério que falha bloqueia; critério que não pôde rodar deixa inconclusivo), nomes importados que o pacote instalado não exporta
+(lidos nos tipos e no código do pacote, sem executar; com --carregar-dependencias, carregando o pacote), alegações do agente (--alegacao) e auditoria de mocks nos testes (Node.js, Python e Go):
 só vira suspeita o teste que substitui um módulo do próprio projeto e chama esse mesmo módulo numa asserção (mock parcial e mock de
 rede, relógio, banco ou IA nunca); o resto é observação. Suspeita deixa a decisão inconclusiva.
 
@@ -200,6 +213,8 @@ const OPCOES = {
   'max-ciclos': { type: 'string' },
   'tempo-limite-agente': { type: 'string' },
   'consultar-registro': { type: 'boolean' },
+  'carregar-dependencias': { type: 'boolean' },
+  alegacao: { type: 'string' },
   'projeto-inteiro': { type: 'boolean' },
   sim: { type: 'boolean' },
   ajuda: { type: 'boolean' },
@@ -308,6 +323,7 @@ function linhasDeIndependentes(ind, limite = 10) {
   for (const c of ind.criterios.resultados) L.push(`  - critério ${c.id}: ${ROTULO_DO_CRITERIO[c.situacao]} (${c.motivo}).`);
   if (ind.criterios.total > 0) L.push(`  Os critérios estão no contraprova.json, que o agente também pode editar.`);
   if (ind.gerador) L.push(`  - testes gerados (hipótese, não evidência): ${ind.gerador.situacao}, ${ind.gerador.motivo}.`);
+  if (ind.alegacoes) L.push(`  - alegações do agente (${ind.alegacoes.origem}): ${ind.alegacoes.confirmadas} confirmada(s), ${ind.alegacoes.contrariadas} contrariada(s), ${ind.alegacoes.naoVerificaveis} não verificável(is)${ind.alegacoes.erro ? `; erro: ${ind.alegacoes.erro}` : ''}. Confirmada nunca aprova.`);
   return L;
 }
 
@@ -560,10 +576,10 @@ function criarExecutoresIndependentes(d, ctx, tempoLimiteMs, adaptadorDoProjeto)
     const registro = exec.r ? ctx.registrador.registrar('gerador', exec.r) : null;
     return { r: exec.r ?? null, bloqueio: exec.bloqueio ?? null, registro };
   };
-  const rodarNaCopia = async (comando, { cwd, raiz }) => {
+  const rodarNaCopia = async (comando, { cwd, raiz, tipo = 'teste-gerado', rotulo = 'testes gerados' }) => {
     const final = ctx.isolamento?.ativo ? comando : ajustarComando(comando, cwd).comando;
-    const exec = await rodarComando(d, ctx, final, tempoLimiteMs, adaptadorDoProjeto, { cwd, raiz, rotulo: 'testes gerados' });
-    const registro = exec.r ? ctx.registrador.registrar('teste-gerado', exec.r) : null;
+    const exec = await rodarComando(d, ctx, final, tempoLimiteMs, adaptadorDoProjeto, { cwd, raiz, rotulo });
+    const registro = exec.r ? ctx.registrador.registrar(tipo, exec.r) : null;
     return { r: exec.r ?? null, bloqueio: exec.bloqueio ?? null, registro };
   };
   // A consulta ao registro usa a rede: roda na máquina mesmo com contêiner (não executa código do projeto).
@@ -587,7 +603,7 @@ function criarExecutoresIndependentes(d, ctx, tempoLimiteMs, adaptadorDoProjeto)
   return { rodar, rodarGerador, rodarNaCopia, rodarNoHost, criarCopia };
 }
 
-async function verificacoesIndependentes(d, ctx, { inv, base, mutantes, criterios, gerador, consultarRegistro, tempoLimiteMs, progresso }) {
+async function verificacoesIndependentes(d, ctx, { inv, base, mutantes, criterios, gerador, consultarRegistro, carregarDependencias = false, alegacoes = null, testes = null, tempoLimiteMs, progresso }) {
   const adaptadorDoProjeto = (inv.ecossistemaDoComando ? adaptadorPorId(inv.ecossistemaDoComando) : inv.ecossistemas[0] ? adaptadorPorId(inv.ecossistemas[0]) : null) ?? GENERICO;
   return executarVerificacoesIndependentes({
     dir: ctx.dir,
@@ -598,10 +614,56 @@ async function verificacoesIndependentes(d, ctx, { inv, base, mutantes, criterio
     criterios,
     gerador,
     consultarRegistro,
+    carregarDependencias,
+    alegacoes,
+    testes,
     progresso,
     noConteiner: Boolean(ctx.isolamento?.ativo),
     ...criarExecutoresIndependentes(d, ctx, tempoLimiteMs, adaptadorDoProjeto),
   });
+}
+
+/**
+ * O que o motor mediu sobre os testes, para conferir a alegação "testes-passam": só o que ele executou de fato.
+ * Qualquer coisa que não seja um resultado conclusivo (tempo limite, ferramenta ausente, zero testes) é "nao-verificavel".
+ */
+function resumoDosTestes(execucao) {
+  if (!execucao) return { situacao: 'nao-verificavel', detalhe: 'os testes não foram executados (sem comando de teste)' };
+  if (execucao.bloqueioDeIsolamento) return { situacao: 'nao-verificavel', detalhe: 'o isolamento pedido não estava disponível' };
+  if (execucao.tempoEsgotado) return { situacao: 'nao-verificavel', detalhe: 'o tempo limite dos testes estourou' };
+  if (execucao.naoExecutavel || execucao.erroDeExecucao) return { situacao: 'nao-verificavel', detalhe: 'o comando de teste não pôde ser executado' };
+  if (execucao.codigo === 0) {
+    if (execucao.testesExecutados === 0) return { situacao: 'nao-verificavel', detalhe: 'o comando terminou com sucesso mas informou zero testes executados' };
+    return { situacao: 'passou', detalhe: `código de saída 0, ${execucao.testesExecutados ?? 'número de testes não informado'} teste(s), execução ${execucao.id ?? '?'}` };
+  }
+  if (execucao.ferramentaAusente || execucao.falhaDeAmbiente) return { situacao: 'nao-verificavel', detalhe: 'a execução falhou por ambiente (ferramenta ou dependência ausente), não por comportamento' };
+  return { situacao: 'falhou', detalhe: `código de saída ${execucao.codigo}, execução ${execucao.id ?? '?'}` };
+}
+
+function resumoDosTestesPorUnidade(resultados) {
+  const executadas = resultados.filter((u) => u.executar);
+  const resumos = executadas.map((u) => ({ u, r: resumoDosTestes(u.execucao) }));
+  const falhou = resumos.find((x) => x.r.situacao === 'falhou');
+  if (falhou) return { situacao: 'falhou', detalhe: `unidade ${falhou.u.caminho}: ${falhou.r.detalhe}` };
+  if (resumos.length > 0 && resumos.every((x) => x.r.situacao === 'passou')) return { situacao: 'passou', detalhe: `todas as ${resumos.length} unidade(s) com código passaram` };
+  const pendente = resumos.find((x) => x.r.situacao !== 'passou');
+  return { situacao: 'nao-verificavel', detalhe: pendente ? `unidade ${pendente.u.caminho}: ${pendente.r.detalhe}` : 'nenhuma unidade com código foi executada' };
+}
+
+/**
+ * De onde vêm as alegações desta verificação: --alegacao (vence), a saída do agente do ciclo ou o arquivo padrão na raiz.
+ * Devolve null se não há nenhuma.
+ */
+function prepararAlegacoes(v, dir, doAgente) {
+  if (v.alegacao !== undefined) {
+    const r = lerArquivoDeAlegacoes(path.resolve(v.alegacao));
+    if (!r.existe) throw new ErroDeUso(`O arquivo de alegações "${v.alegacao}" não existe.`);
+    return { origem: 'passado com --alegacao', arquivo: v.alegacao, ...r };
+  }
+  if (doAgente) return { origem: 'saída do agente (última linha JSON com "alegacoes")', arquivo: null, ...doAgente };
+  const r = lerArquivoDeAlegacoes(path.join(dir, ARQUIVO_PADRAO_DE_ALEGACAO));
+  if (!r.existe) return null;
+  return { origem: `arquivo padrão ${ARQUIVO_PADRAO_DE_ALEGACAO} na raiz do projeto`, arquivo: ARQUIVO_PADRAO_DE_ALEGACAO, ...r };
 }
 
 function anexarSuspeitasDaBase(ctx) {
@@ -637,9 +699,10 @@ async function rodar(comando, v, dir, saida, d, io, extra = {}) {
   const limite = v.mutantes !== undefined ? lerNumero(v.mutantes, 'mutantes', PADROES.mutantes, { inteiro: true }) : (doArquivo.mutantes ?? PADROES.mutantes);
   const provaDesligada = Boolean(v['sem-prova']);
   if (v['projeto-inteiro'] && comando !== 'verificar') throw new ErroDeUso('A opção --projeto-inteiro só vale no comando "verificar".');
-  for (const nome of ['gerador', 'consultar-registro']) {
+  for (const nome of ['gerador', 'consultar-registro', 'carregar-dependencias', 'alegacao']) {
     if (v[nome] !== undefined && comando !== 'verificar') throw new ErroDeUso(`A opção --${nome} só vale no comando "verificar".`);
   }
+  if (v.alegacao !== undefined && v.alegacao.trim() === '') throw new ErroDeUso('A opção --alegacao precisa do caminho de um arquivo JSON.');
   if (v.gerador !== undefined && v.gerador.trim() === '') throw new ErroDeUso('A opção --gerador precisa de um comando entre aspas, por exemplo --gerador "node meu-gerador.js".');
   const criterios = comando === 'verificar' ? (doArquivo.criterios ?? []) : [];
   let base = v.base;
@@ -714,6 +777,8 @@ async function rodar(comando, v, dir, saida, d, io, extra = {}) {
       projetoInteiro: Boolean(v['projeto-inteiro']),
       gerador: v.gerador ?? null,
       consultarRegistro: Boolean(v['consultar-registro']),
+      carregarDependencias: Boolean(v['carregar-dependencias']),
+      alegacao: v.alegacao ?? null,
       herdarAmbiente: ambiente.herdar,
       ...(executa ? { isolamento: modoDeIsolamento, motorDeConteiner: v['motor-de-conteiner'] ?? null, imagem: imagemInformada } : {}),
     },
@@ -845,6 +910,9 @@ async function rodar(comando, v, dir, saida, d, io, extra = {}) {
         criterios,
         gerador: v.gerador ?? null,
         consultarRegistro: Boolean(v['consultar-registro']),
+        carregarDependencias: Boolean(v['carregar-dependencias']),
+        alegacoes: prepararAlegacoes(v, dir, extra.alegacoes),
+        testes: resumoDosTestesPorUnidade(feito.resultados),
         tempoLimiteMs,
         progresso,
       });
@@ -949,6 +1017,9 @@ async function rodar(comando, v, dir, saida, d, io, extra = {}) {
       criterios,
       gerador: v.gerador ?? null,
       consultarRegistro: Boolean(v['consultar-registro']),
+      carregarDependencias: Boolean(v['carregar-dependencias']),
+      alegacoes: prepararAlegacoes(v, dir, extra.alegacoes),
+      testes: resumoDosTestes(execucao),
       tempoLimiteMs,
       progresso,
     });
@@ -1232,10 +1303,12 @@ async function ciclo(v, dir, saida, d, io) {
   const progresso = io.stderr.isTTY && !v.json ? (t) => io.stderr.write(`${t}\n`) : () => {};
   let anterior = null;
   let ultimo = null;
+  let alegacoesDoAgente = null;
   for (let n = 0; n <= maximo; n += 1) {
     let parada = null;
     progresso(n === 0 ? 'Ciclo: verificação inicial' : `Ciclo: verificando depois da chamada ${n} do agente`);
     ultimo = await rodar('verificar', n === 0 ? { ...v } : { ...v, base: baseFixa }, dir, saida, d, io, {
+      alegacoes: alegacoesDoAgente,
       aoMontar: (j) => {
         parada = avaliarParada({ json: j, numero: n, maximo, anterior, agente: estado.agentes.at(-1) ?? null });
         aplicarAoRelatorio(j, estado, parada);
@@ -1257,6 +1330,7 @@ async function ciclo(v, dir, saida, d, io) {
       entrada: entradaDoAgente(ultimo.json),
     });
     const depois = instantaneoDaArvore(dir);
+    alegacoesDoAgente = alegacoesNaSaidaDoAgente(r.saida);
     const nome = `agente-${n + 1}.txt`;
     fs.writeFileSync(path.join(pasta, nome), r.saida, 'utf8');
     estado.agentes.push({
