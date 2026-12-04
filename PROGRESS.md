@@ -1,5 +1,15 @@
 # Progresso
 
+## 2026-12-03: preparação da versão 0.1.0 para o npm
+
+Decisão do mantenedor: preparar a 0.1.0. A publicação (`npm publish`, com 2FA) é passo dele e não foi feita; o pacote **não está no npm**.
+
+- `package.json`: sem `"private": true` e com `version` `0.1.0`. A CLI lê a versão só do `package.json` (`motor/src/cli.js`), então `--versao`, a ajuda, o relatório e o MCP mostram 0.1.0.
+- `CHANGELOG.md`: o conteúdo de "Não lançado" virou `0.1.0 - 2026-12-03`, com a seção "Não lançado" vazia no topo.
+- `motor/testes/pacote.test.js`: o teste que exigia `private: true` passou a exigir ausência de qualquer tipo de dependência, `files` exato sem testes, exemplos e documentação, `bin` correto e existente. Novo teste: a versão do `package.json` é a do CHANGELOG mais recente e a CLI mostra a mesma.
+- Documentação (`docs/publicar-no-npm.md`, `motor/README.md`, `README.md`, `ROADMAP.md`, `docs/produto.md`) ajustada: falta só o `npm publish`; até lá o uso é por `npx --yes github:Efer-Eder/contraprova`. O item de publicação do ROADMAP segue `[ ]`.
+- Não verificado: a publicação em si e o comportamento do pacote já no registro.
+
 ## 2026-12-03: nomes importados, alegações do agente e contratos para o gerador
 
 ### O que mudou

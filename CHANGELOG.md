@@ -8,6 +8,8 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 ### Adicionado
 
 - Nomes importados contra o pacote instalado (R7), em `motor/src/exportados.js`: lê `exports`, `main`, `module`, `types` e `@types` e o `.d.ts` ao lado, sem executar nada. Nome que o pacote não exporta é suspeita (`nome-inexistente-no-pacote`); o que não se decide (`export =`, `export *` de outro pacote, bundle) é uma observação agregada (`nomes-importados-nao-verificados`). Opção `--carregar-dependencias` (executa o código dos pacotes, no máximo 20, no executor do motor) para Node.js e Python; falha de carga é só observação.
@@ -15,7 +17,7 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 - Contratos declarados para o gerador (R14), em `motor/src/contratos.js`: tipos, JSDoc, type hints, docstrings e assinaturas Go, com `arquivo:linha`, nunca o corpo das funções, marcados como "contrato declarado" ou "hipótese".
 - A política de decisão passa para a versão 6.
 - GitHub Action consultiva (`action.yml`, composta, sem dependências): entradas `diretorio`, `comando`, `base`, `isolamento`, `mutantes` e `falhar-em`; saídas `decisao` e `relatorio`; resumo no `$GITHUB_STEP_SUMMARY` e `.contraprova/` como artifact. Workflow de teste `.github/workflows/contraprova.yml` (exemplo correto aprovado e teste fraco inconclusivo). Nível consultivo na esteira, não o protegido: o check só impede o merge se o dono do repositório o tornar obrigatório. Não foi possível executar a action localmente.
-- Pacote pronto para o npm, sem publicar: `repository`, `homepage`, `bugs`, `keywords` e `author` no `package.json` (`private: true` mantido e versão em `0.0.1`), `motor/testes/pacote.test.js` (lista de arquivos do tarball e instalação offline) e `docs/publicar-no-npm.md`.
+- Pacote pronto para o npm, sem publicar: `repository`, `homepage`, `bugs`, `keywords` e `author` no `package.json` (na época com `private: true` e versão `0.0.1`; os dois mudaram na 0.1.0, veja "Alterado"), `motor/testes/pacote.test.js` (lista de arquivos do tarball e instalação offline) e `docs/publicar-no-npm.md`.
 - Auditoria de mocks nos testes (R12), em `motor/src/mocks.js`, para Node.js, Python e Go, por leitura de texto. Só vira suspeita (e deixa a decisão inconclusiva) o teste que substitui um módulo do próprio projeto e confere a resposta desse mesmo módulo. São observações: mock da camada de integração sem teste de integração que a use sem mock, valor do mock igual ao esperado (mock tautológico) e defeito sobrevivente em arquivo coberto por mock. Mock de rede, relógio, banco, IA e sistema de arquivos e mock parcial não são suspeita. Exemplos `mock-do-proprio-modulo` e `mock-legitimo` (este não deve ganhar achado). O motor não sabe o que o mock devolve em tempo de execução.
 - Comando `ciclo --agente "<comando>"` (`--max-ciclos`, padrão 3 e máximo 10, e `--tempo-limite-agente`): verifica, chama o agente com o relatório (stdin e `CONTRAPROVA_RELATORIO`), verifica de novo. Para por aprovação, falta de progresso (mesmos motivos duas vezes), limite de ciclos, tempo do agente ou enfraquecimento da verificação em relação à base fixada no início (decisão inconclusiva com o motivo, nunca aprovada). Cada ciclo entra no relatório e no histórico. O agente roda com ambiente filtrado e sem isolamento. Testado com agentes falsos em Node.js (corrige, apaga uma asserção, não muda nada, laço infinito).
 - Servidor MCP local `contraprova mcp` por stdio (JSON-RPC 2.0, especificação 2025-11-25) com `investigar`, `verificar` e `relatorio`. Não grava nada fora de `.contraprova`, não recebe comando nem caminho e não tem ferramenta para aceitar a linha de base nem para `iniciar --forcar`. Testado por troca real de mensagens por stdio; a revisão 2026-07-28 da especificação não está implementada.
@@ -79,6 +81,7 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 
 ### Alterado
 
+- Preparação da versão 0.1.0 para o npm: `package.json` sem `"private": true` e com `version` `0.1.0` (a CLI lê a versão só do `package.json`), e `motor/testes/pacote.test.js` passa a exigir o que vale agora (sem dependências, versão igual à do CHANGELOG mais recente, `files` sem testes, exemplos e documentação, `bin` correto). O pacote ainda não está publicado: publicar é passo do mantenedor.
 - A mensagem do `iniciar` para ecossistema não reconhecido passa a listar os adaptadores existentes (Node.js, Python e Go) e a citar o que foi reconhecido só pelo nome.
 - Roadmap reordenado: a integridade da decisão (regra de aprovação) e a segurança básica da execução passam à frente de novas funcionalidades, seguidas da arquitetura de adaptadores por ecossistema. O endurecimento da decisão entrou no PR 10.
 - Documentação consolidada em torno de `docs/produto.md`: `README.md`, `README.en.md`, `ROADMAP.md` (agora por entregas da CLI), `PROGRESS.md` e o mapa de `docs/README.md` reescritos, e a especificação ajustada para deixar de falar em fase de especificação e em RFC obrigatória.
@@ -88,3 +91,4 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 - ADR 0005 marcado como substituído pelo ADR 0009.
 
 [Unreleased]: https://github.com/Efer-Eder/contraprova/commits/main
+[0.1.0]: https://github.com/Efer-Eder/contraprova/commits/main

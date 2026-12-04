@@ -6,16 +6,16 @@ Passo a passo do mantenedor. Publicar é decisão e ação do mantenedor, com a 
 
 O `package.json` já tem `name`, `version`, `description`, `keywords`, `homepage`, `bugs`, `repository`, `license`, `author`, `engines` (Node.js 22 ou mais novo), `bin` e `files`. O pacote não tem nenhuma dependência. O `files` leva só `motor/bin`, `motor/src` e `skills`; o npm inclui sozinho o `package.json`, o `LICENSE` e os `README`. Testes, exemplos, documentação interna, workflows e `site/` ficam de fora.
 
-A **única mudança necessária no `package.json` para publicar é remover `"private": true`**. Enquanto ele estiver lá, o `npm publish` recusa. A versão continua `0.0.1`. Se o primeiro lançamento for `0.1.0`, mude `version`, mova a seção "Não lançado" do `CHANGELOG.md` para `0.1.0 - AAAA-MM-DD` e crie a tag no mesmo PR. Isso é decisão do mantenedor e ainda não foi tomada.
+A preparação da versão **0.1.0** está feita (decisão do mantenedor de 2026-12-03): o `"private": true` saiu, a `version` é `0.1.0` e a seção "Não lançado" do `CHANGELOG.md` virou `0.1.0 - 2026-12-03`. O que falta é só o `npm publish`, passo do mantenedor, e conferir o resultado depois. O pacote **ainda não está no npm**: até a publicação, o uso continua sendo `npx --yes github:Efer-Eder/contraprova`. Os links de comparação no fim do `CHANGELOG.md` apontam para `commits/main` porque a tag `v0.1.0` ainda não existe; troque-os quando criá-la.
 
 O teste `motor/testes/pacote.test.js` confere a lista de arquivos de `npm pack`, instala o tarball numa pasta limpa, sem rede, e roda `--versao` e `verificar` no exemplo correto.
 
 ## Antes de publicar
 
 1. Confirme que a `main` está verde e que você está nela, atualizada (`git switch main && git pull`).
-2. Decida a versão e atualize o `CHANGELOG.md` (veja acima).
+2. Confirme que a versão do `package.json` é a do `CHANGELOG.md` mais recente (o teste `pacote.test.js` confere).
 3. Rode `npm test` e `npm pack --dry-run`. Leia a lista de arquivos: ela não pode conter segredos, testes, exemplos, `.contraprova/`, nem caminho de máquina.
-4. Gere o tarball (`npm pack`), instale-o numa pasta temporária (`npm install ./contraprova-<versão>.tgz`) e rode `npx contraprova --versao` e `npx contraprova verificar` num projeto de teste. Apague o tarball depois.
+4. Gere o tarball (`npm pack`), instale-o numa pasta temporária (`npm install ./contraprova-0.1.0.tgz`) e rode `npx contraprova --versao` e `npx contraprova verificar` num projeto de teste. Apague o tarball depois.
 5. Confira o nome no registro (`npm view contraprova`) e, se quiser, em bases de marcas: a busca em bases de marcas e domínios está pendente (veja o `PROGRESS.md`).
 
 ## Conta e autenticação em duas etapas
@@ -24,7 +24,7 @@ A publicação exige 2FA na conta ou um token granular com a opção de dispensa
 
 ## Publicação manual
 
-Depois de remover o `private`, na `main`, na pasta do repositório:
+Na `main`, depois de mesclada a preparação da 0.1.0, na pasta do repositório:
 
 ```sh
 npm login
