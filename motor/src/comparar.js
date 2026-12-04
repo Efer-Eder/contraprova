@@ -212,6 +212,7 @@ export function compararComBase(dir, base) {
   const arquivosDaAlteracao = [...new Set(dosArquivos)].filter((rel) => !ehArquivoDoContraprova(rel)).sort();
   const linhasAlteradas = {};
   for (const rel of arquivosDaAlteracao) if (linhas?.mapa[rel]) linhasAlteradas[rel] = linhas.mapa[rel];
+  const arquivosAdicionados = [...new Set([...mudancas.filter((m) => m.status === 'A').map((m) => m.novo), ...(linhas?.naoRastreados ?? [])])].filter((rel) => !ehArquivoDoContraprova(rel)).sort();
   return {
     ok: true,
     base,
@@ -221,6 +222,8 @@ export function compararComBase(dir, base) {
     // Caminhos (relativos ao projeto) que existem na árvore de trabalho e mudaram em relação à base, incluindo os novos ainda
     // não rastreados; a prova usa para escolher onde introduzir defeitos. Os arquivos que o próprio Contraprova grava não entram.
     arquivosDaAlteracao,
+    // Os que não existiam na base (adicionados ou novos ainda não rastreados): é o que permite conferir "criei este arquivo".
+    arquivosAdicionados,
     // Linhas adicionadas ou modificadas de cada um: { caminho: [[ini, fim], ...] } ou "todas" (arquivo novo não rastreado).
     // Arquivo sem entrada: o git não informou linha nenhuma dele. null: não foi possível ler as linhas.
     linhasAlteradas: linhas ? linhasAlteradas : null,

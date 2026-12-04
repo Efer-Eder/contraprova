@@ -178,6 +178,33 @@ function secaoDeIndependentes(ind) {
     const classes = Object.entries(ind.mocks.porClasse).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`).join(', ');
     L.push('### Mocks nos testes', '', `Natureza: ${ind.mocks.natureza}`, '', `Substituições achadas: ${ind.mocks.mocks} em ${ind.mocks.arquivosComMock} de ${ind.mocks.arquivosDeTeste} arquivo(s) de teste${classes ? ` (por classe: ${classes})` : ''}. Mock é prática legítima: só a combinação descrita nos limites vira suspeita.`, '');
   }
+  const nm = ind.dependencias.nomesImportados;
+  if (nm?.node || nm?.python) {
+    L.push('### Nomes importados contra o pacote instalado', '');
+    if (nm.node) L.push(`Node.js: ${nm.node.importacoesLidas} importação(ões) com nomes lidas, ${nm.node.nomesConferidos} nome(s) conferido(s) (${nm.node.nomesExistentes} existe(m), ${nm.node.nomesInexistentes} inexistente(s), ${nm.node.nomesIndecididos} sem como decidir lendo o disco).`);
+    if (nm.carregarDependencias) {
+      L.push(`Carregamento (--carregar-dependencias, executa código das dependências): Node.js ${nm.node?.carregados ?? 0} carregado(s) e ${nm.node?.naoCarregados ?? 0} sem sucesso${nm.python ? `; Python ${nm.python.carregados} importado(s) e ${nm.python.naoCarregados} sem sucesso` : ''}.`);
+    } else {
+      L.push('Sem --carregar-dependencias o motor só lê arquivos do pacote (tipos e JavaScript) e não executa nada; nomes que não dá para decidir assim ficam como observação, e em Python não há conferência de nomes.');
+    }
+    L.push('');
+  }
+  const alg = ind.alegacoes;
+  if (alg) {
+    L.push('### Alegações do agente conferidas', '', `**${alg.aviso}**`, '');
+    L.push(`Origem: ${alg.origem}${alg.arquivo ? ` (\`${alg.arquivo}\`)` : ''}. ${alg.total} alegação(ões): ${alg.confirmadas} confirmada(s), ${alg.contrariadas} contrariada(s), ${alg.naoVerificaveis} não verificável(is).`, '');
+    if (alg.erro) L.push(`**Erro:** ${alg.erro}.`, '');
+    for (const i of alg.ignoradas ?? []) L.push(`- Ignorada: ${i}.`);
+    if (alg.resultados.length > 0) {
+      L.push('| # | Alegação | Resultado | Evidência |', '|---|---|---|---|');
+      const rot = { confirmada: 'confirmada', contrariada: 'CONTRARIADA', 'nao-verificavel': 'não verificável' };
+      for (const r of alg.resultados) {
+        const eco = Object.entries(r.alegacao).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ').replace(/\|/g, '/').replace(/`/g, "'");
+        L.push(`| ${r.indice} | \`${eco}\` | ${rot[r.situacao]}${r.bloqueia ? ' (bloqueia)' : ''} | ${r.evidencia.map((e) => String(e).replace(/\s+/g, ' ').replace(/[|`]/g, "'")).join('; ').slice(0, 400)}${r.execucao ? ` (execução ${r.execucao})` : ''} |`);
+      }
+    }
+    L.push('');
+  }
   if (ind.dependencias.go.length > 0) {
     L.push('### Go', '', '| Módulo | Ferramenta | Código de saída | Resultado |', '|---|---|---|---|');
     for (const g of ind.dependencias.go) L.push(`| \`${g.modulo}\` | \`${g.comando}\` | ${g.codigoDeSaida ?? '-'} | ${g.situacao} |`);
@@ -208,7 +235,7 @@ function secaoDeIndependentes(ind) {
   if (g) {
     L.push('### Testes gerados por IA (hipótese, não evidência)', '', `**${g.aviso}**`, '');
     L.push(`- Comando do gerador: \`${g.comando}\`.`, `- Resultado: ${g.situacao}. ${g.motivo}.`);
-    if (g.entrada) L.push(`- Entrada enviada por stdin (${g.entrada.bytes} bytes): ${g.entrada.criterios} critério(s), ${g.entrada.documentos.length} documento(s) (${g.entrada.documentos.join(', ') || 'nenhum'}), assinaturas públicas de ${g.entrada.arquivosComAssinaturas} arquivo(s). O corpo das funções não é enviado.`);
+    if (g.entrada) L.push(`- Entrada enviada por stdin (${g.entrada.bytes} bytes): ${g.entrada.criterios} critério(s), ${g.entrada.documentos.length} documento(s) (${g.entrada.documentos.join(', ') || 'nenhum'}), assinaturas públicas de ${g.entrada.arquivosComAssinaturas} arquivo(s) e ${g.entrada.contratos ?? 0} contrato(s) declarado(s) (tipos, JSDoc, type hints, docstrings) de ${g.entrada.arquivosComContratos ?? 0} arquivo(s). O corpo das funções não é enviado.`);
     if (g.arquivos.length > 0) L.push(`- Arquivos recebidos: ${g.arquivos.map((a) => `\`${a}\``).join(', ')}.`);
     if (g.rejeitados.length > 0) L.push(`- Rejeitados: ${g.rejeitados.join('; ')}.`);
     if (g.comandoDosTestes) L.push(`- Comando que rodou os testes gerados, numa cópia do projeto: \`${g.comandoDosTestes}\`.`);
@@ -512,7 +539,7 @@ export function montarMarkdown(r) {
     fazer.push('Revise cada suspeita de enfraquecimento de testes: algumas podem ser mudanças legítimas, e quem decide é uma pessoa.');
   }
   if (r.independentes?.suspeitas > 0) {
-    fazer.push('Revise cada suspeita das verificações independentes: dependência importada e não declarada, import para arquivo inexistente, implementação simulada sem prova e dado fixado podem ser trabalho que só parece pronto.');
+    fazer.push('Revise cada suspeita das verificações independentes: dependência importada e não declarada, import para arquivo inexistente, nome importado que o pacote não exporta, alegação contrariada, implementação simulada sem prova e dado fixado podem ser trabalho que só parece pronto.');
   }
   if (r.independentes?.criterios.resultados.some((x) => x.situacao === 'falhou')) {
     fazer.push('Um critério de aceitação executável falhou: o comportamento exigido pela especificação não foi entregue. Corrija o código; não afrouxe o critério.');

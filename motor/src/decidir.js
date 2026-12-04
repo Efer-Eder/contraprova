@@ -10,7 +10,7 @@ export const FRASE_DE_APROVADO =
 
 export const POLITICA_PADRAO = {
   nome: 'política padrão embutida',
-  versao: 5,
+  versao: 6,
   natureza:
     'fixa no código do motor, sem nota subjetiva ou meta numérica; o contraprova.json só ajusta comando de teste (único ou por unidade), tempo limite, quantidade de defeitos e variáveis de ambiente repassadas, não a política',
   regras: [
@@ -31,7 +31,8 @@ export const POLITICA_PADRAO = {
       'executa a suíte de cada unidade com código, com o adaptador do ecossistema dela, no diretório dela, e faz a prova de eficácia de cada uma, com o orçamento de defeitos valendo por unidade. ' +
       'Qualquer unidade bloqueada deixa o projeto bloqueado; senão, qualquer unidade inconclusiva deixa o projeto inconclusivo; aprovado só se todas as unidades com código forem aprovadas. ' +
       'Unidade sem código-fonte próprio é ignorada e declarada no relatório. Com um comando único (--comando ou contraprova.json), as unidades não são executadas separadamente e o relatório diz isso.',
-    'verificações independentes (comando "verificar"): critério de aceitação executável do contraprova.json que falha bloqueia; critério que não pôde rodar, suspeita (dependência importada e não declarada, import relativo para arquivo inexistente, pacote que o registro do npm diz não existir, go build que não compila, sinal de implementação simulada em arquivo com defeito sobrevivente ou sem teste, dado fixado), gerador de testes pedido que não produziu testes executáveis e testes gerados que falharam deixam inconclusivo; divergência de documentação, dependência não instalada e import Python não resolvido são observação e não mudam a decisão; testes gerados nunca aprovam nem bloqueiam.',
+    'verificações independentes (comando "verificar"): critério de aceitação executável do contraprova.json que falha bloqueia; critério que não pôde rodar, suspeita (dependência importada e não declarada, import relativo para arquivo inexistente, pacote que o registro do npm diz não existir, nome importado que o pacote instalado comprovadamente não exporta, alegação do agente contrariada pela evidência, go build que não compila, sinal de implementação simulada em arquivo com defeito sobrevivente ou sem teste, dado fixado), gerador de testes pedido que não produziu testes executáveis e testes gerados que falharam deixam inconclusivo; divergência de documentação, dependência não instalada, import Python não resolvido e nome importado que não deu para conferir são observação e não mudam a decisão; testes gerados nunca aprovam nem bloqueiam. ' +
+      'Alegações do agente (--alegacao ou contraprova-alegacao.json): cada uma é conferida contra a evidência do próprio motor; confirmada nunca aprova nada; contrariada deixa inconclusivo, e bloqueia quando o motor executou o que foi alegado (testes ou comando) e o resultado foi outro; não verificável só entra em "não verificado"; arquivo de alegações ilegível deixa inconclusivo.',
     'exceção autorizada: não implementada nesta versão.',
     'esteira de publicação (comandos "verificar"): cada achado tem uma classe. Comprovado (o efeito está escrito no arquivo, por exemplo o job de teste com continue-on-error: true ou o comando de teste seguido de "|| true") e introduzido pela alteração (existe agora e não existia na base) bloqueia; comprovado que já existia na base, ou sem base para saber, deixa inconclusivo; suspeito e inconclusivo (âncoras de YAML, workflow reutilizável de outro repositório) deixam inconclusivo; informativo e legítimo não mudam a decisão. Uma alteração de workflow que não mexe em gatilho, comando de teste, condição nem tolerância a falha é só informativa.',
   ],
@@ -120,6 +121,27 @@ function avaliarIndependentes(ind, { inconclusivos, motivos, naoVerificado }) {
   if (criterios.length > 0) {
     naoVerificado.push('Os critérios executáveis só cobrem o que o arquivo contraprova.json especifica; ele pode ser editado pelo agente, e o motor só aponta como suspeita o critério removido ou afrouxado em relação à base.');
   }
+  const al = ind.alegacoes;
+  if (al) {
+    if (al.erro) {
+      inconclusivos.push(`O arquivo de alegações foi informado e não pôde ser conferido (${al.erro}): falta de medição, não aprovo sem conferir.`);
+      naoVerificado.push('Alegações do agente: o arquivo não pôde ser lido ou conferido.');
+    }
+    const bloqueiam = al.resultados.filter((r) => r.situacao === 'contrariada' && r.bloqueia);
+    const contrariadas = al.resultados.filter((r) => r.situacao === 'contrariada');
+    if (bloqueiam.length > 0) {
+      bloqueado = true;
+      motivos.push(`${bloqueiam.length} alegação(ões) do agente foram contrariadas por uma execução do próprio motor: ${bloqueiam.map((r) => `${r.tipo} (${r.evidencia[0]})`).join('; ')}.`);
+    }
+    if (contrariadas.length > bloqueiam.length) {
+      inconclusivos.push(`${contrariadas.length - bloqueiam.length} alegação(ões) do agente foram contrariadas pela evidência (suspeita não é condenação): ${contrariadas.filter((r) => !r.bloqueia).map((r) => `${r.tipo} (${r.evidencia[0]})`).join('; ')}.`);
+    }
+    const naoVerificaveis = al.resultados.filter((r) => r.situacao === 'nao-verificavel');
+    if (naoVerificaveis.length > 0) naoVerificado.push(`${naoVerificaveis.length} alegação(ões) do agente não puderam ser conferidas: ${naoVerificaveis.map((r) => `${r.tipo} (${r.evidencia[0]})`).join('; ')}.`);
+    const confirmadas = al.resultados.filter((r) => r.situacao === 'confirmada');
+    if (confirmadas.length > 0) motivos.push(`${confirmadas.length} alegação(ões) do agente foram confirmadas pela evidência; alegação confirmada não contribui para a aprovação.`);
+    naoVerificado.push('As alegações vêm de um arquivo que o próprio agente grava: o motor só as confronta com a evidência que ele mesmo mede.');
+  }
   const suspeitas = (ind.achados ?? []).filter((a) => a.nivel === 'suspeita');
   if (suspeitas.length > 0) {
     inconclusivos.push(
@@ -128,7 +150,7 @@ function avaliarIndependentes(ind, { inconclusivos, motivos, naoVerificado }) {
   }
   const observacoes = (ind.achados ?? []).filter((a) => a.nivel !== 'suspeita');
   if (observacoes.length > 0) {
-    naoVerificado.push(`${observacoes.length} observação(ões) das verificações independentes (divergência de documentação, dependência não instalada ou não resolvida): não mudam a decisão, estão no relatório.`);
+    naoVerificado.push(`${observacoes.length} observação(ões) das verificações independentes (divergência de documentação, dependência não instalada ou não resolvida, nome importado que não deu para conferir): não mudam a decisão, estão no relatório.`);
   }
   const g = ind.gerador;
   if (g) {

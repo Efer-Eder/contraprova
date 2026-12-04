@@ -74,6 +74,8 @@ O que isso protege e o que não protege: a comparação com a linha de base func
 5. **Limite de tentativas: 3 ciclos de correção.** Se a decisão não for `aprovado` depois disso, pare. Não insista nem contorne. Explique à pessoa, em linguagem simples, o que foi tentado, o que ainda falta e o que depende dela.
 6. Se o mesmo motivo se repetir sem progresso em dois ciclos seguidos, pare antes do limite.
 
+Se quiser que o Contraprova confira o que você afirma ter feito, grave um `contraprova-alegacao.json` na raiz (ou imprima uma linha de stdout com o mesmo JSON, no `ciclo`), no formato `{ "alegacoes": [ { "tipo": "testes-passam" }, { "tipo": "teste-criado", "arquivo": "test/x.test.js" }, { "tipo": "arquivo-alterado", "arquivo": "src/a.js" }, { "tipo": "comando-funciona", "comando": "npm run build", "codigo": 0 }, { "tipo": "sem-placeholder", "arquivo": "src/a.js" } ] }`. Só declare o que de fato fez. O motor confere cada item e uma alegação contrariada pesa contra você. Alegação confirmada não aprova nada.
+
 Se a pessoa rodar `ciclo`, é o Contraprova que chama você: o relatório chega por stdin e em `CONTRAPROVA_RELATORIO`. Corrija só o código, não rode `ciclo` de dentro dele e não mexa em testes, no `contraprova.json` nem em `.contraprova/`. Se estiver conectado ao servidor MCP (`contraprova mcp`), use `verificar` e `relatorio` como faria na linha de comando: o resultado vale o mesmo e não existe ferramenta para aceitar a linha de base.
 
 ## Como ler o resultado

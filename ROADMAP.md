@@ -66,12 +66,12 @@ Filtrar o ambiente e omitir `.env` reduz o risco, não o elimina. Sem `--isolame
 - [x] Gancho `--gerador "<comando>"` para testes gerados por um comando escolhido por quem usa, a partir dos critérios, da documentação e das assinaturas públicas, rodando numa cópia, sempre como hipótese: nunca aprova e nunca bloqueia, e gerador que falha ou não devolve nada deixa inconclusivo.
 - [x] O gerador não lê o corpo da implementação como fonte do comportamento esperado: só nomes públicos e parâmetros são enviados.
 - [x] IA opcional, sem fornecedor obrigatório, nunca como base única de aprovação.
-- [ ] Em projetos legados sem critérios, gerar a partir de contratos, tipos, invariantes e comportamento observável. Hoje o gerador só recebe critérios, documentação em Markdown e assinaturas; nada disso é inferido pelo motor.
+- [ ] Em projetos legados sem critérios, gerar a partir de contratos, tipos, invariantes e comportamento observável. O gerador agora recebe também os contratos declarados no código (R14, sem corpo de função), mas invariantes e comportamento observável não são inferidos pelo motor.
 - [x] Checagem de imports e dependências pela toolchain e pelo registro de pacotes (R6, R7): pacote importado e não declarado, import relativo inexistente, `go build` e `go vet`, consulta ao registro do npm com `--consultar-registro` e biblioteca padrão do Python pelo próprio Python.
-- [ ] Checagem de método, função e parâmetro de pacote que não existem (R7). Não existe: só o pacote e o import são conferidos.
+- [x] Checagem de nome importado que o pacote instalado não exporta (R7), por leitura de `exports`, `main`, `types` e `@types` e, com `--carregar-dependencias`, pelo carregamento real. Não decidível vira só observação. Fica de fora a checagem de parâmetros, de chamada de método sobre valor retornado e de comportamento.
 - [x] Documentação contra implementação (R8), primeira versão: script de npm, arquivo em `node` ou `python` e link relativo citados no README da raiz. Divergência é observação e não muda a decisão.
 - [x] Sinal de implementação simulada cruzado com defeito sobrevivente e com a falta de teste que carregue o arquivo, e dado fixado no caso simples (R5).
-- [ ] Cruzar também com a alegação do agente (o que ele diz que implementou). O motor não lê alegações.
+- [x] Cruzar com a alegação do agente (R5): JSON de alegações (`--alegacao`, `contraprova-alegacao.json` ou linha na saída do agente no `ciclo`) conferido contra testes, arquivos e comandos executados. Texto livre não é interpretado e alegação confirmada nunca aprova.
 
 ## Depois
 

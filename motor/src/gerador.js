@@ -1,12 +1,13 @@
 // Gerador opcional de testes por IA, sem fornecedor obrigatório (--gerador "<comando>").
 // O motor entrega ao comando, por stdin, um JSON com os critérios de aceitação, a documentação e as assinaturas
-// públicas (nomes exportados e parâmetros), NUNCA o corpo das funções. O comando escreve testes numa pasta
+// públicas (nomes exportados e parâmetros) e os contratos declarados (tipos, JSDoc, type hints, docstrings; ver contratos.js), NUNCA o corpo das funções. O comando escreve testes numa pasta
 // (DIRETORIO_DOS_GERADOS) do diretório em que roda. Os testes rodam numa cópia do projeto e ficam no relatório
 // como hipótese, separada de evidência: nunca são base de aprovação e nunca bloqueiam.
 import fs from 'node:fs';
 import path from 'node:path';
 import { lerTexto, ehDirIgnorado } from './util.js';
 import { adaptadorDoArquivo, mascarar } from './ecossistemas/index.js';
+export { coletarContratos } from './contratos.js';
 
 export const DIRETORIO_DOS_GERADOS = 'contraprova_gerados';
 export const LIMITES_DO_GERADOR = { arquivos: 50, bytesPorArquivo: 256 * 1024, bytesNoTotal: 1024 * 1024 };
@@ -149,15 +150,16 @@ export function coletarDocumentacao(dir) {
 }
 
 /** O JSON que o gerador recebe por stdin. Nunca inclui corpo de função: só critérios, documentação e assinaturas. */
-export function montarEntradaDoGerador({ criterios, documentacao, assinaturas }) {
+export function montarEntradaDoGerador({ criterios, documentacao, assinaturas, contratos = [] }) {
   return JSON.stringify(
     {
       versao: 1,
-      instrucoes: `Escreva testes que verifiquem os critérios e a documentação, a partir da especificação e não do que o código faz hoje. Grave os arquivos na pasta "${DIRETORIO_DOS_GERADOS}/" do diretório atual (ela vira uma pasta de primeiro nível do projeto, então "../src/x" funciona). O código-fonte não é enviado: só os nomes públicos.`,
+      instrucoes: `Escreva testes que verifiquem os critérios e a documentação, a partir da especificação e não do que o código faz hoje. Grave os arquivos na pasta "${DIRETORIO_DOS_GERADOS}/" do diretório atual (ela vira uma pasta de primeiro nível do projeto, então "../src/x" funciona). O código-fonte não é enviado, nunca o corpo das funções: só os nomes públicos (assinaturas) e os contratos declarados (tipos, JSDoc, type hints e docstrings). Cada item de "contratos" traz a origem (arquivo:linha) e a natureza: "contrato declarado" (o autor escreveu o tipo ou a documentação) ou "hipótese" (só o nome e os parâmetros: não trate como especificação).`,
       diretorioDeSaida: DIRETORIO_DOS_GERADOS,
       criterios: criterios.map((c) => ({ id: c.id, descricao: c.descricao, comando: c.comando, esperado: c.esperado })),
       documentacao,
       assinaturas,
+      contratos,
     },
     null,
     2,

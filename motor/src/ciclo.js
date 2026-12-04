@@ -41,8 +41,9 @@ export function chaveDoResultado(json) {
 /** O que mudou na árvore de trabalho: hash do HEAD, do diff e do conteúdo dos arquivos novos (sem a saída do próprio motor). */
 export function instantaneoDaArvore(dir) {
   const head = git(dir, ['rev-parse', 'HEAD']);
-  const diff = git(dir, ['diff', 'HEAD', '--binary', '--no-color', '--', '.', ':(exclude).contraprova']);
-  const novos = git(dir, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.', ':(exclude).contraprova']);
+  // O arquivo de alegações é a fala do agente, não trabalho no projeto: gravá-lo sozinho não conta como progresso.
+  const diff = git(dir, ['diff', 'HEAD', '--binary', '--no-color', '--', '.', ':(exclude).contraprova', ':(exclude)contraprova-alegacao.json']);
+  const novos = git(dir, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.', ':(exclude).contraprova', ':(exclude)contraprova-alegacao.json']);
   if (!head.ok || !diff.ok || !novos.ok) return { ok: false, hash: null };
   const h = createHash('sha256');
   h.update(`${head.saida.trim()}\n${diff.saida}\n`);

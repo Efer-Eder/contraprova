@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DIRS_FORA_DO_INVENTARIO, listarArquivos } from './util.js';
+import { DIRS_FORA_DO_INVENTARIO, lerTexto, listarArquivos } from './util.js';
 import { ADAPTADORES, adaptadorPorId } from './ecossistemas/index.js';
 import { trechoDeFalhaDeAmbiente } from './classificar.js';
 import { coletarSinais } from './sinais.js';
@@ -17,8 +17,24 @@ import {
   analisarPython,
   consultarRegistroDoNpm,
   lerConsultaPython,
+  lerDeclaradosPython,
   modulosGo,
 } from './dependencias.js';
+import { extrairImportsPython, resolverImportPython } from './imports.js';
+import { mascarar } from './ecossistemas/index.js';
+import pythonAdaptador from './ecossistemas/python.js';
+import {
+  LIMITE_DE_CARREGAMENTOS,
+  achadosDoCarregamento,
+  achadosDoCarregamentoPython,
+  analisarNomesImportados,
+  comandoDeCarregamentoNode,
+  comandoDeCarregamentoPython,
+  lerCarregamentoNode,
+  lerCarregamentoPython,
+  pendentesDePython,
+} from './exportados.js';
+import { ARQUIVO_PADRAO_DE_ALEGACAO, achadosDasAlegacoes, conferirAlegacoes, resumirAlegacoes } from './alegacoes.js';
 import { analisarDocumentacao } from './documentacao.js';
 import { analisarPlaceholders } from './placeholders.js';
 import { NATUREZA_DOS_MOCKS, analisarMocks } from './mocks.js';
@@ -27,6 +43,7 @@ import {
   AVISO_DO_GERADOR,
   DIRETORIO_DOS_GERADOS,
   coletarAssinaturas,
+  coletarContratos,
   coletarDocumentacao,
   comandoIndicadoPeloGerador,
   comandoPadraoDosGerados,
@@ -46,6 +63,17 @@ const trecho = (t, n = 400) => {
   return s.length > n ? `...${s.slice(-n)}` : s;
 };
 
+const motivoDoBloqueio = (b) => `o isolamento pedido não estava disponível: ${String(b).replace(/\.+$/, '')}`;
+
+/** Carrega um pacote (import ou require) pelo executor único. Nunca lança: erro interno vira bloqueio. */
+async function carregarPacote(o, comando, { adaptador, cwd, rotulo, pacote }) {
+  try {
+    return await o.rodar(comando, { tipo: 'carregar-dependencia', adaptador, ...(cwd ? { cwd } : {}), rotulo, extra: { pacote } });
+  } catch (e) {
+    return { r: null, bloqueio: `erro interno: ${e?.message ?? e}`, registro: null };
+  }
+}
+
 /** Gerador de testes (opcional): roda o comando, recebe os testes e os executa numa cópia. Nunca lança. */
 async function executarGeradorDeTestes(o) {
   const { comando, criterios, dir, arquivos, ecossistemaPrincipal, rodarGerador, rodarNaCopia, criarCopia, progresso } = o;
@@ -55,8 +83,9 @@ async function executarGeradorDeTestes(o) {
   try {
     const { documentos, cortados } = coletarDocumentacao(dir);
     const { assinaturas, omitidos } = coletarAssinaturas(dir, arquivos);
-    const entrada = montarEntradaDoGerador({ criterios, documentacao: documentos, assinaturas });
-    resultado.entrada = { criterios: criterios.length, documentos: documentos.map((d) => d.arquivo), documentosCortados: cortados, arquivosComAssinaturas: assinaturas.length, arquivosSemAssinaturaPorLimite: omitidos, bytes: Buffer.byteLength(entrada) };
+    const { contratos, omitidos: contratosOmitidos, total: totalDeContratos } = coletarContratos(dir, arquivos);
+    const entrada = montarEntradaDoGerador({ criterios, documentacao: documentos, assinaturas, contratos });
+    resultado.entrada = { criterios: criterios.length, documentos: documentos.map((d) => d.arquivo), documentosCortados: cortados, arquivosComAssinaturas: assinaturas.length, arquivosSemAssinaturaPorLimite: omitidos, contratos: totalDeContratos, arquivosComContratos: contratos.length, arquivosSemContratoPorLimite: contratosOmitidos, bytes: Buffer.byteLength(entrada) };
     progresso?.(`Gerador de testes: ${comando}`);
     const g = await rodarGerador(comando, { cwd: trabalho, entrada });
     resultado.execucaoDoGerador = g.registro?.id ?? null;
@@ -149,7 +178,7 @@ async function executarGeradorDeTestes(o) {
  * @param {boolean} o.noConteiner
  */
 export async function executarVerificacoesIndependentes(o) {
-  const { dir, investigacao: inv, comparacao, base, criterios = [], gerador = null, consultarRegistro = false, progresso } = o;
+  const { dir, investigacao: inv, comparacao, base, criterios = [], gerador = null, consultarRegistro = false, carregarDependencias = false, progresso } = o;
   const arquivos = listarArquivos(dir, DIRS_FORA_DO_INVENTARIO);
   const alterados = comparacao?.ok && base ? new Set(comparacao.arquivosDaAlteracao) : null;
   const manifestoMudou = alterados ? [...alterados].some((a) => MANIFESTOS.test(a)) : false;
@@ -166,6 +195,31 @@ export async function executarVerificacoesIndependentes(o) {
   achados.push(...comOrigem(node.achados, 'dependencias'));
   limites.push(...node.limites);
 
+  // 1b. Nomes importados que não existem no pacote instalado (R7), sem executar o pacote
+  dependencias.nomesImportados = { carregarDependencias, node: null, python: null };
+  try {
+    const nomes = analisarNomesImportados({ dir, arquivos, foco: focoDasDependencias, pacotesImportados: node.pacotesImportados });
+    achados.push(...comOrigem(nomes.achados, 'dependencias'));
+    limites.push(...nomes.limites);
+    dependencias.nomesImportados.node = { ...nomes.resumo, aguardandoCarregamento: nomes.pendentes.length, carregados: 0, naoCarregados: 0 };
+    if (carregarDependencias && nomes.pendentes.length > 0) {
+      const lote = nomes.pendentes.slice(0, LIMITE_DE_CARREGAMENTOS);
+      for (const pend of lote) {
+        const comando = comandoDeCarregamentoNode(pend.spec);
+        if (!comando) continue;
+        progresso?.(`Carregando o pacote para conferir os nomes (executa código da dependência): ${pend.spec}`);
+        const c = await carregarPacote(o, comando, { adaptador: adaptadorPorId('node'), cwd: pend.cwd, rotulo: `carregar ${pend.spec}`, pacote: pend.spec });
+        const carregamento = c.bloqueio ? { ok: false, motivo: motivoDoBloqueio(c.bloqueio) } : lerCarregamentoNode(c.r);
+        dependencias.nomesImportados.node[carregamento.ok ? 'carregados' : 'naoCarregados'] += 1;
+        achados.push(...comOrigem(achadosDoCarregamento(pend, carregamento, c.registro?.id ?? null), 'dependencias'));
+      }
+      if (nomes.pendentes.length > lote.length) limites.push(`Só ${lote.length} de ${nomes.pendentes.length} pacotes foram carregados para conferir os nomes (limite por verificação).`);
+    }
+    if (carregarDependencias) limites.push('--carregar-dependencias: cada pacote foi carregado de verdade (import e require, ou import do módulo Python) num processo filho, o que executa código da dependência; com --isolamento conteiner isso acontece dentro do contêiner, sobre uma cópia.');
+  } catch (e) {
+    achados.push({ origem: 'dependencias', tipo: 'nomes-importados-nao-verificados', nivel: 'observacao', arquivo: 'package.json', linha: null, descricao: `A conferência dos nomes importados falhou por erro interno e foi ignorada: ${e?.message ?? e}`, evidencia: [] });
+  }
+
   const temPython = arquivos.some((a) => a.endsWith('.py') && (focoDasDependencias === null || focoDasDependencias.has(a)));
   if (temPython) {
     progresso?.('Consultando o Python do projeto (biblioteca padrão e distribuições instaladas)');
@@ -180,6 +234,30 @@ export async function executarVerificacoesIndependentes(o) {
     dependencias.python = { arquivosLidos: py.arquivosLidos, versao: consulta.versao ?? null, consultado: Boolean(consulta.stdlib), limites: py.limites };
     achados.push(...comOrigem(py.achados, 'dependencias'));
     limites.push(...py.limites);
+    if (carregarDependencias && consulta.stdlib) {
+      try {
+        const importsPy = [];
+        for (const rel of arquivos.filter((a) => a.endsWith('.py') && (focoDasDependencias === null || focoDasDependencias.has(a)))) {
+          const texto = lerTexto(path.join(dir, ...rel.split('/')))?.replace(/\r\n/g, '\n');
+          if (texto === null || texto === undefined || texto.length > 2 * 1024 * 1024) continue;
+          for (const imp of extrairImportsPython(mascarar(texto, pythonAdaptador.lexico))) importsPy.push({ rel, imp });
+        }
+        const pendentesPy = pendentesDePython({ imports: importsPy, declarados: lerDeclaradosPython(dir, arquivos).nomes, consulta, resolverLocal: (rel, imp) => resolverImportPython(dir, rel, imp) });
+        dependencias.nomesImportados.python = { aguardandoCarregamento: pendentesPy.length, carregados: 0, naoCarregados: 0 };
+        for (const pend of pendentesPy.slice(0, LIMITE_DE_CARREGAMENTOS)) {
+          const comando = comandoDeCarregamentoPython(pend.modulo, [...pend.nomes].sort());
+          if (!comando) continue;
+          progresso?.(`Importando o módulo Python para conferir os nomes (executa código da dependência): ${pend.modulo}`);
+          const c = await carregarPacote(o, comando, { adaptador: adaptadorPorId('python'), rotulo: `importar ${pend.modulo}`, pacote: pend.modulo });
+          const carregamento = c.bloqueio ? { ok: false, motivo: motivoDoBloqueio(c.bloqueio) } : lerCarregamentoPython(c.r);
+          dependencias.nomesImportados.python[carregamento.ok ? 'carregados' : 'naoCarregados'] += 1;
+          achados.push(...comOrigem(achadosDoCarregamentoPython(pend, carregamento, c.registro?.id ?? null), 'dependencias'));
+        }
+        if (pendentesPy.length > LIMITE_DE_CARREGAMENTOS) limites.push(`Só ${LIMITE_DE_CARREGAMENTOS} de ${pendentesPy.length} módulos Python foram importados para conferir os nomes (limite por verificação).`);
+      } catch (e) {
+        achados.push({ origem: 'dependencias', tipo: 'pacote-nao-carregado', nivel: 'observacao', arquivo: 'pyproject.toml', linha: null, descricao: `A conferência dos nomes importados em Python falhou por erro interno e foi ignorada: ${e?.message ?? e}`, evidencia: [] });
+      }
+    }
   }
 
   const modulos = modulosGo(arquivos).filter((m) => arquivos.some((a) => a.endsWith('.go') && (m === '' || a.startsWith(`${m}/`)) && (focoDosCodigos === null || focoDosCodigos.has(a))));
@@ -264,6 +342,42 @@ export async function executarVerificacoesIndependentes(o) {
   achados.push(...comOrigem(mk.achados, 'mocks'));
   limites.push(...mk.limites);
 
+  // 3c. Alegações do agente (R5, R21) conferidas contra a evidência do próprio motor
+  let alegacoes = null;
+  if (o.alegacoes) {
+    const al = o.alegacoes;
+    let resultados = [];
+    if (al.ok) {
+      let copia = null;
+      try {
+        resultados = await conferirAlegacoes({
+          dir,
+          alegacoes: al.alegacoes,
+          testes: o.testes ?? { situacao: 'nao-verificavel', detalhe: 'o resultado dos testes não foi informado' },
+          comparacao,
+          base,
+          inventario: inv?.inventario ?? [],
+          sinais,
+          placeholders: ph.achados,
+          progresso,
+          executarComando: async (comando) => {
+            copia ??= o.criarCopia();
+            return o.rodarNaCopia(comando, { cwd: copia.raiz, raiz: copia.raiz, tipo: 'alegacao', rotulo: 'comando alegado' });
+          },
+        });
+      } catch (e) {
+        resultados = [];
+        al.erro = `erro interno ao conferir as alegações: ${e?.message ?? e}`;
+        al.ok = false;
+      } finally {
+        copia?.remover();
+      }
+    }
+    alegacoes = resumirAlegacoes({ origem: al.origem, arquivo: al.arquivo, resultados, erro: al.ok ? null : al.erro, ignoradas: al.ignoradas });
+    achados.push(...achadosDasAlegacoes(resultados, al.arquivo ?? ARQUIVO_PADRAO_DE_ALEGACAO));
+    limites.push('Alegações: só o JSON documentado é lido (texto livre não é interpretado); o arquivo é editável pelo agente. Comandos alegados rodam numa cópia do projeto, pelo mesmo executor (ambiente filtrado e, se pedido, contêiner).');
+  }
+
   // 4. Critérios de aceitação executáveis
   const resultadosDosCriterios = criterios.length > 0
     ? await executarCriterios(criterios, (comando, c) => o.rodar(comando, { tipo: 'criterio', adaptador: adaptadorPorId(inv?.ecossistemas?.[0]) ?? null, rotulo: `critério ${c.id}`, extra: { criterio: c.id } }), progresso)
@@ -297,6 +411,7 @@ export async function executarVerificacoesIndependentes(o) {
     documentacao: { arquivosLidos: doc.arquivosLidos, omitidos: doc.omitidos },
     criterios: { total: criterios.length, aviso: criterios.length > 0 ? AVISO_DOS_CRITERIOS : null, resultados: resultadosDosCriterios },
     gerador: geracao,
+    alegacoes,
     limites: [...new Set(limites)],
   };
 }
