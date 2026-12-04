@@ -90,5 +90,5 @@ projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 - `AGENTS.md`, READMEs, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `docs/` e o formulário de proposta deixam de dizer que não há código: passam a dizer especificação com protótipo experimental e consultivo (ADR 0009).
 - ADR 0005 marcado como substituído pelo ADR 0009.
 
-[Unreleased]: https://github.com/Efer-Eder/contraprova/commits/main
-[0.1.0]: https://github.com/Efer-Eder/contraprova/commits/main
+[Unreleased]: https://github.com/Efer-Eder/contraprova/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Efer-Eder/contraprova/tree/v0.1.0

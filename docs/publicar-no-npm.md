@@ -6,7 +6,7 @@ Passo a passo do mantenedor. Publicar é decisão e ação do mantenedor, com a 
 
 O `package.json` já tem `name`, `version`, `description`, `keywords`, `homepage`, `bugs`, `repository`, `license`, `author`, `engines` (Node.js 22 ou mais novo), `bin` e `files`. O pacote não tem nenhuma dependência. O `files` leva só `motor/bin`, `motor/src` e `skills`; o npm inclui sozinho o `package.json`, o `LICENSE` e os `README`. Testes, exemplos, documentação interna, workflows e `site/` ficam de fora.
 
-A preparação da versão **0.1.0** está feita (decisão do mantenedor de 2026-12-03): o `"private": true` saiu, a `version` é `0.1.0` e a seção "Não lançado" do `CHANGELOG.md` virou `0.1.0 - 2026-12-03`. O que falta é só o `npm publish`, passo do mantenedor, e conferir o resultado depois. O pacote **ainda não está no npm**: até a publicação, o uso continua sendo `npx --yes github:Efer-Eder/contraprova`. Os links de comparação no fim do `CHANGELOG.md` apontam para `commits/main` porque a tag `v0.1.0` ainda não existe; troque-os quando criá-la.
+A preparação da versão **0.1.0** está feita (decisão do mantenedor de 2026-12-03): o `"private": true` saiu, a `version` é `0.1.0` e a seção "Não lançado" do `CHANGELOG.md` virou `0.1.0 - 2026-12-03`. O que falta é só o `npm publish`, passo do mantenedor, e conferir o resultado depois. O pacote **ainda não está no npm**: até a publicação, o uso continua sendo `npx --yes github:Efer-Eder/contraprova`. A tag `v0.1.0` foi criada em 2026-12-03 e os links no fim do `CHANGELOG.md` já apontam para ela.
 
 O teste `motor/testes/pacote.test.js` confere a lista de arquivos de `npm pack`, instala o tarball numa pasta limpa, sem rede, e roda `--versao` e `verificar` no exemplo correto.
 
