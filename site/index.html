@@ -393,21 +393,21 @@
     </div>
   </section>
 
-  <section class="section sec-dark" id="prototipo" aria-labelledby="t-proto" data-ponto="Aqui estão os comandos para rodar a CLI. Ela é alpha e consultiva, não tem pacote no npm e executa código na sua máquina." data-ponto-title="Experimente a CLI" data-ponto-hint="Copie o init, depois o check, na pasta do seu projeto." data-ponto-mood="focus" data-ponto-tip="Rode primeiro o init: ele só lê o projeto e grava o contraprova.json. O check é o que executa os testes.">
+  <section class="section sec-dark" id="prototipo" aria-labelledby="t-proto" data-ponto="Aqui estão os comandos para rodar a CLI. Ela é alpha e consultiva, não tem pacote no npm e executa código na sua máquina." data-ponto-title="Experimente a CLI" data-ponto-hint="Copie o init, depois o check, na pasta do seu projeto." data-ponto-mood="focus" data-ponto-tip="Rode primeiro o init: ele não executa nada do projeto e grava o contraprova.json (num repositório git também a linha de base e instruções no AGENTS.md e no CLAUDE.md). O check é o que executa os testes.">
     <div class="wrap">
       <div class="sec-head reveal">
         <div class="src">motor/README.md</div>
         <h2 class="t-h2" id="t-proto">Experimente a CLI</h2>
-        <p>A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada. Não é proteção, e não há pacote no npm ainda: o pacote já é gerado e testado, mas a publicação é um passo do mantenedor que ainda não aconteceu.</p>
+        <p>A CLI, em Node.js, já roda. Ela é alpha e consultiva: recomenda, não impede nada. Não é proteção, e não há pacote no npm ainda: o pacote já é gerado e testado, mas a publicação é um passo meu que ainda não fiz.</p>
       </div>
       <div class="grid">
         <div class="card" data-ponto="Como rodar: Node.js 22 ou mais novo, na pasta do projeto a verificar. Primeiro init, depois check." data-ponto-title="Como rodar" data-ponto-hint="Use os botões Copiar." data-ponto-mood="focus">
           <div class="ico"><svg class="i"><use href="#i-terminal"/></svg></div>
           <h3 class="t-h3">Como rodar</h3>
-          <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <code>init</code>, que lê o projeto sem executar nada dele e grava o <code>contraprova.json</code>, e depois o <code>check</code>:</p>
-          <div class="cmdrow"><code tabindex="0" aria-label="Comando init">npx --yes github:Efer-Eder/contraprova init</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova init" data-nome="init" data-ponto="Copia o comando init: investiga o projeto sem executar nada dele e grava o contraprova.json." data-ponto-title="Copiar init"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
+          <p>Requisito: Node.js 22 ou mais novo. A CLI não tem dependências. Na pasta do projeto que você quer verificar, primeiro o <code>init</code>, que não executa nada do projeto e grava o <code>contraprova.json</code> (mais detalhes sobre o que ele grava abaixo), e depois o <code>check</code>:</p>
+          <div class="cmdrow"><code tabindex="0" aria-label="Comando init">npx --yes github:Efer-Eder/contraprova init</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova init" data-nome="init" data-ponto="Copia o comando init: investiga o projeto sem executar nada dele e grava o contraprova.json, e num repositório git também a linha de base e as instruções para agentes." data-ponto-title="Copiar init"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
           <div class="cmdrow"><code tabindex="0" aria-label="Comando check">npx --yes github:Efer-Eder/contraprova check</code><button class="btn btn-sm glass" type="button" data-copiar="npx --yes github:Efer-Eder/contraprova check" data-nome="check" data-ponto="Copia o comando check: executa os testes de verdade, tenta provar que eles conseguem falhar e emite a decisão." data-ponto-title="Copiar check"><svg class="i"><use href="#i-copy"/></svg><span>Copiar</span></button></div>
-          <p>Para instalar a skill para o agente do projeto, acrescente <code>--com-skill</code> (pasta <code>.agents/skills/</code>) ou <code>--skill-claude</code> (pasta do Claude Code, com as regras de permissão da trava de testes) ao <code>init</code>. Os outros comandos são <code>aceitar</code>, <code>ciclo</code>, <code>mcp</code>, <code>investigar</code>, <code>provar</code>, <code>esteira</code> e <code>comparar</code>, e <code>--ajuda</code> lista tudo.</p>
+          <p>Para instalar a skill para o agente do projeto, acrescente <code>--com-skill</code> (pasta <code>.agents/skills/</code>) ou <code>--skill-claude</code> (pasta do Claude Code, com as regras de permissão da linha de base dos testes) ao <code>init</code>. Os outros comandos são <code>aceitar</code>, <code>ciclo</code>, <code>mcp</code>, <code>investigar</code>, <code>provar</code>, <code>esteira</code> e <code>comparar</code>, e <code>--ajuda</code> lista tudo.</p>
           <div class="nota warn"><b>Atenção:</b> não há pacote no npm. Esses comandos baixam e executam código do repositório. O código do projeto verificado também roda na sua máquina, com as suas permissões. Por padrão o ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia de prova, o que reduz o risco, mas não isola. Com <code>--isolamento conteiner</code> o código roda num contêiner, que também não é uma máquina virtual.</div>
         </div>
         <div class="card" data-ponto="O que a CLI faz hoje, de verdade. Tudo isso foi conferido no README do motor." data-ponto-title="O que ele faz">
@@ -427,9 +427,9 @@
             <li><svg class="i"><use href="#i-check"/></svg><span>Gera um relatório de evidências com a decisão, o escopo dela e a frase "não é garantia de ausência de bugs", com um resumo em linguagem simples no topo e a comparação com a execução anterior, guardada num histórico.</span></li>
           </ul>
         </div>
-        <div class="card" data-ponto="A trava de testes: o iniciar grava uma linha de base e instruções para agentes, para que o agente não afrouxe os testes que já existiam." data-ponto-title="Trava de testes" data-ponto-hint="Aponta, não impede." data-ponto-mood="focus">
+        <div class="card" data-ponto="A linha de base dos testes: o iniciar grava uma linha de base e instruções para agentes, para que o agente não afrouxe os testes que já existiam." data-ponto-title="Linha de base dos testes" data-ponto-hint="Aponta, não impede." data-ponto-mood="focus">
           <div class="ico"><svg class="i"><use href="#i-shield"/></svg></div>
-          <h3 class="t-h3">Trava de testes no <code>iniciar</code></h3>
+          <h3 class="t-h3">Linha de base dos testes no <code>iniciar</code></h3>
           <p>Para o fluxo em que o agente escreve testes novos e o Contraprova os valida, sem que ele afrouxe os que já existiam, num repositório git o <code>iniciar</code> faz quatro coisas:</p>
           <ul class="pts ok">
             <li><svg class="i"><use href="#i-check"/></svg><span>Grava uma linha de base local, <code>refs/contraprova/base</code>, sem criar commit, push nem tag. O <code>verificar</code> sem <code>--base</code> a usa e diz no relatório qual é, de que commit e como trocar.</span></li>
@@ -456,14 +456,14 @@
             <li><svg class="i"><use href="#i-x"/></svg><span>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição. Monorepos e projetos com vários ecossistemas na raiz são executados por unidade, cada uma com a própria suíte e a própria prova, mas o motor não lê as dependências entre unidades, e com um comando único (<code>--comando</code>) as unidades não são executadas separadamente.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>Não tem gerador de testes próprio: o <code>--gerador</code> só chama um comando escolhido por quem usa. Não confere parâmetro nem método de valor retornado por um pacote: só o pacote e os nomes importados são conferidos. A conferência da documentação cobre só o README da raiz. Texto livre do agente não é interpretado, e invariantes e comportamento observável não são inferidos.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>A análise de testes e da esteira é heurística e pode errar para os dois lados.</span></li>
-            <li><svg class="i"><use href="#i-x"/></svg><span>Por padrão não há isolamento: o código analisado roda na sua máquina, com as suas permissões. O <code>--isolamento conteiner</code> usa Docker ou Podman, sobre uma cópia, sem rede, mas contêiner não é máquina virtual e só foi testado com Docker Desktop no Windows e imagens do Node.js. Não rode em projeto em que você não confia.</span></li>
+            <li><svg class="i"><use href="#i-x"/></svg><span>Por padrão (<code>--isolamento nenhum</code>) não há isolamento: o código analisado roda na sua máquina, com as suas permissões. O <code>--isolamento conteiner</code> usa Docker ou Podman, sobre uma cópia, sem rede, mas contêiner não é máquina virtual e só foi testado com Docker Desktop no Windows e imagens do Node.js. Não rode em projeto em que você não confia.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>Não é modo protegido: quem controla a máquina ou o repositório pode ignorar o resultado, inclusive apagar a linha de base, o histórico ou o workflow. O histórico é um arquivo comum, editável, e não é prova.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>Integrações com IDEs e executáveis por sistema operacional não existem, e o pacote ainda não foi publicado no npm.</span></li>
             <li><svg class="i"><use href="#i-x"/></svg><span>A decisão "exceção autorizada" não está implementada.</span></li>
           </ul>
         </div>
       </div>
-      <div class="nota"><b>O que foi verificado:</b> o motor tem 553 testes próprios, e a CI roda em Ubuntu e Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela ache todos os problemas de um projeto.</div>
+      <div class="nota"><b>O que foi verificado:</b> o motor tem 554 testes próprios, e a CI roda em Ubuntu e Windows com Node 22 e 24. Isso mostra que a CLI se comporta como descrito, não que ela ache todos os problemas de um projeto.</div>
       <div class="links">
         <a class="btn glass" href="https://github.com/Efer-Eder/contraprova/tree/main/motor"><svg class="i"><use href="#i-arrow"/></svg>Código e README do motor</a>
       </div>
@@ -483,7 +483,7 @@
         <div class="card mini etapa"><div class="n">etapa 3</div><h3>Proteção efetiva</h3><p>Políticas protegidas, isolamento, verificação da esteira de publicação e vinculação da aprovação ao artefato.</p></div>
         <div class="card mini etapa"><div class="n">etapa 4</div><h3>Experiência ampliada</h3><p>Configuração guiada, histórico, explicações acessíveis, correções assistidas e integração com diferentes ambientes.</p></div>
       </div>
-      <div class="nota"><b>Hoje:</b> a CLI alpha entrega boa parte da etapa 1 (investigação, execução real, análise da alteração, relatório de evidências), parte da etapa 2 (eficácia dos testes por defeitos injetados, verificações independentes, auditoria de mocks e o gancho do gerador), o isolamento opcional em contêiner e a verificação da esteira, que são da etapa 3, e o histórico e as explicações em linguagem simples, da etapa 4. O modo protegido, a vinculação da aprovação ao artefato e a exceção autorizada seguem só especificados. O projeto tem mantenedor único e decide sem burocracia, registrando as decisões relevantes em ADRs.</div>
+      <div class="nota"><b>Hoje:</b> a CLI alpha entrega boa parte da etapa 1 (investigação, execução real, análise da alteração, relatório de evidências), parte da etapa 2 (eficácia dos testes por defeitos injetados, verificações independentes, auditoria de mocks e o gancho do gerador), o isolamento opcional em contêiner e a verificação da esteira, que são da etapa 3, e o histórico e as explicações em linguagem simples, da etapa 4. O modo protegido, a vinculação da aprovação ao artefato e a exceção autorizada seguem só especificados. Mantenho o projeto sozinho e decido sem burocracia, registrando as decisões relevantes em ADRs.</div>
     </div>
   </section>
 
@@ -569,7 +569,7 @@
         <div class="card" data-ponto="A política de IA do projeto: usar IA para contribuir é permitido, com uma pessoa responsável e divulgação em contribuições externas." data-ponto-title="Política de IA">
           <div class="ico"><svg class="i"><use href="#i-key"/></svg></div>
           <h3 class="t-h3">Política de IA</h3>
-          <p>Usar IA para contribuir é permitido, com uma pessoa responsável pelo resultado. Contribuições externas devem divulgar o uso de IA; os mantenedores estão isentos dessa exigência. Agentes não abrem PR, issue nem comentário sem aprovação humana, e as contribuições são certificadas por DCO, que só a pessoa pode assinar.</p>
+          <p>Usar IA para contribuir é permitido, com uma pessoa responsável pelo resultado. Contribuições externas devem divulgar o uso de IA; eu, que mantenho o projeto, estou isento dessa exigência. Agentes não abrem PR, issue nem comentário sem aprovação humana, e as contribuições são certificadas por DCO, que só a pessoa pode assinar.</p>
         </div>
       </div>
       <div class="links">
@@ -666,7 +666,7 @@
   <div class="fc-card glass" style="position:relative">
     <span class="fc-ponto" data-ponto-ninho aria-hidden="true"></span>
     <div class="fc-head">
-      <div><h3>efer<span class="marca-dot">.</span>online</h3><p>Projetos open source, jogos e ferramentas, feitos e mantidos por Efer Eder.</p></div>
+      <div><h3>efer<span class="marca-dot">.</span>online</h3><p>Projetos open source, jogos e ferramentas que eu faço e mantenho.</p></div>
       <div class="fc-status">
         <span class="chip glass"><span class="dot"></span>9 projetos no ar</span>
         <span class="chip glass"><span class="dot"></span>5 open source</span>
@@ -724,7 +724,7 @@
   </details>
   <details data-ponto-faq data-ponto-keywords="como uso usar rodar instalar comando npx init check node">
     <summary>Como eu uso?</summary>
-    <p>Com Node.js 22 ou mais novo, na pasta do projeto que você quer verificar: rode primeiro <code>npx --yes github:Efer-Eder/contraprova init</code>, que lê o projeto sem executar nada dele, e depois <code>npx --yes github:Efer-Eder/contraprova check</code>. Os dois comandos têm botão de copiar na seção Experimente a CLI.</p>
+    <p>Com Node.js 22 ou mais novo, na pasta do projeto que você quer verificar: rode primeiro <code>npx --yes github:Efer-Eder/contraprova init</code>, que não executa nada do projeto, e depois <code>npx --yes github:Efer-Eder/contraprova check</code>. Os dois comandos têm botão de copiar na seção Experimente a CLI.</p>
   </details>
   <details data-ponto-faq data-ponto-keywords="instalar pacote npm publicado ja posso">
     <summary>Já posso instalar ou usar?</summary>
@@ -738,9 +738,9 @@
     <summary>Onde está o código?</summary>
     <p>No repositório público Efer-Eder/contraprova no GitHub. O código da CLI fica na pasta <code>motor/</code>, a skill em <code>skills/</code> e a documentação em <code>docs/</code>.</p>
   </details>
-  <details data-ponto-faq data-ponto-keywords="quem fez mantenedor autor criador">
+  <details data-ponto-faq data-ponto-keywords="quem fez mantenedor autor criador dono">
     <summary>Quem fez?</summary>
-    <p>O projeto tem mantenedor único, Efer Eder, que é também quem faz o efer.online. Contribuições externas entram por pull request, com divulgação de uso de IA quando houver.</p>
+    <p>O projeto é mantido só pelo Efer, que também faz o efer.online. Contribuições externas entram por pull request, com divulgação de uso de IA quando houver.</p>
   </details>
   <details data-ponto-faq data-ponto-keywords="garante bugs ausencia seguranca protecao promessa">
     <summary>Ele garante que meu software não tem bugs?</summary>
@@ -752,7 +752,7 @@
   </details>
   <details data-ponto-faq data-ponto-keywords="altera muda codigo projeto copia defeitos mutantes seguro isolamento">
     <summary>Ele altera o meu código? É seguro rodar?</summary>
-    <p>Os defeitos são injetados numa cópia temporária, e o projeto original não é alterado. Mas o código do projeto roda na sua máquina, com as suas permissões, e não há isolamento. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia, o que reduz o risco, mas não isola. Não rode em projeto em que você não confia.</p>
+    <p>Os defeitos são injetados numa cópia temporária, e o projeto original não é alterado. Mas, por padrão, o código do projeto roda na máquina de quem usa, com as permissões dela, sem isolamento. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia, o que reduz o risco, mas não isola. Com <code>--isolamento conteiner</code> a execução vai para um contêiner sem rede, que também não é uma máquina virtual. Não rode em projeto em que você não confia.</p>
   </details>
   <details data-ponto-faq data-ponto-keywords="linguagens ecossistemas node python go rust java suporte">
     <summary>Quais linguagens ele cobre?</summary>
@@ -774,6 +774,18 @@
     <summary>Como posso contribuir?</summary>
     <p>Rodar a CLI em projetos seus e relatar o que ela acertou e errou é a ajuda mais útil agora. Discutir as perguntas em aberto também ajuda. Usar IA para contribuir é permitido, com uma pessoa responsável e divulgação do uso em contribuições externas. Agentes não abrem PR sem aprovação humana.</p>
   </details>
+  <details data-ponto-faq data-ponto-keywords="versao versoes qual versao numero release atual">
+    <summary>Qual é a versão?</summary>
+    <p>A 0.1.0, em alpha. Ela ainda não foi publicada no npm: o uso é por <code>npx</code> direto do GitHub.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="sistemas sistema operacional windows linux macos mac suporta funciona plataforma">
+    <summary>Em quais sistemas roda?</summary>
+    <p>Os testes do motor rodam na CI em Ubuntu e Windows, com Node 22 e 24. No macOS não foi verificado. O modo de contêiner só foi testado com Docker Desktop no Windows.</p>
+  </details>
+  <details data-ponto-faq data-ponto-keywords="init mexe meus arquivos grava escreve altera iniciar agents.md claude.md linha de base">
+    <summary>O init mexe nos meus arquivos?</summary>
+    <p>Sim, ele grava. Não executa nada do projeto, mas cria o <code>contraprova.json</code> e, por padrão, acrescenta um bloco ao <code>AGENTS.md</code> e garante um <code>CLAUDE.md</code> que o importa. Num repositório git com pelo menos um commit também grava a referência <code>refs/contraprova/base</code>, sem criar commit nem fazer push. Não altera o <code>.gitignore</code>. Com <code>--sem-instrucoes</code> ele não toca nos dois arquivos de instruções.</p>
+  </details>
 </template>
 
 <script src="aluminio.js"></script>
@@ -791,7 +803,7 @@
         setTimeout(function () { rot.textContent = 'Copiar'; }, 1800);
         pontoEvento('sucesso', 'Comando ' + nome + ' copiado',
           nome === 'init'
-            ? 'Cole no terminal, na pasta do projeto. O init só lê o projeto e grava o contraprova.json. Depois rode o check.'
+            ? 'Cole no terminal, na pasta do projeto. O init não executa nada do projeto: grava o contraprova.json e, num repositório git, a linha de base e as instruções no AGENTS.md e no CLAUDE.md. Depois rode o check.'
             : 'Cole no terminal, na pasta do projeto. O check executa os testes de verdade, então use só em projeto em que você confia.');
       }
       function falhou() {
@@ -1033,6 +1045,6 @@
       });
   })();
 </script>
-<script src="/ponto.js?v=12" data-companion></script>
+<script src="/ponto.js?v=13" data-companion></script>
 </body>
 </html>
