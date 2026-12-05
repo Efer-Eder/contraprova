@@ -754,6 +754,10 @@
     <summary>Ele altera o meu código? É seguro rodar?</summary>
     <p>Os defeitos são injetados numa cópia temporária, e o projeto original não é alterado. Mas, por padrão, o código do projeto roda na máquina de quem usa, com as permissões dela, sem isolamento. O ambiente é filtrado e os arquivos <code>.env</code> ficam fora da cópia, o que reduz o risco, mas não isola. Com <code>--isolamento conteiner</code> a execução vai para um contêiner sem rede, que também não é uma máquina virtual. Não rode em projeto em que você não confia.</p>
   </details>
+  <details data-ponto-faq data-ponto-keywords="demora demorado demorar demorada lentidao duracao">
+    <summary>Demora muito uma verificação?</summary>
+    <p>Depende da suíte de testes do projeto, porque o Contraprova roda os testes de verdade. No padrão são até 14 execuções da suíte: a principal, a base na cópia, a sentinela, até 10 defeitos (um por vez) e a base de novo. Cada execução tem tempo limite de 600 segundos, ajustável. Suíte lenta deixa a verificação lenta, e ainda não há um tempo médio medido.</p>
+  </details>
   <details data-ponto-faq data-ponto-keywords="linguagens ecossistemas node python go rust java suporte">
     <summary>Quais linguagens ele cobre?</summary>
     <p>Tem adaptador para Node.js, Python e Go. Rust, Java, .NET, PHP e outros só são reconhecidos pelo nome e rodam de forma genérica com <code>--comando</code>: nunca aprovam, por falta de medição.</p>
