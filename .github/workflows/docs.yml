@@ -72,7 +72,8 @@ jobs:
         run: |
           set -eu
           # A página é servida como está: qualquer comentário apareceria no inspetor do navegador.
-          if grep -nE '<!--|/\*|^[[:space:]]*//' site/index.html; then
+          # Única exceção: a linha exata do include SSI do rodapé único (o Nginx a troca antes de enviar).
+          if sed '/^<!--# include virtual="\/partes\/rodape\.html" -->$/d' site/index.html | grep -nE '<!--|/\*|^[[:space:]]*//'; then
             echo '::error::Comentário em site/index.html. A página pública não leva comentários.'
             exit 1
           fi
